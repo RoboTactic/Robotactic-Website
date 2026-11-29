@@ -35,6 +35,10 @@ export default function Competitions() {
             'RoboTactic competitions bring together engineering and technical challenges that test participants’ abilities to design, program, and control robots through hands-on contests requiring precision, efficiency, and strategic thinking.')}</p>
           <p>{t('وتتنوع المنافسات بين تحديات التحكم بالروبوتات، والملاحة الذاتية وحل المتاهات، وبرمجان الطائرات بدون طيار، بما يتيح للمشاركين توظيف مهاراتهم التقنية والهندسية في بيئة تنافسية تعزز الابتكار والعمل الجماعي والتميز.',
             'The competitions range from robot-control challenges and autonomous navigation and maze-solving to a dedicated drone hackathon, allowing participants to apply their technical and engineering skills in a competitive environment that fosters innovation, teamwork, and excellence.')}</p>
+          <a className="competitions-hero__telegram" href="https://t.me/+rdW6hSAf2gAxMmRk" target="_blank" rel="noopener noreferrer">
+            <Icon name="telegram" size={20} />
+            <span>{t('انضم لمجموعة نقاش المسابقات على تيليجرام', 'Join the competition discussion on Telegram')}</span>
+          </a>
         </div>
       </header>
 
