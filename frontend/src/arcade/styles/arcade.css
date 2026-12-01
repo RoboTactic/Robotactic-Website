@@ -1,0 +1,114 @@
+/* ─────────────────────────────────────────────────────────────────────────────
+   RoboTactic Arcade · visual system tokens and base (scoped to .arcade)
+   Built on the site's Refined Dark tokens: brand colours, spacing and radii come from
+   variables.css / refined-dark.css; only the Arcade's own surfaces, light and states are
+   defined here, once. Light is physical (key light from the top-left, a lime rim from behind),
+   so light gradients use physical directions and do not flip in RTL. Layout uses logical
+   properties throughout.
+   ───────────────────────────────────────────────────────────────────────────── */
+
+.arcade {
+  /* Brand (aliases, never new hexes) */
+  --arc-green: var(--color-brand-primary);        /* #16A66A */
+  --arc-deep-green: var(--color-brand-dark);      /* #0B3D2E */
+  --arc-lime: var(--color-brand-accent);          /* #B6F23A — highlights and indicators only */
+  --arc-navy: var(--color-brand-secondary);       /* #101D2B */
+
+  /* Surfaces: navy family on the #07111B page */
+  --arc-surface-card: linear-gradient(180deg, #102638 0%, #0B1824 100%);
+  --arc-surface-art: radial-gradient(120% 100% at 50% 0%, #133149 0%, #0A1520 100%);
+  --arc-surface-inset: #0A1520;
+  --arc-surface-chip: #0F2233;
+  --arc-surface-dialog: linear-gradient(180deg, #112A3E 0%, #0B1824 100%);
+  --arc-border: #1F3A4E;
+  --arc-border-strong: #2E4A61;
+  --arc-border-brand: rgb(22 166 106 / .6);
+
+  /* Text (AA on every Arcade surface; lowest measured: primary 15.5:1, secondary 8.4:1, muted 6.0:1) */
+  --arc-text: var(--color-text-primary);
+  --arc-text-2: var(--color-text-secondary);
+  --arc-text-3: var(--color-text-muted);
+  --arc-text-accent: var(--arc-lime);
+  --arc-text-on-lime: var(--color-text-on-accent);
+
+  /* Glossy lime for primary actions and earned stars: lit from the top-left */
+  --arc-lime-gloss: linear-gradient(180deg, #CBFF62 0%, #A8E42C 100%);
+  --arc-star-light: #E4FF9E;
+  --arc-star-shade: #7FC21C;
+
+  /* Controls: white-to-silver shell thumb on a recessed track; destructive actions in soft red */
+  --arc-thumb: linear-gradient(180deg, #FFFFFF 0%, #C9D4D0 100%);
+  --arc-track: #1A2E3F;
+  --arc-danger: #FF9B8A;          /* ≥ 7.2:1 on Arcade surfaces */
+  --arc-danger-border: rgb(255 155 138 / .55);
+
+  /* Game feedback: a miss (soft red, with an ✕ icon) and the light face of a playing card */
+  --arc-miss: #D9544D;            /* white icon on it 4.1:1; never used for text */
+  --arc-card-face: #EEF3F1;
+
+  /* Development markers: amber + dashed edge, so placeholders never rely on colour alone */
+  --arc-dev: #F2C14E;
+  --arc-dev-surface: rgb(242 193 78 / .08);
+
+  /* Radii */
+  --arc-radius-card: var(--radius-xl);   /* 24 */
+  --arc-radius-tile: var(--radius-lg);   /* 16 */
+  --arc-radius-chip: var(--radius-md);   /* 12 */
+  --arc-radius-pill: var(--radius-full);
+
+  /* Light and elevation */
+  --arc-key-light: radial-gradient(130% 120% at 0% 0%, rgb(255 255 255 / .07) 0%, rgb(255 255 255 / 0) 55%);
+  --arc-rim: inset 0 1px 0 rgb(255 255 255 / .06);
+  --arc-shadow-1: 0 2px 6px rgb(0 0 0 / .35);
+  --arc-shadow-2: 0 18px 36px -14px rgb(0 0 0 / .7);
+  --arc-glow-lime: 0 4px 14px rgb(182 242 58 / .25);
+
+  /* Interaction */
+  --arc-target: 48px;
+  --arc-ease-out: cubic-bezier(.22, 1, .36, 1);
+  --arc-fast: 150ms;
+  --arc-base: 220ms;
+
+  position: relative;
+  isolation: isolate;
+  padding-block-end: var(--space-72);
+  background: var(--color-surface-page);
+  color: var(--arc-text);
+}
+.arcade[lang='en'] { font-family: var(--font-latin); }
+.arcade :is(h1, h2, h3, p) { overflow-wrap: anywhere; }
+
+/* Visible focus on every Arcade control (lime ring, offset from glossy edges). */
+.arcade :focus-visible { outline: 2px solid var(--color-border-focus); outline-offset: 3px; }
+
+/* Directional icons (back arrows) point the reading direction; robots and the logo never flip. */
+.arcade[dir='rtl'] .arc-flip-rtl { transform: scaleX(-1); }
+
+/* Reduced motion chosen in the Arcade settings (the device setting is handled in global.css). */
+.arcade[data-motion='reduce'] *,
+.arcade[data-motion='reduce'] *::before,
+.arcade[data-motion='reduce'] *::after { animation: none !important; transition: none !important; }
+
+/* Overline above Arcade titles */
+.arc-overline { color: var(--arc-text-accent); font: 600 14px/22px var(--font-arabic); }
+.arcade[lang='en'] .arc-overline { font: 600 12px/18px var(--font-latin); letter-spacing: .14em; text-transform: uppercase; }
+
+/* Notices: status (storage) and development (placeholders) */
+.arc-notice {
+  display: flex; align-items: flex-start; gap: var(--space-12);
+  padding: var(--space-12) var(--space-16);
+  border: 1px solid var(--arc-border-strong); border-radius: var(--arc-radius-chip);
+  background: var(--arc-surface-chip); color: var(--arc-text-2);
+}
+.arc-notice svg { flex: none; margin-block-start: 3px; color: var(--arc-text-accent); }
+.arc-notice strong { color: var(--arc-text); font-weight: 700; }
+.arc-notice--dev { border-style: dashed; border-color: rgb(242 193 78 / .55); background: var(--arc-dev-surface); }
+.arc-notice--dev svg { color: var(--arc-dev); }
+
+/* Storage notices under the Arcade bar (empty when progress saves normally). */
+.arcade__notices { padding-block-start: var(--space-16); }
+.arcade__notices:empty { display: none; }
+
+/* During a game round the site footer is hidden so the board fits on a phone (approved: the
+   header stays). The class is set and removed by the round screen itself. */
+html.rt-arcade-playing .footer { display: none; }

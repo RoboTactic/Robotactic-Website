@@ -1,0 +1,11 @@
+/* Settings-specific parts; the dialog frame is in ArcadeDialog.css. */
+.arc-dialog__body { display: grid; gap: var(--space-12); }
+.arc-dialog__progress, .arc-dialog__confirm {
+  display: grid; justify-items: start; gap: var(--space-8);
+  padding: var(--space-16); border: 1px solid var(--arc-border); border-radius: var(--arc-radius-tile);
+  background: var(--arc-surface-inset);
+}
+.arc-dialog__confirm { border-color: var(--arc-danger-border); }
+.arc-dialog__message { color: var(--arc-text-accent); font-size: 14px; line-height: 22px; }
+.arc-dialog__message:empty { display: none; }
+

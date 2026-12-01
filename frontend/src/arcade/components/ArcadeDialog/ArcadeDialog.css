@@ -1,0 +1,21 @@
+/* Shared modal dialog (settings, pause, results). */
+.arc-dialog {
+  inline-size: min(520px, 100% - 32px); max-inline-size: none; max-block-size: calc(100dvh - 32px);
+  margin: auto; padding: 0; overflow: auto;
+  border: 1px solid var(--arc-border-strong); border-radius: var(--arc-radius-card);
+  background: var(--arc-key-light), var(--arc-surface-dialog); color: var(--arc-text);
+  box-shadow: var(--arc-rim), 0 30px 60px -20px rgb(0 0 0 / .8);
+}
+/* ::backdrop does not inherit the Arcade tokens, so its colour is set here. */
+.arc-dialog::backdrop { background: rgb(3 8 14 / .74); }
+.arc-dialog__panel { display: grid; gap: var(--space-16); padding: var(--space-16) var(--space-20) var(--space-20); }
+.arc-dialog__head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-12); }
+.arc-dialog__title { font: 700 20px/30px var(--font-arabic); }
+.arc-dialog__subtitle { font: 700 16px/26px var(--font-arabic); }
+.arc-dialog__text { color: var(--arc-text-2); font-size: 14px; line-height: 24px; }
+.arc-dialog__actions { display: flex; flex-wrap: wrap; gap: var(--space-8); margin-block-start: var(--space-4); }
+.arcade[lang='en'] :is(.arc-dialog__title, .arc-dialog__subtitle) { font-family: var(--font-latin); }
+@media (prefers-reduced-motion: no-preference) {
+  .arcade[data-motion='full'] .arc-dialog[open] { animation: arc-dialog-in var(--arc-base) var(--arc-ease-out); }
+}
+@keyframes arc-dialog-in { from { opacity: 0; transform: translateY(8px) scale(.98); } }

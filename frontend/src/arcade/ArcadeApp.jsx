@@ -1,0 +1,93 @@
+import { useCallback, useMemo, useRef, useState } from 'react';
+import { Outlet, Route, Routes, useLocation } from 'react-router-dom';
+import ArcadeBar from './components/ArcadeBar/ArcadeBar';
+import PersistenceNotice from './components/PersistenceNotice/PersistenceNotice';
+import SettingsDialog from './components/SettingsDialog/SettingsDialog';
+import ArcadeHub from './pages/ArcadeHub/ArcadeHub';
+import GamePreview from './pages/GamePreview/GamePreview';
+import { PairsLevelRoute, PairsSheet } from './games/pairs/PairsScreens';
+import { FaceLabLevelRoute, FaceLabSheet } from './games/facelab/FaceLabScreens';
+import { FactoryLevelRoute, FactorySheet } from './games/factory/FactoryScreens';
+import NotFound from '../pages/NotFound/NotFound';
+import { ARCADE_GAMES, ARCADE_LEVELS, findGame } from './data/games';
+import { ArcadeShellContext } from './hooks/useGameHooks';
+import { useReducedMotion } from './state/useArcade';
+import { useLanguage } from '../services/api/publicContentLanguage';
+import './styles/arcade.css';
+import './games/pairs/pairs.css';
+import './games/facelab/facelab.css';
+import './games/factory/factory.css';
+
+/*
+  RoboTactic Arcade (lazy-loaded by ArcadeRoute for /arcade/*).
+    /arcade                       Hub
+    /arcade/robo-pairs            Robo Pairs game sheet (how to play, levels)
+    /arcade/robo-pairs/:level     a round of Robo Pairs (trainee | engineer | expert)
+    /arcade/face-lab              Face Lab game sheet
+    /arcade/face-lab/:level       a round of Face Lab
+    /arcade/robo-factory          Robo Factory game sheet
+    /arcade/robo-factory/:level   a shift of Robo Factory
+    /arcade/:gameId               a game still in development (none now): a development placeholder
+    anything else                 the site's 404 page
+  The site Navbar stays around the Arcade; the Footer is hidden during a round (see PairsGame).
+*/
+const PLAYABLE_SHEETS = { 'robo-pairs': PairsSheet, 'face-lab': FaceLabSheet, 'robo-factory': FactorySheet };
+const LEVEL_ROUTES = { 'robo-pairs': PairsLevelRoute, 'face-lab': FaceLabLevelRoute, 'robo-factory': FactoryLevelRoute };
+
+function ArcadeLayout() {
+  const { language, dir, t } = useLanguage();
+  const reduceMotion = useReducedMotion();
+  const { pathname } = useLocation();
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const settingsButtonRef = useRef(null);
+  const returnFocusRef = useRef(null);
+
+  const [gameId, levelId] = pathname.replace(/^\/arcade\/?/, '').replace(/\/+$/, '').split('/');
+  const game = findGame(gameId);
+  const level = game ? ARCADE_LEVELS.find((item) => item.id === levelId) : null;
+  const playing = Boolean(game && level); // a round fills the screen: the game has its own bar
+  const hub = { label: t('ألعاب روبوتاكتيك', 'RoboTactic Arcade'), to: '/arcade' };
+  const crumbs = game ? [hub, { label: t(game.name) }] : [{ label: hub.label }];
+
+  // Settings can be opened from the Arcade bar or from a game's pause dialog; focus goes back
+  // to whichever control opened it.
+  const openSettings = useCallback((opener) => {
+    returnFocusRef.current = opener ?? null;
+    setSettingsOpen(true);
+  }, []);
+  const closeSettings = useCallback(() => {
+    setSettingsOpen(false);
+    const target = returnFocusRef.current?.isConnected ? returnFocusRef.current : settingsButtonRef.current;
+    target?.focus();
+  }, []);
+  const shell = useMemo(() => ({ settingsOpen, openSettings }), [settingsOpen, openSettings]);
+
+  return (
+    <ArcadeShellContext.Provider value={shell}>
+      <div className="arcade" lang={language} dir={dir} data-motion={reduceMotion ? 'reduce' : 'full'} data-screen={playing ? 'play' : 'page'}>
+        {!playing && <ArcadeBar ref={settingsButtonRef} crumbs={crumbs} onOpenSettings={(event) => openSettings(event?.currentTarget)} />}
+        <div className="container arcade__notices"><PersistenceNotice /></div>
+        <Outlet />
+        <SettingsDialog open={settingsOpen} onClose={closeSettings} />
+      </div>
+    </ArcadeShellContext.Provider>
+  );
+}
+
+export default function ArcadeApp() {
+  return (
+    <Routes>
+      <Route element={<ArcadeLayout />}>
+        <Route index element={<ArcadeHub />} />
+        {ARCADE_GAMES.map((game) => {
+          const Sheet = PLAYABLE_SHEETS[game.id];
+          return <Route key={game.id} path={game.id} element={Sheet ? <Sheet /> : <GamePreview game={game} />} />;
+        })}
+        {Object.entries(LEVEL_ROUTES).flatMap(([gameId, LevelRoute]) => ARCADE_LEVELS.map((level) => (
+          <Route key={`${gameId}-${level.id}`} path={`${gameId}/${level.id}`} element={<LevelRoute levelId={level.id} />} />
+        )))}
+      </Route>
+      <Route path="*" element={<NotFound />} />
+    </Routes>
+  );
+}

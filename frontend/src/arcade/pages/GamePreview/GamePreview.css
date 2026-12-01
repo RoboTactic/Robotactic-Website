@@ -1,0 +1,35 @@
+.arc-game { display: grid; gap: var(--space-24); padding-block-start: var(--space-24); }
+.arc-game__head { display: grid; gap: var(--space-20); }
+.arc-game__art { overflow: hidden; border: 1px solid var(--arc-border); border-radius: var(--arc-radius-card); box-shadow: var(--arc-rim), var(--arc-shadow-2); }
+.arc-game__intro { display: grid; align-content: center; gap: var(--space-8); }
+.arc-game__title { font: 700 28px/40px var(--font-arabic); }
+.arcade[lang='en'] :is(.arc-game__title, .arc-game__section-title) { font-family: var(--font-latin); }
+.arc-game__summary { color: var(--arc-text-2); font-size: 16px; line-height: 28px; }
+.arc-game__meta { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-8) var(--space-16); margin-block-start: var(--space-4); }
+.arc-game__stars { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--space-8); color: var(--arc-text-2); font-weight: 600; }
+.arc-game__stars strong { color: var(--arc-text-accent); font: 700 16px/24px var(--font-latin); }
+.arc-game__levels { display: grid; gap: var(--space-12); }
+.arc-game__section-title { font: 700 20px/30px var(--font-arabic); }
+.arc-game__rule { color: var(--arc-text-2); font-size: 14.5px; line-height: 24px; }
+.arc-game__level-list { display: grid; gap: var(--space-12); margin: 0; padding: 0; list-style: none; }
+
+/* Developer test tool: dashed amber frame, so it never reads as part of the product. */
+.arc-devtools { display: grid; gap: var(--space-12); padding: var(--space-16); border: 1.5px dashed rgb(242 193 78 / .55); border-radius: var(--arc-radius-tile); background: var(--arc-dev-surface); }
+.arc-devtools__title { display: flex; align-items: center; gap: var(--space-8); color: var(--arc-dev); font: 700 16px/26px var(--font-arabic); }
+.arcade[lang='en'] .arc-devtools__title { font-family: var(--font-latin); }
+.arc-devtools__text { color: var(--arc-text-2); font-size: 14px; line-height: 24px; }
+.arc-devtools__list { display: grid; gap: var(--space-12); }
+.arc-devtools__row { display: grid; gap: var(--space-8); }
+.arc-devtools__level { font-weight: 700; }
+.arc-devtools__buttons { display: flex; flex-wrap: wrap; gap: var(--space-8); }
+.arc-devtools__buttons .arc-button[aria-pressed='true'] { border-color: var(--arc-lime); }
+
+@media (min-width: 768px) {
+  .arc-game { padding-block-start: var(--space-40); }
+  .arc-game__head { grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); align-items: center; gap: var(--space-32); }
+  .arc-game__title { font-size: 36px; line-height: 50px; }
+  .arc-devtools__row { grid-template-columns: 140px minmax(0, 1fr); align-items: center; }
+}
+@media (min-width: 1024px) {
+  .arc-game__level-list { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}

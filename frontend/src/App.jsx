@@ -12,6 +12,7 @@ import Team from './pages/Team/Team';
 import Timeline from './pages/Timeline/Timeline';
 import Dashboard from './pages/Dashboard/Dashboard';
 import NotFound from './pages/NotFound/NotFound';
+import ArcadeRoute from './arcade/ArcadeRoute';
 import { useLanguage } from './services/api/publicContentLanguage';
 import { PublicSectionState, useSectionVisibility } from './services/api/SectionVisibility';
 
@@ -73,6 +74,8 @@ export default function App() {
           <Route path="/projects" element={<PublicPage><Projects /></PublicPage>} />
           <Route path="/team" element={<PublicPage><Team /></PublicPage>} />
           <Route path="/timeline" element={<PublicPage><Timeline /></PublicPage>} />
+          {/* RoboTactic Arcade: lazy-loaded, titles its own screens. */}
+          <Route path="/arcade/*" element={<ArcadeRoute />} />
           <Route path="/dashboard/*" element={<Dashboard />} />
           {/* Unknown public URLs only; /dashboard/* is matched above and keeps its own auth/access states. */}
           <Route path="*" element={<NotFound />} />

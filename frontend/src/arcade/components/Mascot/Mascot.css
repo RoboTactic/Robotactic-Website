@@ -1,0 +1,32 @@
+/* Mascot layers are placed in the master image's own coordinates (% of the 636 × 864 base),
+   so they use physical left/top on purpose: the robot is a picture, not text, and must never
+   move or mirror when the page switches to RTL. Layer boxes match the approved layer set. */
+.arc-mascot { position: relative; inline-size: 100%; aspect-ratio: 636 / 864; direction: ltr; }
+.arc-mascot__base, .arc-mascot__layer { position: absolute; display: block; max-inline-size: none; user-select: none; -webkit-user-drag: none; }
+.arc-mascot__base { inset: 0; inline-size: 100%; block-size: 100%; }
+.arc-mascot__face { left: 24.843%; top: 23.148%; width: 55.189%; height: 32.292%; }
+.arc-mascot__glow--antenna { left: 33.176%; top: 0; width: 15.566%; height: 6.019%; }
+.arc-mascot__glow--ears { left: 0; top: 26.505%; width: 91.667%; height: 28.241%; }
+/* Contact shadow on the floor under the seated robot. */
+.arc-mascot__shadow {
+  position: absolute; left: 12%; right: 12%; bottom: -2.5%; height: 7%;
+  border-radius: 50%; background: radial-gradient(closest-side, rgb(0 0 0 / .6), rgb(0 0 0 / 0));
+}
+
+/* Resting state: calm face on, greeting layers hidden. */
+.arc-mascot__face--off, .arc-mascot__face--blink { opacity: 0; }
+
+/* One greeting, then rest (no infinite loops). Each LED face is fully on or off (step-end),
+   so faces never cross-fade. Timeline 2.4 s: off until 0.5 s, calm, one blink at 1.7–1.85 s. */
+@media (prefers-reduced-motion: no-preference) {
+  .arcade[data-motion='full'] .arc-mascot--greet .arc-mascot__face--off { animation: arc-mascot-off 2.4s step-end both; }
+  .arcade[data-motion='full'] .arc-mascot--greet .arc-mascot__face--calm { animation: arc-mascot-calm 2.4s step-end both; }
+  .arcade[data-motion='full'] .arc-mascot--greet .arc-mascot__face--blink { animation: arc-mascot-blink 2.4s step-end both; }
+  .arcade[data-motion='full'] .arc-mascot--greet .arc-mascot__glow--antenna { animation: arc-mascot-antenna 1.2s .45s ease-out both; }
+  .arcade[data-motion='full'] .arc-mascot--greet .arc-mascot__glow--ears { animation: arc-mascot-ears 1.4s .5s ease-out both; }
+}
+@keyframes arc-mascot-off { 0% { opacity: 1; } 21% { opacity: 0; } 100% { opacity: 0; } }
+@keyframes arc-mascot-calm { 0% { opacity: 0; } 21% { opacity: 1; } 71% { opacity: 0; } 77% { opacity: 1; } 100% { opacity: 1; } }
+@keyframes arc-mascot-blink { 0% { opacity: 0; } 71% { opacity: 1; } 77% { opacity: 0; } 100% { opacity: 0; } }
+@keyframes arc-mascot-antenna { 0% { opacity: 0; } 35% { opacity: 1; } 60% { opacity: .55; } 100% { opacity: 1; } }
+@keyframes arc-mascot-ears { 0% { opacity: 0; } 100% { opacity: 1; } }

@@ -1,0 +1,358 @@
+/* ─────────────────────────────────────────────────────────────────────────────
+   Robo Factory · sheet, shift screen (scene, part docks, HUD), dialogs
+   Approved visual redesign. Mobile first. During a shift the site header is hidden and the screen
+   fits the viewport height: a slim HUD, the scene (an SVG that scales as a whole) and the part
+   docks below it, which never shrink below 48 px. Robot colours (lime and RoboTactic emerald) come
+   from one custom property, --rf-id, shared by the scene and the docks; numbers, station names and
+   lane labels always go with them, so colour is never the only cue.
+   ───────────────────────────────────────────────────────────────────────────── */
+.rf-defs { position: absolute; inline-size: 0; block-size: 0; overflow: hidden; }
+
+/* ── Sheet (same structure as the other game sheets) ────────────────────── */
+.rf-sheet { display: grid; gap: var(--space-32); padding-block-start: var(--space-24); }
+.rf-sheet__head { display: grid; gap: var(--space-20); }
+.rf-sheet__art { overflow: hidden; border: 1px solid var(--arc-border); border-radius: var(--arc-radius-card); box-shadow: var(--arc-rim), var(--arc-shadow-2); }
+.rf-sheet__intro { display: grid; align-content: center; gap: var(--space-8); }
+.rf-sheet__title { font: 700 28px/40px var(--font-arabic); }
+.rf-sheet__summary { color: var(--arc-text-2); font-size: 16px; line-height: 28px; }
+.rf-sheet__stars { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--space-8); color: var(--arc-text-2); font-weight: 600; }
+.rf-sheet__stars strong { color: var(--arc-text-accent); font: 700 16px/24px var(--font-latin); }
+.rf-sheet__section { display: grid; gap: var(--space-12); }
+.rf-sheet__section-title { font: 700 20px/30px var(--font-arabic); }
+.arcade[lang='en'] :is(.rf-sheet__title, .rf-sheet__section-title, .rf-level__name, .rf-hud__title, .rf-dock__title) { font-family: var(--font-latin); }
+.rf-sheet__steps { display: grid; gap: var(--space-12); margin: 0; padding: 0; list-style: none; }
+.rf-sheet__steps li { display: flex; align-items: flex-start; gap: var(--space-12); padding: var(--space-12) var(--space-16); border: 1px solid var(--arc-border); border-radius: var(--arc-radius-tile); background: var(--arc-key-light), var(--arc-surface-card); }
+.rf-sheet__steps p { color: var(--arc-text-2); line-height: 26px; }
+.rf-sheet__step-number { display: grid; place-items: center; flex: none; inline-size: 32px; block-size: 32px; border-radius: 50%; background: var(--arc-lime-gloss); color: var(--arc-text-on-lime); font: 700 15px/1 var(--font-latin); }
+.rf-sheet__note { display: flex; align-items: flex-start; gap: var(--space-8); color: var(--arc-text-2); font-size: 14px; line-height: 22px; }
+.rf-sheet__note svg { flex: none; margin-block-start: 2px; color: var(--arc-text-accent); }
+.rf-sheet__levels { display: grid; gap: var(--space-12); }
+.rf-level { display: grid; gap: var(--space-8); block-size: 100%; padding: var(--space-16); border: 1px solid var(--arc-border); border-radius: var(--arc-radius-tile); background: var(--arc-key-light), var(--arc-surface-card); box-shadow: var(--arc-rim), var(--arc-shadow-1); }
+.rf-level--completed { border-color: rgb(22 166 106 / .45); }
+.rf-level--locked { border-style: dashed; background: var(--arc-surface-inset); box-shadow: none; }
+.rf-level__head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-12); }
+.rf-level__name { font: 700 18px/28px var(--font-arabic); }
+.rf-level--locked .rf-level__head svg { color: var(--arc-text-3); }
+.rf-level__details { color: var(--arc-text-accent); font-size: 14px; font-weight: 600; }
+.rf-level__facts { display: grid; gap: 4px; margin: 0; }
+.rf-level__facts div { display: flex; flex-wrap: wrap; gap: 4px 8px; font-size: 14px; line-height: 22px; }
+.rf-level__facts dt { color: var(--arc-text-3); }
+.rf-level__facts dd { margin: 0; color: var(--arc-text-2); }
+.rf-level .arc-button { justify-self: start; margin-block-start: var(--space-4); }
+.rf-level__locked { color: var(--arc-text-2); font-size: 14px; }
+.rf-locked { display: grid; justify-items: start; gap: var(--space-12); padding-block: var(--space-40); color: var(--arc-text-2); }
+.rf-locked > svg { color: var(--arc-text-3); }
+@media (min-width: 768px) {
+  .rf-sheet { padding-block-start: var(--space-40); }
+  .rf-sheet__head { grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); align-items: center; gap: var(--space-32); }
+  .rf-sheet__title { font-size: 36px; line-height: 50px; }
+  .rf-sheet__steps { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@media (min-width: 1024px) { .rf-sheet__levels { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+
+/* ── Shift screen: the site header is hidden and the screen fits the viewport (approved) ──── */
+html.rt-factory-shift .navbar { display: none; }
+html.rt-factory-shift .arcade { padding-block-end: 0; }
+html.rt-factory-shift .arcade__notices { padding-block-start: 0; }
+
+.rf {
+  --rf-steel: #2B4252;
+  --rf-steel-hi: #3C5668;
+  --rf-bed: #132534;
+  --rf-cell: #0B1A27;
+  --rf-dock-surface: #0E2232;
+  --rf-scene-top: #10263A;
+  --rf-scene-bottom: #0A1824;
+  display: flex; flex-direction: column; gap: 6px;
+  box-sizing: border-box; inline-size: min(1200px, 100% - 16px); block-size: var(--rf-avail, 100dvh); min-block-size: 320px;
+  margin-inline: auto; padding-block: 6px;
+}
+/* Each robot's colour (Expert alternates lime and emerald; Trainee and Engineer are lime). */
+.rf-id-lime { --rf-id: var(--arc-lime); }
+.rf-id-emerald { --rf-id: var(--arc-green); }
+
+/* ── HUD ─────────────────────────────────────────────────────────────────── */
+/* Narrow phones (under 370 px): two rows (back, level and pause; then the counts). Wider: one row. */
+.rf-hud { flex: none; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; grid-template-areas: 'back title controls' 'stats stats stats'; align-items: center; gap: 4px 6px; }
+.rf-hud__back { grid-area: back; }
+.rf-hud__title { grid-area: title; display: grid; min-inline-size: 0; font: 700 16px/20px var(--font-arabic); }
+.rf-hud__game { overflow: hidden; color: var(--arc-text-3); font-size: 12px; font-weight: 500; line-height: 16px; white-space: nowrap; text-overflow: ellipsis; }
+.rf-hud__level { color: var(--arc-text-accent); }
+.rf-hud__stats { grid-area: stats; display: flex; flex: none; justify-content: center; gap: 6px; margin: 0; }
+.rf-hud__stats > div { display: flex; align-items: center; gap: 3px; min-block-size: 36px; padding-inline: 6px; border: 1px solid var(--arc-border); border-radius: var(--arc-radius-pill); background: var(--arc-surface-chip); }
+.rf-hud__stats dt { display: flex; align-items: center; gap: 6px; color: var(--arc-text-3); font-size: 13px; }
+.rf-hud__stats dd { display: flex; align-items: center; gap: 4px; margin: 0; color: var(--arc-text); font: 700 14px/20px var(--font-latin); font-variant-numeric: tabular-nums; }
+/* Phones: a picture for each count; its name stays for screen readers. */
+.rf-hud__label { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.rf-hud__icon { inline-size: 16px; block-size: 16px; fill: var(--arc-lime); stroke: var(--arc-lime); }
+.rf-hud__stats > div:nth-child(2) .rf-hud__icon { fill: none; }
+.rf-hud__controls { grid-area: controls; display: flex; flex: none; gap: var(--space-8); }
+@media (min-width: 370px) {
+  .rf-hud { display: flex; gap: 6px; }
+  .rf-hud__title { flex: 1 1 auto; }
+}
+@media (max-width: 399.98px) { .rf-hud__level { font-size: 15px; } }
+@media (min-width: 400px) { .rf-hud__stats > div { gap: 4px; padding-inline: 8px; } }
+.rf-hud__sound { display: none; }
+/* Chances: a filled dot per chance left, an empty ring per chance used (shape, not only colour). */
+.rf-chance { inline-size: 10px; block-size: 10px; border-radius: 50%; border: 2px solid var(--arc-lime); background: var(--arc-lime); }
+.rf-chance[data-on='false'] { border-color: var(--arc-text-3); background: transparent; }
+.rf-chances dd { gap: 5px; }
+
+/* ── Scene ───────────────────────────────────────────────────────────────── */
+/* The scene keeps its picture's proportions (--rf-aspect) and shrinks to fit short screens; any
+   spare height is shared above the scene and below the docks, which stay right under it. */
+.rf-scene {
+  position: relative; flex: 0 1 auto; min-block-size: 0; aspect-ratio: var(--rf-aspect); margin-block-start: auto; overflow: hidden;
+  border: 1px solid var(--arc-border); border-radius: 22px;
+  background: radial-gradient(110% 80% at 50% 0%, rgb(22 166 106 / .12), transparent 60%), linear-gradient(180deg, var(--rf-scene-top) 0%, var(--rf-scene-bottom) 100%);
+  box-shadow: var(--arc-rim), var(--arc-shadow-1);
+}
+/* The scene mirrors its own positions for Arabic, so its text anchors are laid out left to right
+   (Arabic words still shape and read right to left). */
+.rf-scene__svg { display: block; inline-size: 100%; block-size: 100%; direction: ltr; }
+.rf-scene text { font-family: var(--font-arabic); }
+.arcade[lang='en'] .rf-scene text { font-family: var(--font-latin); }
+.rf-circuits path { fill: none; stroke: var(--arc-green); stroke-opacity: .09; stroke-width: 2; }
+.rf-track__shadow { fill: none; stroke: #04090E; stroke-opacity: .55; stroke-linecap: round; }
+.rf-track__rail { fill: none; stroke: var(--rf-steel); stroke-linecap: round; }
+.rf-track__bed { fill: none; stroke: var(--rf-bed); stroke-linecap: round; }
+.rf-trail__glow, .rf-trail__core { fill: none; stroke: var(--rf-id); stroke-linecap: round; transition: stroke-dasharray var(--rf-move) cubic-bezier(.42, 0, .25, 1); }
+.rf-trail__glow { stroke-opacity: .22; }
+.rf-trail__core { stroke-opacity: .5; }
+.rf-chevron { fill: none; stroke: #4F6A7B; stroke-linecap: round; stroke-linejoin: round; }
+.rf-chevron--lit { stroke: var(--arc-navy); opacity: .85; }
+.rf-hatch__door { fill: #0C1C29; stroke: var(--rf-steel-hi); stroke-width: 3; }
+.rf-hatch__slat { stroke: #25404F; stroke-width: 3; stroke-linecap: round; }
+.rf-hatch__arrow { fill: none; stroke: var(--arc-lime); stroke-width: 4; stroke-linecap: round; stroke-linejoin: round; }
+.rf-gate__light { fill: var(--arc-green); fill-opacity: .16; }
+.rf-gate__frame { fill: none; stroke: var(--rf-steel); }
+.rf-gate__check { fill: var(--arc-navy); }
+.rf-gate__check--lit { fill: var(--arc-lime); }
+.rf-gate__lamp circle { fill: var(--arc-green); }
+.rf-gate__lamp path { fill: none; stroke: #fff; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
+.rf-gate[data-result='wrong'] .rf-gate__lamp circle { fill: var(--arc-miss); }
+.rf-gate__pop { fill: var(--arc-lime); font-size: 18px; font-weight: 700; }
+.rf[data-layout='u'] .rf-gate__pop { font-size: 14px; }
+
+.rf-arch__frame { fill: none; stroke: var(--rf-steel); stroke-linejoin: round; }
+.rf-arch[data-live='true'] .rf-arch__frame { stroke: var(--rf-id); }
+.rf-arch__glow { fill: var(--rf-id); fill-opacity: .07; stroke: var(--rf-id); stroke-opacity: .35; filter: url(#rf-glow); }
+.rf-arch__shine { stroke: #fff; stroke-opacity: .08; stroke-width: 2; }
+.rf-arch[data-live='true'] .rf-arch__shine { stroke-opacity: .35; }
+.rf-arch__foot { fill: var(--rf-steel-hi); }
+.rf-arch__sign { fill: var(--arc-surface-chip); stroke: var(--rf-steel-hi); stroke-width: 2; }
+.rf-arch[data-live='true'] .rf-arch__sign { fill: var(--rf-id); stroke: var(--rf-id); }
+.rf-arch__icon { opacity: .55; }
+.rf-arch[data-live='true'] .rf-arch__icon { opacity: 1; }
+.rf-arch__label { fill: var(--arc-text-2); font-weight: 600; }
+.rf-arch[data-live='true'] .rf-arch__label { fill: var(--arc-navy); }
+/* Time left at the station: a ring that empties with the belt clock (paused with the belt). */
+.rf-ring__track { fill: var(--arc-navy); stroke: #3A5263; }
+.rf-ring__time { fill: none; stroke: var(--rf-id); stroke-linecap: round; animation: rf-ring var(--rf-step) linear forwards; }
+.rf[data-running='false'] .rf-ring__time { animation-play-state: paused; }
+/* Reduced motion: no animation (the site's global rule would otherwise finish it at once); the
+   screen sets the time left in quarters. */
+.rf-ring__time[data-stepped] { animation: none !important; }
+@keyframes rf-ring { from { stroke-dashoffset: 0; } to { stroke-dashoffset: var(--rf-c); } }
+.rf-beam { stroke: var(--rf-id); stroke-opacity: .55; stroke-width: 3; stroke-dasharray: 2 7; stroke-linecap: round; }
+
+/* Order tags: number, then the four parts; the state shows as a border and a mark (✓ white, ✕ red). */
+.rf-tag__tether { stroke: var(--rf-id); stroke-width: 3; stroke-dasharray: 4 3; }
+.rf-tag__card { fill: var(--arc-surface-chip); stroke: var(--rf-id); stroke-width: 2.5; }
+.rf-tag__badge { fill: var(--rf-id); }
+.rf-tag__number { fill: var(--arc-navy); font-weight: 700; }
+.rf-tag__cell { fill: var(--rf-cell); stroke: #243A4B; stroke-width: 1.5; }
+.rf-tag__part[data-status='now'] .rf-tag__cell { fill: #17324A; stroke: var(--rf-id); stroke-width: 2.5; }
+.rf-tag__part[data-status='ok'] .rf-tag__cell { stroke: #6E8696; }
+.rf-tag__part[data-status='swap'] .rf-tag__cell { stroke: var(--arc-danger); stroke-width: 2; stroke-dasharray: 4 3; }
+.rf-tag__part:is([data-status='wrong'], [data-status='missed']) .rf-tag__cell { stroke: var(--arc-danger); stroke-width: 2; }
+.rf-tag__part:is([data-status='todo'], [data-status='missed']) .rf-tag__icon { opacity: .42; }
+.rf-tag__mark--ok circle { fill: #F3F8F5; }
+.rf-tag__mark--ok path { fill: none; stroke: var(--arc-deep-green); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.rf-tag__mark--bad circle { fill: var(--arc-danger); }
+.rf-tag__mark--bad path { fill: none; stroke: var(--arc-navy); stroke-width: 2; stroke-linecap: round; }
+
+/* Upcoming orders: picture tags by the hatch (desktop) or small robot previews (phones). */
+.rf-next__label { fill: var(--arc-text-2); font-size: 13px; font-weight: 600; }
+.rf-next__frame { fill: var(--rf-cell); stroke: #2A4152; stroke-dasharray: 4 3; }
+.rf-next__badge { fill: #2A4152; stroke: var(--rf-cell); stroke-width: 2; }
+.rf-next__number { fill: var(--arc-text); font-size: 12px; font-weight: 700; }
+.rf[data-layout='u'] .rf-next__number { font-size: 11px; }
+.rf-next__icon { opacity: .85; }
+
+.rf-mascot__shadow { fill: #000; opacity: .35; }
+.rf-bubble__box { fill: #F3F8F5; }
+.rf-bubble__text { fill: var(--arc-navy); font-weight: 600; }
+.rf-art-tag rect { fill: var(--rf-cell); stroke: #5C4A1C; }
+.rf-art-tag text { fill: var(--arc-dev); font-size: 12px; font-weight: 500; }
+
+/* ── Part docks ──────────────────────────────────────────────────────────── */
+.rf-docks { flex: none; display: grid; gap: var(--space-8); margin-block-end: auto; }
+.rf-docks[data-count='1'] { justify-items: center; }
+.rf-docks__slot { display: grid; inline-size: 100%; min-inline-size: 0; }
+.rf-docks[data-count='1'] .rf-docks__slot { max-inline-size: 820px; }
+.rf-dock {
+  position: relative; display: grid; gap: 6px; min-inline-size: 0; padding: 8px 10px 10px;
+  border: 2px solid var(--rf-id, var(--arc-border)); border-radius: 18px; background: var(--rf-dock-surface);
+}
+/* Desktop: a pointer from the dock up to its robot's arch (with the dotted beam in the scene). */
+.rf-dock[data-pointer]::before {
+  content: ''; position: absolute; inset-block-start: -13px; inset-inline-start: calc(var(--rf-pointer) - 12px);
+  border-inline: 12px solid transparent; border-block-end: 12px solid var(--rf-id);
+}
+.rf-dock__head { display: flex; align-items: center; gap: var(--space-8); min-block-size: 22px; }
+.rf-dock__badge { display: grid; place-items: center; flex: none; inline-size: 22px; block-size: 22px; border-radius: 50%; background: var(--rf-id); color: var(--arc-navy); font: 700 12.5px/1 var(--font-latin); }
+.rf-dock__title { min-inline-size: 0; font: 600 14px/20px var(--font-arabic); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rf-dock__lane { margin-inline-start: auto; color: var(--arc-text-3); font-size: 12.5px; white-space: nowrap; }
+.rf-dock__row { display: flex; align-items: stretch; gap: var(--space-8); }
+.rf-dock__parts { display: grid; flex: 1 1 auto; grid-template-columns: repeat(var(--count), minmax(0, 1fr)); gap: var(--space-8); }
+.rf-part-button {
+  display: grid; justify-items: center; align-content: center; gap: 2px; min-inline-size: 48px; min-block-size: 64px; padding: 6px 4px;
+  border: 1.5px solid var(--arc-border-strong); border-radius: 14px; background: var(--arc-surface-chip); color: var(--arc-text);
+  cursor: pointer; transition: transform .12s ease, border-color .12s ease;
+}
+.rf-part-button .rf-icon { inline-size: 100%; max-inline-size: 52px; block-size: 26px; overflow: hidden; }
+.rf-part-button__name { max-inline-size: 100%; font-size: 12.5px; font-weight: 600; line-height: 15px; text-align: center; overflow-wrap: anywhere; }
+.rf-part-button[aria-pressed='true'] { border-color: var(--rf-id); box-shadow: 0 0 0 1px var(--rf-id) inset; }
+.rf-part-button[aria-disabled='true'] { cursor: default; opacity: .6; }
+.rf-part-button:focus-visible { outline: 3px solid var(--color-border-focus); outline-offset: 2px; }
+.rf-part-button:active:not([aria-disabled='true']) { transform: scale(.96); }
+@media (hover: hover) and (pointer: fine) { .rf-part-button:not([aria-pressed='true']):not([aria-disabled='true']):hover { border-color: var(--rf-id); } }
+/* Phone Expert (two docks stacked): picture-only buttons, 48 px high; the names stay for screen readers. */
+.rf-dock[data-compact] { gap: 4px; padding-block: 6px 8px; }
+.rf-dock[data-compact] .rf-part-button { min-block-size: 48px; padding-block: 4px; }
+.rf-dock[data-compact] .rf-part-button .rf-icon { block-size: 30px; }
+.rf-dock[data-compact] .rf-part-button__name { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.rf-dock__end { display: grid; flex: none; inline-size: clamp(88px, 22%, 150px); }
+.rf-dock__end .arc-button { inline-size: 100%; block-size: 100%; min-block-size: 48px; padding-inline: 8px; }
+.rf-dock--empty { display: grid; place-items: center; padding: 4px; border-style: dashed; border-color: var(--arc-border-strong); background: transparent; }
+/* Expert: both dock slots always have the same fixed height (a robot's dock, the Start panel or the
+   wait between robots), so the parts never move when Start is pressed or a robot arrives. */
+.rf-docks[data-count='2'] .rf-dock { box-sizing: border-box; block-size: 116px; overflow: hidden; }
+.rf-docks[data-count='2'] .rf-dock[data-compact] { block-size: 96px; }
+.rf-dock__waiting { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 8px; color: var(--arc-text-3); font-size: 14px; }
+.rf-dock__waiting .rf-dock__lane { margin: 0; }
+.rf-dock__start { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px 12px; padding: 4px; }
+.rf-dock__start p { color: var(--arc-text-2); font-size: 12.5px; line-height: 18px; }
+.rf-dock[data-compact] .rf-dock__start { gap: 2px 8px; padding: 0; }
+.rf-dock__start .arc-button { min-block-size: 48px; }
+.rf__done { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-12); inline-size: 100%; max-inline-size: 820px; padding: var(--space-12) var(--space-16); border: 1px solid var(--arc-border-brand); border-radius: var(--arc-radius-tile); background: var(--arc-surface-chip); }
+.rf__done p { display: flex; align-items: center; gap: var(--space-8); color: var(--arc-text-accent); font-weight: 700; }
+.rf-docks[data-count='2']:has(.rf__done) { grid-template-columns: 1fr; justify-items: center; }
+
+/* ── Dialogs ─────────────────────────────────────────────────────────────── */
+.rf-pause__facts { display: flex; flex-wrap: wrap; gap: var(--space-8); margin: 0; }
+.rf-pause__facts div { display: flex; align-items: baseline; gap: 6px; padding: 2px 12px; border: 1px solid var(--arc-border); border-radius: var(--arc-radius-pill); background: var(--arc-surface-inset); font-size: 13px; }
+.rf-pause__facts dt { color: var(--arc-text-3); }
+.rf-pause__facts dd { margin: 0; color: var(--arc-text); font: 700 14px/24px var(--font-latin); }
+.rf-results { text-align: center; }
+.rf-results .arc-dialog__panel { justify-items: center; }
+.rf-results__mascot { inline-size: 72px; margin-block: -4px -6px; }
+.rf-results__title { font-size: 24px; line-height: 34px; }
+.rf-results__stars { gap: 8px; }
+.rf-results__stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-8); inline-size: 100%; margin: 0; }
+.rf-results__stats div { display: grid; gap: 4px; justify-items: center; align-content: start; padding: var(--space-12) 4px; border: 1px solid var(--arc-border); border-radius: var(--arc-radius-tile); background: var(--arc-surface-inset); }
+.rf-results__stats dt { color: var(--arc-text-3); font-size: 13px; }
+.rf-results__stats dd { display: grid; justify-items: center; gap: 6px; min-inline-size: 0; margin: 0; font: 700 20px/28px var(--font-latin); }
+.rf-results__stats .arc-badge { max-inline-size: 100%; padding-inline: 8px; white-space: normal; text-align: center; font-size: 11.5px; line-height: 16px; }
+.rf-results__targets { color: var(--arc-text-3); font-size: 13px; }
+.rf-results__note { display: flex; align-items: center; gap: 6px; color: var(--arc-text-2); font-size: 14px; }
+.rf-results__unlock { padding: var(--space-8) var(--space-16); border: 1px solid var(--arc-border-brand); border-radius: var(--arc-radius-pill); color: var(--arc-text-accent); font-weight: 700; }
+.rf-results__unsaved { color: var(--arc-danger); }
+.rf-results__actions { justify-content: center; }
+
+/* ── Motion (none with reduced motion: the Arcade's own rule stops every animation and transition) ── */
+@media (prefers-reduced-motion: no-preference) {
+  .arcade[data-motion='full'] .rf-bot .rf-part { transform-box: fill-box; transform-origin: center; animation: rf-pop 260ms cubic-bezier(.22, 1, .36, 1); }
+  .arcade[data-motion='full'] .rf-gate__lamp { transform-box: fill-box; transform-origin: center; animation: rf-star 320ms both; }
+  .arcade[data-motion='full'] .rf-gate__pop { animation: rf-rise 900ms ease-out both; }
+  .arcade[data-motion='full'] .rf-results[open] .arc-star--earned { animation: rf-star 420ms both; }
+  .arcade[data-motion='full'] .rf-results[open] .arc-star--earned:nth-child(2) { animation-delay: 140ms; }
+  .arcade[data-motion='full'] .rf-results[open] .arc-star--earned:nth-child(3) { animation-delay: 280ms; }
+}
+@keyframes rf-pop { from { transform: scale(.86); opacity: .4; } to { transform: scale(1); opacity: 1; } }
+@keyframes rf-star { from { transform: scale(.3); opacity: 0; } 70% { transform: scale(1.15); opacity: 1; } to { transform: scale(1); } }
+@keyframes rf-rise { from { transform: translateY(6px); opacity: 0; } 25% { opacity: 1; } to { transform: translateY(-18px); opacity: 0; } }
+.arcade[data-motion='reduce'] .rf-part-button:active { transform: none; }
+
+/* ── Larger screens ──────────────────────────────────────────────────────── */
+@media (min-width: 600px) {
+  .rf { inline-size: min(1200px, 100% - 32px); }
+  .rf-hud__sound { display: inline-flex; }
+}
+@media (min-width: 768px) {
+  .rf { inline-size: min(1200px, 100% - 40px); padding-block: var(--space-12); gap: 10px; }
+  .rf-hud { gap: var(--space-12); }
+  .rf-hud__title { display: flex; align-items: center; gap: var(--space-12); font-size: 22px; line-height: 30px; }
+  .rf-hud__game { color: var(--arc-text); font-size: inherit; font-weight: 700; line-height: inherit; }
+  .rf-hud__level { padding: 2px 12px; border: 1px solid rgb(182 242 58 / .45); border-radius: var(--arc-radius-pill); background: rgb(22 166 106 / .18); font-size: 14px; line-height: 22px; }
+  .rf-hud__label { position: static; inline-size: auto; block-size: auto; overflow: visible; clip-path: none; }
+  .rf-hud__icon { display: none; }
+  .rf-hud__stats > div { min-block-size: 40px; padding-inline: 14px; }
+  .rf-hud__stats dd { font-size: 15px; }
+  .rf-docks[data-count='2'] { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-16); }
+  .rf-dock { gap: 8px; padding: 10px 14px 12px; }
+  .rf-part-button { min-block-size: 58px; }
+}
+/* The wave path (desktop, tablets, landscape phones) puts Expert's two docks side by side, under
+   their halves of the path; portrait phones stack them (top lane above bottom lane). */
+.rf[data-layout='wave'] .rf-docks[data-count='2'] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.rf[data-layout='u'] .rf-docks { grid-template-columns: minmax(0, 1fr); }
+
+/* ── Short screens: Slim bars (under 600 px tall; approved in review round 2) ─────────────────────
+   The same screen with less around the scene: the top bar and each part dock in one row, and the
+   scene's view without its empty margins (sceneGeometry.js). From 600 px up nothing here applies. */
+/* Top bar in one row: the level name, then the counts as pictures (the game's name and the count
+   names stay for screen readers). */
+.rf[data-short='true'] .rf-hud { display: flex; gap: 6px; }
+.rf[data-short='true'] .rf-hud__title { flex: 1 1 auto; display: grid; font-size: 16px; line-height: 20px; }
+.rf[data-short='true'] .rf-hud__level { padding: 0; border: 0; background: none; font-size: 15px; }
+.rf[data-short='true'] :is(.rf-hud__game, .rf-hud__label) { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.rf[data-short='true'] .rf-hud__icon { display: block; }
+.rf[data-short='true'] .rf-hud__stats > div { min-block-size: 36px; padding-inline: 7px; gap: 4px; }
+@media (max-width: 369.98px) {
+  /* 320 px wide: the counts need the room; the level name stays for screen readers (it is the page heading). */
+  .rf[data-short='true'] .rf-hud__title { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .rf[data-short='true'] .rf-hud__stats { flex: 1 1 auto; gap: 4px; }
+  .rf[data-short='true'] .rf-hud__stats > div { padding-inline: 6px; }
+}
+
+/* Each part dock in one row: the robot's number badge beside its parts. The dock's title ("Robot 1 ·
+   Face") and lane name stay for screen readers; the lit arch shows the station. */
+.rf[data-short='true'] .rf-dock { grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 8px; padding: 5px 8px; }
+.rf[data-short='true'] .rf-dock--empty { grid-template-columns: minmax(0, 1fr); }
+.rf[data-short='true'] .rf-dock__head { flex-direction: column; gap: 3px; min-block-size: 0; }
+.rf[data-short='true'] .rf-dock__badge { inline-size: 26px; block-size: 26px; font-size: 14px; }
+.rf[data-short='true'] :is(.rf-dock__title, .rf-dock__lane) { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+/* Expert on phones: which lane, as an arrow under the number (▲ top lane, ▼ bottom lane), so the
+   lane never depends on colour. */
+.rf[data-short='true'][data-layout='u'] .rf-docks[data-count='2'] .rf-dock:not(.rf-dock--empty) .rf-dock__head::after {
+  content: ''; border-inline: 6px solid transparent; border-block-end: 8px solid var(--rf-id);
+}
+.rf[data-short='true'][data-layout='u'] .rf-docks__slot[data-slot='1'] .rf-dock:not(.rf-dock--empty) .rf-dock__head::after { border-block-end: 0; border-block-start: 8px solid var(--rf-id); }
+/* Expert: both slots one fixed height (a robot's dock, the Start panel or the wait), as before. */
+.rf[data-short='true'] .rf-docks[data-count='2'] .rf-dock { block-size: 62px; }
+.rf[data-short='true'] .rf-dock__start { flex-wrap: nowrap; }
+.rf[data-short='true'] .rf-dock__start p { font-size: 12px; line-height: 15px; }
+.rf[data-short='true'] .rf-dock__end .arc-button { min-block-size: 48px; }
+/* Landscape (Trainee, Engineer): 48 px part buttons, the picture above a one-line name; words never split. */
+.rf[data-short='true'][data-layout='wave'] .rf-dock:not([data-compact]) .rf-part-button { min-block-size: 48px; gap: 1px; padding-block: 3px; }
+.rf[data-short='true'][data-layout='wave'] .rf-dock:not([data-compact]) .rf-part-button .rf-icon { block-size: 22px; }
+.rf[data-short='true'][data-layout='wave'] .rf-part-button__name { line-height: 14px; overflow-wrap: normal; }
+@media (max-width: 369.98px) {
+  /* 320 px, one robot (Trainee, Engineer): the parts get the dock's full width, so no part name splits
+     inside a word, and Next / Start shift sits on its own row below them (Engineer keeps that row
+     after the start, so the parts never move). The number badge gives its width too (the robot's
+     tag in the scene shows the number). */
+  .rf[data-short='true'] .rf-docks[data-count='1'] .rf-dock { grid-template-columns: minmax(0, 1fr); }
+  .rf[data-short='true'] .rf-docks[data-count='1'] .rf-dock__head { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); }
+  .rf[data-short='true'] .rf-docks[data-count='1'] .rf-dock__row { flex-direction: column; gap: 6px; }
+  .rf[data-short='true'] .rf-docks[data-count='1'] .rf-dock__end { inline-size: 100%; min-block-size: 48px; }
+  .rf[data-short='true'] .rf-docks[data-count='1'] .rf-part-button { min-block-size: 48px; gap: 1px; padding-block: 3px; }
+  .rf[data-short='true'] .rf-docks[data-count='1'] .rf-part-button .rf-icon { block-size: 22px; }
+  .rf[data-short='true'] .rf-docks[data-count='1'] .rf-part-button__name { line-height: 14px; overflow-wrap: normal; }
+  /* Engineer has four parts at some stations, where a two-word name ("Hover pad") takes two lines:
+     its buttons always leave room for two, so the dock keeps one height at every station. */
+  .rf[data-short='true'][data-level='engineer'] .rf-docks[data-count='1'] .rf-part-button { min-block-size: 60px; }
+}

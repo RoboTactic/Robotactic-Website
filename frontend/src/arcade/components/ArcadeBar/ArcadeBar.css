@@ -1,0 +1,31 @@
+.arc-bar { border-block-end: 1px solid var(--arc-border); background: rgb(10 21 32 / .7); }
+.arc-bar__inner { display: flex; align-items: center; justify-content: space-between; gap: var(--space-12); min-block-size: 64px; }
+.arc-bar__crumbs { min-inline-size: 0; }
+.arc-bar__crumbs ol { display: flex; flex-wrap: wrap; align-items: center; margin: 0; padding: 0; list-style: none; }
+.arc-bar__crumbs li { display: flex; align-items: center; min-inline-size: 0; }
+/* "/" needs no mirroring between Arabic and English */
+.arc-bar__crumbs li + li::before { content: '/'; padding-inline: 4px; color: var(--arc-text-3); }
+.arc-bar__crumb {
+  display: inline-flex; align-items: center; min-block-size: var(--arc-target); padding-inline: 4px;
+  color: var(--arc-text-2); font-weight: 600; font-size: 14.5px;
+}
+a.arc-bar__crumb { text-decoration: underline; text-decoration-color: rgb(175 195 198 / .4); text-underline-offset: 5px; }
+.arc-bar__crumb[aria-current='page'] { color: var(--arc-text); }
+.arc-bar__controls { display: flex; align-items: center; gap: var(--space-8); flex: none; }
+.arc-bar__control {
+  display: inline-flex; align-items: center; justify-content: center; gap: var(--space-8);
+  min-block-size: var(--arc-target); min-inline-size: var(--arc-target); padding-inline: 12px;
+  border: 1px solid var(--arc-border); border-radius: var(--arc-radius-pill);
+  background: var(--arc-surface-chip); color: var(--arc-text); font-size: 14px; font-weight: 600;
+  transition: border-color var(--arc-fast) ease;
+}
+.arc-bar__control[aria-checked='true'] { border-color: var(--arc-border-brand); }
+.arc-bar__control[aria-checked='true'] svg { color: var(--arc-text-accent); }
+@media (hover: hover) and (pointer: fine) {
+  a.arc-bar__crumb:hover { color: var(--arc-text); }
+  .arc-bar__control:hover { border-color: var(--arc-green); }
+}
+@media (max-width: 559.98px) {
+  .arc-bar__control { padding-inline: 0; }
+  .arc-bar__control-text { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+}
