@@ -25,7 +25,7 @@ export const leadershipTiers = [
   {
     key: 'management',
     members: [
-      { role: ROLES.generalManager, name: ['نواف الغامدي', 'Nawaf Alghamdi'] },
+      { role: ROLES.generalManager, name: ['نواف حسين الغامدي', 'Nawaf Alghamdi'] },
       { role: ROLES.viceGeneralManager, name: ['أسعد صدقه', 'Assad Sdaqh'] },
     ],
   },
