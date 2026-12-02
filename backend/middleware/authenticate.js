@@ -9,10 +9,15 @@ function sign(value, secret) {
   return createHmac("sha256", secret).update(value).digest("base64url");
 }
 
+function passwordBinding(passwordHash, secret) {
+  return sign(`admin-session-password:${passwordHash}`, secret);
+}
+
 function createToken(user, secret) {
   const payload = Buffer.from(JSON.stringify({
     sub: user.id,
     role: user.role_code,
+    pwd: passwordBinding(user.password_hash, secret),
     exp: Math.floor(Date.now() / 1000) + TOKEN_TTL_SECONDS,
   })).toString("base64url");
   return `${payload}.${sign(payload, secret)}`;
@@ -27,7 +32,7 @@ function decodeToken(token, secret) {
 
   try {
     const value = JSON.parse(Buffer.from(payload, "base64url").toString("utf8"));
-    if (!Number.isInteger(value.sub) || !Number.isInteger(value.exp) || value.exp <= Date.now() / 1000) return null;
+    if (!Number.isInteger(value.sub) || !Number.isInteger(value.exp) || value.exp <= Date.now() / 1000 || typeof value.pwd !== "string") return null;
     return value;
   } catch {
     return null;
@@ -46,8 +51,11 @@ function authenticate({ pool, tokenSecret, isProduction }) {
 
     try {
       const admin = await adminUsers.findActiveById(pool, claims.sub);
-      if (!admin) return next(httpError(401, "Authentication required."));
-      request.admin = admin;
+      if (!admin?.password_hash || claims.pwd !== passwordBinding(admin.password_hash, tokenSecret)) {
+        return next(httpError(401, "Authentication required."));
+      }
+      const { password_hash: _passwordHash, ...session } = admin;
+      request.admin = session;
       next();
     } catch (error) {
       next(error);

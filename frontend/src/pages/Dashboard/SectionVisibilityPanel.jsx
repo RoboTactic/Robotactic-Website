@@ -26,14 +26,15 @@ function Controls({ sections, language, notify, onSessionExpired }) {
       setError(messageForError(issue, language));
     } finally { setBusy(null); }
   }
-  return <section className="dash-visibility" aria-label={text(['ظهور أقسام الموقع', 'Website section visibility'], language)} aria-busy={Boolean(busy)}>
+  return <section className="dash-visibility" aria-labelledby="dash-visibility-title" aria-busy={Boolean(busy)}>
+    <h2 id="dash-visibility-title">{text(['ظهور صفحات الموقع', 'Website page visibility'], language)}</h2>
     <p className="dash-secondary">{text(['إخفاء القسم يزيله من الموقع والقوائم والرئيسية. تبقى بياناته محفوظة ويمكن إظهاره مجددًا.', 'Hiding a section removes it from the website, menus and home page. Its content is kept and can be shown again.'], language)}</p>
     {loading && <p role="status">{text(['جارٍ تحميل إعدادات الظهور…', 'Loading visibility settings…'], language)}</p>}
     {(failure || error) && <div className="dash-form-error" role="alert"><p>{error || messageForError(failure, language)}</p><button type="button" className="dash-action" onClick={() => { setError(''); reload(); }}>{text(['إعادة المحاولة', 'Try again'], language)}</button></div>}
     <div className="dash-visibility__list">{sections.map(section => {
       const visible = data?.[section.key];
       return <div className="dash-visibility__row" key={section.key}>
-        <div><h2>{text(section.label, language)}</h2><p role="status">{typeof visible === 'boolean' ? text(visible ? ['ظاهر في الموقع', 'Visible on website'] : ['مخفي من الموقع', 'Hidden from website'], language) : text(['الحالة غير متاحة', 'Status unavailable'], language)}</p></div>
+        <div><h3>{text(section.label, language)}</h3><p role="status">{typeof visible === 'boolean' ? text(visible ? ['ظاهر في الموقع', 'Visible on website'] : ['مخفي من الموقع', 'Hidden from website'], language) : text(['الحالة غير متاحة', 'Status unavailable'], language)}</p></div>
         <button type="button" className="dash-action" disabled={Boolean(busy) || Boolean(failure) || typeof visible !== 'boolean'} onClick={() => toggle(section.key)} aria-label={`${text(visible ? ['إخفاء هذه الخانة', 'Hide this section'] : ['إظهار هذه الخانة', 'Show this section'], language)}: ${text(section.label, language)}`}>
           <Icon name={visible ? 'eyeOff' : 'eye'} size={20} />
           {busy === section.key ? text(['جارٍ الحفظ…', 'Saving…'], language) : text(visible ? ['إخفاء هذه الخانة', 'Hide this section'] : ['إظهار هذه الخانة', 'Show this section'], language)}
@@ -43,8 +44,8 @@ function Controls({ sections, language, notify, onSessionExpired }) {
   </section>;
 }
 
-export default function SectionVisibilityPanel({ resource, admin, ...props }) {
-  const sections = publicSections.filter(section => (!resource || section.resource === resource) && canManageVisibility(admin, section));
+export default function SectionVisibilityPanel({ admin, ...props }) {
+  const sections = publicSections.filter(section => canManageVisibility(admin, section));
   if (!sections.length) return null;
   return <Controls {...props} sections={sections} />;
 }

@@ -4,7 +4,6 @@ import { apiRequest } from '../../services/api/client';
 import { uploadDashboardImage } from '../../services/api/dashboard';
 import { useDashboardData } from '../../services/api/useDashboardData';
 import ImageUploadField from './ImageUploadField';
-import SectionVisibilityPanel from './SectionVisibilityPanel';
 import { messageForError } from './errorMessages';
 
 const fields = [
@@ -50,7 +49,7 @@ export default function AboutEditor({language,admin,notify,onSessionExpired}) {
   {key:'values',label:ar?'قيم الملتقى':'Event values',hint:ar?'اكتب كل قيمة في سطر مستقل.':'Write one value per line.',names:['values_ar','values_en']},
   {key:'image',label:ar?'الصورة ووصفها':'Image and alternative text',names:['image_url','image_alt_ar','image_alt_en']},
  ];
- return <><header className="dash-heading"><div><span className="dash-overline" lang="en">ABOUT</span><h1 tabIndex="-1">{ar?'إدارة من نحن':'About page management'}</h1><p>{ar?'المحتوى المنشور يظهر في صفحة من نحن وفي الصفحة الرئيسية.':'Published content appears on the About page and Home page.'}</p></div><Link className="dash-action" to="/about" target="_blank" rel="noopener noreferrer">{ar?'عرض الصفحة العامة':'View public page'}</Link></header><SectionVisibilityPanel resource="about" {...{language,admin,notify,onSessionExpired}}/>
+ return <><header className="dash-heading"><div><span className="dash-overline" lang="en">ABOUT</span><h1 tabIndex="-1">{ar?'إدارة من نحن':'About page management'}</h1><p>{ar?'المحتوى المنشور يظهر في صفحة من نحن وفي الصفحة الرئيسية.':'Published content appears on the About page and Home page.'}</p></div><Link className="dash-action" to="/about" target="_blank" rel="noopener noreferrer">{ar?'عرض الصفحة العامة':'View public page'}</Link></header>
  {!record?displayError?<div className="dash-empty" role="alert"><p>{displayError}</p><button className="dash-action" onClick={discard}>{ar?'إعادة المحاولة':'Retry'}</button></div>:<p role="status">{ar?'جارٍ تحميل المحتوى…':'Loading content…'}</p>:<form key={formVersion} className="dash-form dash-about-form" onSubmit={submit}>
   {groups.map(group=><fieldset className={`dash-editor-group dash-about-${group.key}`} key={group.key}><legend>{group.label}</legend>{group.hint&&<p className="dash-secondary">{group.hint}</p>}<div className="dash-form-grid">{group.names.map(renderField)}{group.key==='image'&&<ImageUploadField language={language} currentUrl={record.image_url}/>}</div></fieldset>)}
   <fieldset className="dash-editor-group"><legend>{ar?'نشر المحتوى':'Publication'}</legend><div className="dash-field"><label htmlFor="dash-about-status">{ar?'حالة النشر':'Publication status'}</label><select id="dash-about-status" name="status" defaultValue={record.status}><option value="draft">{ar?'مسودة':'Draft'}</option><option value="published">{ar?'منشور':'Published'}</option><option value="hidden">{ar?'مخفي':'Hidden'}</option></select></div></fieldset>

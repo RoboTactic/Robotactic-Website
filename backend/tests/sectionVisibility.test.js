@@ -11,7 +11,7 @@ const service = require('../services/sectionVisibilityService');
 
 async function fixture(run) {
   const visibility = new Map(Object.keys(PUBLIC_SECTIONS).map(key => [key, true]));
-  let admin = { id: 91000, role_code: 'super_admin', permissions: [] };
+  let admin = { id: 91000, role_code: 'super_admin', permissions: [], password_hash: randomBytes(32).toString('hex') };
   let writes = 0;
   let contentReads = 0;
   const pool = { async query(sql, params) {
@@ -46,7 +46,7 @@ async function fixture(run) {
   finally { await new Promise(resolve => server.close(resolve)); }
 }
 
-test('hide and restore every public section without deleting content or blocking its admin editor', async () => fixture(async ({ request, patch, counts }) => {
+test('hide and restore every public section without deleting content or blocking its admin editor', async () => fixture(async ({ request, patch, counts, headers }) => {
   const routes = { competitions: 'competitions', workshops: 'workshops', projects: 'projects', announcements: 'announcements', about: 'about', team: 'team-members', timeline: 'timeline-events' };
   for (const [section, route] of Object.entries(routes)) {
     assert.equal((await patch(section, { visible: false })).status, 200);
@@ -59,7 +59,7 @@ test('hide and restore every public section without deleting content or blocking
     assert.equal(flags.headers.get('cache-control'), 'no-store');
     assert.equal((await flags.json()).data[section], false);
     if (section !== 'timeline') {
-      assert.equal((await request(`/admin/${route}`, { headers: { Cookie: `${COOKIE_NAME}=${createToken({ id: 91000 }, process.env.AUTH_TOKEN_SECRET)}` } })).status, 200);
+      assert.equal((await request(`/admin/${route}`, { headers })).status, 200);
     }
     assert.equal((await patch(section, { visible: true })).status, 200);
     const restored = await request(`/public/${route}`);

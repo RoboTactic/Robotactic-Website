@@ -91,10 +91,11 @@ test('team management is limited to Super Admin even with forged section permiss
 
 test('HTTP: every team operation requires sign-in, the Super Admin role and a trusted Origin on writes', async () => {
   let role = 'super_admin';
+  const password_hash = randomBytes(32).toString('hex');
   const pool = {
     async query(sql) {
       if (sql.includes('FROM public_section_visibility')) return { rows: [{ is_visible: true }] };
-      if (sql.includes('FROM admin_users')) return { rowCount: 1, rows: [{ id: 90000, role_code: role, permissions: ['team'] }] };
+      if (sql.includes('FROM admin_users')) return { rowCount: 1, rows: [{ id: 90000, role_code: role, permissions: ['team'], password_hash }] };
       return { rowCount: 0, rows: [] };
     },
   };
@@ -106,7 +107,7 @@ test('HTTP: every team operation requires sign-in, the Super Admin role and a tr
   const server = app.listen(0);
   await new Promise((resolve) => server.once('listening', resolve));
   const base = `http://127.0.0.1:${server.address().port}/api`;
-  const cookie = `${COOKIE_NAME}=${createToken({ id: 90000, role_code: 'super_admin' }, process.env.AUTH_TOKEN_SECRET)}`;
+  const cookie = `${COOKIE_NAME}=${createToken({ id: 90000, role_code: 'super_admin', password_hash }, process.env.AUTH_TOKEN_SECRET)}`;
   const operations = [
     ['GET', 'team'], ['POST', 'team/departments'], ['POST', 'team/departments/1/leaders'], ['POST', 'team/departments/1/committees'],
     ['POST', 'team/committees/1/members'], ['PATCH', 'team/members/1'], ['DELETE', 'team/members/1'], ['POST', 'team/members/1/move'],
