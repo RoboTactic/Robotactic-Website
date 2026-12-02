@@ -1,7 +1,7 @@
 const repository = require("../database/adminUserRepository");
 const { hashPassword } = require("../utils/passwords");
 const { httpError } = require("../utils/httpError");
-const { CONTENT_SCOPES, ROLE_DEFAULTS } = require("../config/roleScopes");
+const { SECTION_SCOPES, ROLE_DEFAULTS } = require("../config/roleScopes");
 
 const ROLES = Object.keys(ROLE_DEFAULTS);
 
@@ -23,7 +23,7 @@ function validateLoginName(value) {
 }
 
 function validatePermissions(value, role) {
-  if (!Array.isArray(value) || value.some((scope) => typeof scope !== "string" || !CONTENT_SCOPES.includes(scope)) || new Set(value).size !== value.length) {
+  if (!Array.isArray(value) || value.some((scope) => typeof scope !== "string" || !SECTION_SCOPES.includes(scope)) || new Set(value).size !== value.length) {
     throw httpError(400, "Choose valid, unique section permissions.");
   }
   if (role === "super_admin" && value.length) throw httpError(400, "Super Admin already has access to every section.");

@@ -13,7 +13,7 @@ const createRuntime = (options, withAssets = false) => {
   if (withAssets) {
     config.workers[0].config.assets = { directory: assets, hasUserWorker: true,
       notFoundHandling: "single-page-application",
-      runWorkerFirst: ["/api", "/api/*", "/dashboard/*"] };
+      runWorkerFirst: ["/api", "/api/*"] };
     config.workers[0].config.env.ASSETS = { type: "assets" };
   }
   return new Miniflare(config);
@@ -31,7 +31,8 @@ test("Workers HTTP adapter preserves API routing, authorization, body limits and
     ANALYTICS_GLOBAL_LIMITER: { namespace_id: "1004", simple: { limit: 30, period: 60 } },
   } }, true);
   try {
-    for (const path of ["/", "/dashboard"]) {
+    for (const path of ["/", "/dashboard", "/dashboard/visitor-analytics", "/dashboard/visitor-analytics/",
+      "/dashboard/%76isitor-analytics"]) {
       const response = await mf.dispatchFetch(`https://robotactic.example.com${path}`, { headers: { Accept: "text/html" } });
       assert.equal(response.status, 200);
       assert.match(await response.text(), /id="root"/);
@@ -45,14 +46,9 @@ test("Workers HTTP adapter preserves API routing, authorization, body limits and
       assert.equal((await response.json()).status, "ok");
     }
     assert.equal((await mf.dispatchFetch("https://robotactic.example.com/api/admin/users")).status, 401);
-    for (const path of ["/dashboard/visitor-analytics", "/dashboard/visitor-analytics/",
-      "/dashboard/%76isitor-analytics", "/api/admin/visitor-analytics"]) {
-      const protectedResponse = await mf.dispatchFetch(`https://robotactic.example.com${path}`, {
-        headers: { Accept: "text/html", "Cf-Access-Jwt-Assertion": "forged.header.signature" },
-      });
-      assert.equal(protectedResponse.status, 403);
-      assert.equal(protectedResponse.headers.get("cache-control"), "no-store");
-    }
+    const report = await mf.dispatchFetch("https://robotactic.example.com/api/admin/visitor-analytics");
+    assert.equal(report.status, 401);
+    assert.equal(report.headers.get("cache-control"), "no-store");
     for (const status of [400, 400, 429]) {
       const response = await mf.dispatchFetch("https://robotactic.example.com/api/public/analytics/visits", {
         method: "POST", headers: { Origin: "https://robotactic.example.com", "Content-Type": "application/json" },

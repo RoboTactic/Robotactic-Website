@@ -20,14 +20,13 @@ const { requirePublicSection } = require("../middleware/requirePublicSection");
 const { createEventSettingsController } = require("../controllers/eventSettingsController");
 const { createTeamStructureController } = require("../controllers/teamStructureController");
 const { createVisitorAnalyticsController } = require("../controllers/visitorAnalyticsController");
-const { analyticsAccess } = require("../middleware/visitorAnalyticsAccess");
 
 const CONTENT_SCOPES = {
   competitions: "competitions", teams: "teams", workshops: "workshops",
   projects: "projects", announcements: "announcements", "team-members": "team-members",
 };
 
-function createApiRoutes({ pool, authTokenSecret, corsOrigins, isProduction, storage, analytics, getHostingAccess }) {
+function createApiRoutes({ pool, authTokenSecret, corsOrigins, isProduction, storage, analytics }) {
   const router = express.Router();
   const publicRouter = express.Router();
   const adminRouter = express.Router();
@@ -77,8 +76,7 @@ function createApiRoutes({ pool, authTokenSecret, corsOrigins, isProduction, sto
   adminRouter.use(invalidatePublicContent(pool));
 
   adminRouter.get("/stats", authorize("dashboard"), statsController.get);
-  adminRouter.get("/visitor-analytics", analyticsAccess({ config: analytics, getHostingAccess }),
-    authorize("visitor-analytics"), visitorAnalytics.report);
+  adminRouter.get("/visitor-analytics", authorize("visitor-analytics"), visitorAnalytics.report);
   adminRouter.get("/section-visibility", authorize("dashboard"), visibilityController.get);
   adminRouter.patch("/section-visibility/:section", authorize("dashboard"), visibilityController.update);
   adminRouter.get("/site-settings", authorize("site-visibility"), eventSettingsController.getStart);

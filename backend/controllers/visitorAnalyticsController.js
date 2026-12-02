@@ -16,8 +16,10 @@ function createVisitorAnalyticsController(pool, config, secret) {
       } catch (error) { next(error); }
     },
     async report(request, response, next) {
-      try { response.json({ data: await service.report(pool, request.query, config) }); }
-      catch (error) { next(error); }
+      try {
+        if (!config) throw httpError(503, "Visitor analytics is unavailable.");
+        response.json({ data: await service.report(pool, request.query, config) });
+      } catch (error) { next(error); }
     },
   };
 }

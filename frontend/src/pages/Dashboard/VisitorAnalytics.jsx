@@ -241,7 +241,7 @@ export default function VisitorAnalytics({ language, onSessionExpired }) {
     </form>
     {loading && <LoadingScreen compact />}
     {failure && <div className="dash-card" role="alert">
-      <p>{failure === 403 ? f.t('يتطلب التقرير صلاحية المشرف العام والوصول الخاص إلى الخادم.', 'This report requires Super Admin and private hosting access.')
+      <p>{failure === 403 ? f.t('حسابك لا يملك صلاحية مشاهدة تحليلات الزوار.', 'Your account does not have permission to view visitor analytics.')
         : failure === 400 ? f.t('اختر تواريخ صحيحة ضمن فترة لا تتجاوز 3660 يومًا.', 'Choose valid dates in a range of up to 3660 days.')
           : f.t('تعذّر تحميل تقرير الزيارات.', 'Could not load the visitor report.')}</p>
       <button type="button" className="dash-action" onClick={() => setAttempt(value => value + 1)}>{f.t('إعادة المحاولة', 'Try again')}</button>

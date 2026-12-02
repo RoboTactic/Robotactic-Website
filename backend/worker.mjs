@@ -3,14 +3,12 @@ import { httpServerHandler } from "cloudflare:node";
 import pg from "pg";
 import appModule from "./app.js";
 import analyticsModule from "./config/visitorAnalytics.js";
-import accessModule from "./middleware/visitorAnalyticsAccess.js";
 import analyticsRepository from "./database/visitorAnalyticsRepository.js";
 
-const { loadAnalyticsConfig, collectionPath, reportPath, dashboardPath, networkKey, isPath } = analyticsModule;
+const { loadAnalyticsConfig, collectionPath, networkKey, isPath } = analyticsModule;
 
 const scope = new AsyncLocalStorage();
 let handler;
-let hasAccess;
 let analyticsSettings;
 
 function settingsForAnalytics(env) {
@@ -38,7 +36,6 @@ function apiHandler(env) {
   const app = appModule.createApp({
     getPool: () => scope.getStore().pool,
     getClientIp: () => scope.getStore().clientIp,
-    getHostingAccess: () => scope.getStore().hostingAccess,
     analytics: settingsForAnalytics(env),
     analyticsEdgeLimited: true,
     authTokenSecret: env.AUTH_TOKEN_SECRET,
@@ -67,25 +64,11 @@ function apiError(status, message) {
 export default {
   async fetch(request, env, ctx) {
     const { pathname } = new URL(request.url);
-    const analyticsPage = isPath(pathname, dashboardPath);
-    const analyticsReport = isPath(pathname, reportPath);
     const analyticsVisit = request.method === "POST" && isPath(pathname, collectionPath);
     let pool;
-    let hostingAccess = false;
     try {
-      if (analyticsPage || analyticsReport) {
-        const settings = settingsForAnalytics(env);
-        if (!settings?.accessTeam) return apiError(403, "Visitor analytics requires private access.");
-        hasAccess ||= accessModule.createAccessVerifier(settings);
-        hostingAccess = await hasAccess(request.headers.get("Cf-Access-Jwt-Assertion"));
-        if (!hostingAccess) return apiError(403, "Visitor analytics requires private access.");
-      }
       if (pathname !== "/api" && !pathname.startsWith("/api/")) {
-        const asset = await env.ASSETS.fetch(request);
-        if (!analyticsPage) return asset;
-        const response = new Response(asset.body, asset);
-        response.headers.set("Cache-Control", "private, no-store");
-        return response;
+        return await env.ASSETS.fetch(request);
       }
       if (!env.HYPERDRIVE?.connectionString) return apiError(503, "Service temporarily unavailable.");
       const handle = apiHandler(env);
@@ -111,7 +94,7 @@ export default {
       }
       // Hyperdrive maintains the remote connection pool; JS sockets remain request-local.
       pool = createPool(env);
-      return await scope.run({ pool, clientIp, hostingAccess }, () => handle.fetch(request, env, ctx));
+      return await scope.run({ pool, clientIp }, () => handle.fetch(request, env, ctx));
     } catch {
       console.error(JSON.stringify({ event: "api_request_failed" }));
       return apiError(503, "Service temporarily unavailable.");

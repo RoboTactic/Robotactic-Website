@@ -6,10 +6,10 @@ const { analyticsConfig, collectionPath, isPath } = require("./config/visitorAna
 const { createLocalAnalyticsLimiter } = require("./middleware/rateLimitAnalytics");
 
 // Shared by the Node server and the Workers HTTP adapter; no startup I/O here.
-function createApp({ pool, getPool, getClientIp, getHostingAccess, analytics, analyticsEdgeLimited = false,
+function createApp({ pool, getPool, getClientIp, analytics, analyticsEdgeLimited = false,
   authTokenSecret, corsOrigins, nodeEnv, supabaseUrl, supabaseSecretKey }) {
   const app = express();
-  const analyticsSettings = analytics === undefined ? analyticsConfig({}, { local: nodeEnv !== "production" }) : analytics;
+  const analyticsSettings = analytics === undefined ? analyticsConfig({}) : analytics;
   const analyticsLimiter = analyticsSettings && !analyticsEdgeLimited
     ? createLocalAnalyticsLimiter(analyticsSettings, authTokenSecret) : null;
   app.disable("x-powered-by");
@@ -48,7 +48,7 @@ function createApp({ pool, getPool, getClientIp, getHostingAccess, analytics, an
     next();
   });
   const options = { pool, authTokenSecret, corsOrigins, isProduction: nodeEnv === "production",
-    analytics: analyticsSettings, getHostingAccess,
+    analytics: analyticsSettings,
     storage: { supabaseUrl, supabaseSecretKey } };
   // Workers pools belong to one request. Never share their sockets or pending queries.
   app.use("/api", getPool

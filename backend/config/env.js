@@ -26,5 +26,5 @@ module.exports = {
   authTokenSecret,
   supabaseUrl: process.env.SUPABASE_URL,
   supabaseSecretKey: process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY,
-  analytics: loadAnalyticsConfig(process.env, { local: (process.env.NODE_ENV || "development") !== "production" }),
+  analytics: loadAnalyticsConfig(process.env),
 };

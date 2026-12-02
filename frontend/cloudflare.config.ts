@@ -13,7 +13,7 @@ export default defineConfig({
     previewUrls: false,
     assets: {
       notFoundHandling: "single-page-application",
-      runWorkerFirst: ["/api", "/api/*", "/dashboard/*"],
+      runWorkerFirst: ["/api", "/api/*"],
     },
     triggers: [triggers.scheduled({ schedule: "17 * * * *" })],
     // Custom CPU limits require Workers Paid. Keep password hashing unchanged on Free.
@@ -43,8 +43,6 @@ export default defineConfig({
       ANALYTICS_TIMEZONE: bindings.text(settings.ANALYTICS_TIMEZONE || "Asia/Riyadh"),
       ANALYTICS_DEDUP_DAYS: bindings.text(settings.ANALYTICS_DEDUP_DAYS || "90"),
       ANALYTICS_AGGREGATE_DAYS: bindings.text(settings.ANALYTICS_AGGREGATE_DAYS || "400"),
-      ANALYTICS_ACCESS_TEAM: bindings.text(settings.ANALYTICS_ACCESS_TEAM || ""),
-      ANALYTICS_ACCESS_AUD: bindings.text(settings.ANALYTICS_ACCESS_AUD || ""),
     },
   },
 });

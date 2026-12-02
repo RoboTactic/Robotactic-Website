@@ -10,20 +10,14 @@ function clockedRuntime(pool) {
   let clock = "2027-01-01T21:10:00Z";
   return {
     time(value) { clock = value; },
-    async query(sql, params = []) {
-      const connection = await pool.connect();
-      try {
-        await connection.query("SET ROLE robotactic_app");
-        // All timestamps in one query use the same injected database clock.
-        if (sql.includes("statement_timestamp()")) {
-          sql = sql.replaceAll("statement_timestamp()", `($${params.length + 1}::timestamptz)`);
-          params = [...params, clock];
-        }
-        return await connection.query(sql, params);
-      } finally {
-        await connection.query("RESET ROLE");
-        connection.release();
+    connect: () => pool.connect(),
+    query(sql, params = []) {
+      // All timestamps in one query use the same injected database clock.
+      if (sql.includes("statement_timestamp()")) {
+        const clockedSql = sql.replaceAll("statement_timestamp()", `($${params.length + 1}::timestamptz)`);
+        return pool.query(clockedSql, [...params, clock]);
       }
+      return pool.query(sql, params);
     },
   };
 }
@@ -31,7 +25,7 @@ function clockedRuntime(pool) {
 async function verifyAnalytics(pool, owner) {
   const runtime = clockedRuntime(pool);
   const secret = randomBytes(32).toString("hex");
-  const config = analyticsConfig({ ANALYTICS_NETWORK_LIMIT: "24" }, { local: true });
+  const config = analyticsConfig({ ANALYTICS_NETWORK_LIMIT: "24" });
   const origin = "http://localhost:5173";
   const { rows: [admin] } = await pool.query(`INSERT INTO public.admin_users(full_name,login_name,email,role_code,password_hash)
     VALUES ('Analytics fixture','analytics_fixture','fixture@example.invalid','super_admin','fixture-password-hash')
@@ -44,15 +38,21 @@ async function verifyAnalytics(pool, owner) {
   }).listen(0, "127.0.0.1");
   await once(server, "listening");
   const api = `http://127.0.0.1:${server.address().port}/api`;
-  const cookie = (account = admin) => `${COOKIE_NAME}=${createToken(account, secret)}`;
+  const cookie = account => `${COOKIE_NAME}=${createToken(account, secret)}`;
+  const adminCookie = cookie(admin);
+  const managerCookie = cookie(manager);
   const key = () => randomBytes(32).toString("hex");
   const post = (browserKey, page = "/", referral = "direct", campaign, agent = "Mozilla/5.0 (Windows NT 10.0) Chrome/146.0") =>
     fetch(`${api}/public/analytics/visits`, {
       method: "POST", headers: { Origin: origin, "Content-Type": "application/json", "User-Agent": agent },
       body: JSON.stringify({ key: browserKey, page, referral, campaign }),
     });
-  const read = (range, account = admin) =>
-    fetch(`${api}/admin/visitor-analytics?${range}`, { headers: { Cookie: cookie(account) } });
+  const read = (range, session = adminCookie) =>
+    fetch(`${api}/admin/visitor-analytics?${range}`, { headers: { Cookie: session } });
+  const updateManagerPermissions = (session, permissions) => fetch(`${api}/admin/users/${manager.id}`, {
+    method: "PATCH", headers: { Origin: origin, "Content-Type": "application/json", Cookie: session },
+    body: JSON.stringify({ permissions }),
+  });
   const report = async range => {
     const response = await read(range);
     assert.equal(response.status, 200);
@@ -64,7 +64,16 @@ async function verifyAnalytics(pool, owner) {
   };
   try {
     assert.equal((await fetch(`${api}/admin/visitor-analytics`)).status, 401);
-    assert.equal((await read("range=today", manager)).status, 403);
+    assert.equal((await read("range=today", managerCookie)).status, 403);
+    const scopes = ["workshops", "visitor-analytics"];
+    assert.equal((await updateManagerPermissions(managerCookie, scopes)).status, 403);
+    assert.equal((await updateManagerPermissions(adminCookie, scopes)).status, 200);
+    const delegated = await read("range=today", managerCookie);
+    assert.equal(delegated.status, 200);
+    assert.equal(delegated.headers.get("cache-control"), "no-store");
+    assert.equal((await updateManagerPermissions(managerCookie, ["workshops"])).status, 403);
+    assert.equal((await updateManagerPermissions(adminCookie, ["workshops"])).status, 200);
+    assert.equal((await read("range=today", managerCookie)).status, 403);
     assert.equal((await read("range=custom&start=2027-02-29&end=2027-03-01")).status, 400);
     const empty = await report("range=today");
     assert.equal(empty.hasStarted, false);

@@ -101,7 +101,8 @@ test("runtime role grants are enforced by a disposable PostgreSQL database", { t
 
     await t.test("analytics collection, reporting and retention use real PostgreSQL with the runtime role", async () => {
       const { verifyAnalytics } = require("./visitor-analytics-fixture.cjs");
-      const pool = new Pool({ host: "127.0.0.1", port, user: "fixture_owner", password, database: "postgres", max: 8 });
+      const pool = new Pool({ host: "127.0.0.1", port, user: "fixture_owner", password, database: "postgres",
+        options: "-c role=robotactic_app", max: 8 });
       await pool.query("UPDATE public.public_section_visibility SET is_visible = (section_key = 'about') WHERE section_key IN ('about', 'workshops')");
       try { await verifyAnalytics(pool, client); }
       finally { await pool.end(); }

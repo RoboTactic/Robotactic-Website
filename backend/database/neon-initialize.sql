@@ -58,7 +58,7 @@ CREATE TABLE admin_users (
 ALTER TABLE admin_users ADD CONSTRAINT admin_users_login_name_check CHECK (login_name ~ '^[a-zA-Z0-9._-]{3,40}$');
 CREATE TABLE admin_user_permissions (
     user_id INTEGER NOT NULL REFERENCES admin_users(id) ON DELETE CASCADE,
-    scope VARCHAR(30) NOT NULL CHECK (scope IN ('competitions', 'teams', 'workshops', 'speakers', 'projects', 'announcements')),
+    scope VARCHAR(30) NOT NULL CHECK (scope IN ('competitions', 'teams', 'workshops', 'speakers', 'projects', 'announcements', 'visitor-analytics')),
     PRIMARY KEY (user_id, scope)
 );
 ALTER TABLE admin_users ENABLE ROW LEVEL SECURITY;
@@ -1340,6 +1340,14 @@ END
 $analytics_privacy$;
 
 INSERT INTO public.schema_migrations(name) VALUES ('011_visitor_analytics.sql');
+
+-- Migration: 012_visitor_analytics_permission.sql
+ALTER TABLE public.admin_user_permissions
+    DROP CONSTRAINT IF EXISTS admin_user_permissions_scope_check,
+    ADD CONSTRAINT admin_user_permissions_scope_check
+        CHECK (scope IN ('competitions', 'teams', 'workshops', 'speakers', 'projects', 'announcements', 'visitor-analytics'));
+
+INSERT INTO public.schema_migrations(name) VALUES ('012_visitor_analytics_permission.sql');
 
 -- Runtime login remains disabled until reviewed and a password is set privately.
 -- REVIEWED PROPOSAL ONLY. Run manually as the database administrator AFTER approval.
