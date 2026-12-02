@@ -101,22 +101,27 @@
 .dash-event-start__form .dash-action { inline-size: 100%; min-inline-size: 0; white-space: normal; }
 /* Home settings align with the statistics above and remain compact on wide screens. */
 .dash-home-controls { display: grid; gap: 20px; inline-size: 100%; margin-block: 20px 24px; }
-.dash-home-controls > :is(.dash-event-start, .dash-visibility) { inline-size: 100%; margin-block: 0; }
+.dash-home-controls > .dash-event-start { inline-size: 100%; margin-block: 0; }
 .dash-home-controls .dash-event-start__form { margin-inline: 0; }
 @media (min-width: 700px) {
   .dash-event-start__form .dash-action { inline-size: auto; min-inline-size: 200px; justify-self: start; }
 }
 .dash-visibility > p { margin-block: 0 16px; }
+.dash-visibility h2 { font-size: 1.125rem; margin-block: 0 8px; }
+.dash-administration-accounts { display: grid; align-items: center; gap: 12px; }
+.dash-administration-accounts p { margin: 0; }
+.dash-administration-accounts .dash-action { min-block-size: 44px; white-space: normal; }
 .dash-visibility__list { display: grid; gap: 16px; }
 .dash-visibility__row { display: flex; flex-direction: column; align-items: stretch; gap: 12px; min-inline-size: 0; padding-block-end: 16px; border-block-end: 1px solid var(--color-border-subtle); }
 .dash-visibility__row:last-child { padding-block-end: 0; border-block-end: 0; }
-.dash-visibility__row h2 { font-size: 16px; margin: 0; overflow-wrap: anywhere; }
+.dash-visibility__row h3 { font-size: 1rem; margin: 0; overflow-wrap: anywhere; }
 .dash-visibility__row p { margin-block: 4px 0; color: var(--color-text-secondary); }
 .dash-visibility__row .dash-action { min-block-size: 44px; white-space: normal; }
 @media (min-width: 700px) {
   .dash-visibility__row { flex-direction: row; justify-content: space-between; align-items: center; }
   .dash-visibility__row > div { min-inline-size: 0; }
   .dash-visibility__row .dash-action { flex-shrink: 0; }
+  .dash-administration-accounts { grid-template-columns: minmax(0, 1fr) auto; }
 }
 .dash-skip { position: absolute; inset-block-start: -100px; padding: 12px; z-index: 5; background: var(--color-surface-card); }
 .dash-skip:focus { inset-block-start: 10px; }

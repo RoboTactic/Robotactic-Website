@@ -29,10 +29,10 @@ async function verifyAnalytics(pool, owner) {
   const origin = "http://localhost:5173";
   const { rows: [admin] } = await pool.query(`INSERT INTO public.admin_users(full_name,login_name,email,role_code,password_hash)
     VALUES ('Analytics fixture','analytics_fixture','fixture@example.invalid','super_admin','fixture-password-hash')
-    RETURNING id, role_code`);
+    RETURNING id, role_code, password_hash`);
   const { rows: [manager] } = await pool.query(`INSERT INTO public.admin_users(full_name,login_name,email,role_code,password_hash)
     VALUES ('Analytics manager','analytics_manager','manager@example.invalid','workshop_manager','fixture-password-hash')
-    RETURNING id, role_code`);
+    RETURNING id, role_code, password_hash`);
   const server = createApp({
     pool: runtime, authTokenSecret: secret, corsOrigins: [origin], analytics: config, nodeEnv: "development",
   }).listen(0, "127.0.0.1");

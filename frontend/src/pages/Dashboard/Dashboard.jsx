@@ -3,6 +3,7 @@ import { Link, NavLink, Route, Routes, useLocation, useNavigate, useParams, useS
 import { createDashboardRecord, deleteDashboardRecord, getAdminSession, getLoginOptions, loginAdmin, logoutAdmin, updateDashboardRecord, uploadDashboardImage } from '../../services/api/dashboard';
 import { dashboardCache } from '../../services/api/dashboardCache';
 import { useDashboardData } from '../../services/api/useDashboardData';
+import { canManageVisibility, publicSections } from '../../data/publicSections';
 import Icon from '../../components/Icon/Icon';
 import Logo from '../../components/Logo/Logo';
 import LoadingScreen from '../../components/LoadingScreen/LoadingScreen';
@@ -19,6 +20,7 @@ import SupervisorsField from './SupervisorsField';
 import './Dashboard.css';
 
 const BASE = '/dashboard';
+const administrationLabel = ['الإدارة', 'Administration'];
 const VisitorAnalytics = lazy(() => import('./VisitorAnalytics'));
 const navIcons = { competitions: 'competition', workshops: 'workshop', projects: 'project', announcements: 'globe', teams: 'users', speakers: 'users', users: 'users', about: 'globe', team: 'users' };
 const roleNames = { super_admin: ['المشرف العام', 'Super Admin'], competition_manager: ['مسؤول المسابقات', 'Competition Manager'], workshop_manager: ['مسؤول الورش', 'Workshop Manager'], team_member: ['عضو الفريق', 'Team Member'] };
@@ -44,7 +46,7 @@ const navResources = [
   { key: 'team', label: ['الفريق','Team'] },
   { key: 'teams', label: ['الفرق المسجلة','Registered teams'] },
   { key: 'speakers', label: ['المتحدثون','Speakers'] },
-  { key: 'users', label: ['الصلاحيات وكلمات المرور','Permissions and passwords'] },
+  { key: 'users', label: ['الحسابات والصلاحيات','Accounts and permissions'] },
 ];
 const sectionMeta = {
   home: { overline: 'DASHBOARD', description: ['مرحباً بك في لوحة تحكم RoboTactic','Welcome to the RoboTactic dashboard'] },
@@ -66,6 +68,7 @@ const resourceSingular = {
 const analyticsSection = 'visitor-analytics';
 const analyticsLabel = ['تحليلات الزوار', 'Visitor Analytics'];
 const canAccess = (admin, key) => admin.role_code === 'super_admin' || (!['users','about','team','team-members'].includes(key) && admin.permissions?.includes(key));
+const canAccessAdministration = (admin) => canAccess(admin, 'users') || publicSections.some(section => canManageVisibility(admin, section));
 const permissionNames = { ...Object.fromEntries(navResources.map(({key,label})=>[key,label])), [analyticsSection]: analyticsLabel };
 const labels = { name_ar:['الاسم بالعربية','Arabic name'], name_en:['الاسم بالإنجليزية','English name'], title_ar:['العنوان بالعربية','Arabic title'], title_en:['العنوان بالإنجليزية','English title'], team_name:['الفريق','Team'], full_name:['الاسم','Name'], team_leader_name:['قائد الفريق','Team leader'], workshops:['الورش','Workshops'], phone:['الهاتف','Phone'], notes:['ملاحظات خاصة','Private notes'], category_code:['الفئة','Category'], project_type:['نوع المشروع','Project type'], registration_status:['حالة التسجيل','Registration'], status:['حالة النشر','Status'], role_code:['الصلاحية','Role'], is_active:['الحالة','Active'], leader_email:['البريد','Email'], email:['البريد','Email'], start_at:['البداية','Start'], registered_at:['تاريخ التسجيل','Registered'] };
 const t = (value, language) => Array.isArray(value) ? value[language === 'ar' ? 0 : 1] : String(value ?? '');
@@ -252,12 +255,29 @@ function DashboardHome({ language, admin, notify, onSessionExpired }) {
       <strong className="dash-stat-value">{loading?<span className="dash-skeleton" aria-hidden="true"/>:counts?.[key] == null ? '—' : formatter.format(counts[key])}</strong>
       <span className="dash-stat-label">{t(label,language)}</span>
     </Link></li>)}</ul>
-    <div className="dash-home-controls">
-      {admin.role_code === 'super_admin' && <EventStartEditor {...{language,notify,onSessionExpired}} />}
-      <SectionVisibilityPanel {...{language,admin,notify,onSessionExpired}} />
-    </div>
+    {admin.role_code === 'super_admin' && <div className="dash-home-controls">
+      <EventStartEditor {...{language,notify,onSessionExpired}} />
+    </div>}
   </>;
 }
+
+function Administration({ language, admin, notify, onSessionExpired }) {
+  if (!canAccessAdministration(admin)) return <NoAccess language={language} />;
+  return <>
+    <header className="dash-heading">
+      <h1 tabIndex="-1">{t(administrationLabel, language)}</h1>
+    </header>
+    {canAccess(admin, 'users') && <section className="dash-visibility dash-administration-accounts" aria-labelledby="dash-administration-accounts">
+      <div>
+        <h2 id="dash-administration-accounts">{t(['الحسابات والصلاحيات', 'Accounts and permissions'], language)}</h2>
+        <p className="dash-secondary">{t(['إدارة حسابات فريق التنظيم وصلاحياتهم وكلمات مرورهم.', 'Manage team accounts, section permissions, and passwords.'], language)}</p>
+      </div>
+      <Link className="dash-action dash-action--primary" to={`${BASE}/users`}>{t(['إدارة الحسابات', 'Manage accounts'], language)}</Link>
+    </section>}
+    <SectionVisibilityPanel {...{ language, admin, notify, onSessionExpired }} />
+  </>;
+}
+
 function Listing({ language, admin, notify, onSessionExpired }) {
   const { section } = useParams(); const [params] = useSearchParams(); const parent = params.get('parent');
   const [query,setQuery]=useState('');const [filters,setFilters]=useState({});
@@ -290,7 +310,7 @@ function Listing({ language, admin, notify, onSessionExpired }) {
     &&filterDefs.every((def)=>!filters[def.id]||String(def.value(record))===filters[def.id]));
   const parentQuery=parent?`?parent=${encodeURIComponent(parent)}`:'';
   return <><Heading overline={meta.overline} title={t(config.label,language)} description={meta.description&&t(meta.description,language)} action={canEdit?<Link className="dash-action dash-action--primary" to={`${BASE}/${section}/new${parentQuery}`}><span aria-hidden="true">+</span> {t(meta.add||['إضافة','Add'],language)}</Link>:null}/>
-    <SectionVisibilityPanel key={section} resource={section} {...{language,admin,notify,onSessionExpired}} />
+    {section === 'users' && <Link className="dash-back" to={`${BASE}/administration`}>{t(['العودة إلى الإدارة', 'Back to administration'], language)}</Link>}
     {section==='teams' && parent && <Link className="dash-back" to={`${BASE}/competitions/${parent}`}>{t(['العودة للمسابقة','Back to competition'],language)}</Link>}
     {section==='speakers' && parent && <Link className="dash-back" to={`${BASE}/workshops/${parent}`}>{t(['العودة للورشة','Back to workshop'],language)}</Link>}
     <div className="dash-filters" role="search">
@@ -371,9 +391,12 @@ function DetailsRoute(props) { const {section}=useParams(); if(!allowedSection(p
 function EditorRoute(props) { const {section}=useParams(); if(!allowedSection(props.admin,section))return <NoAccess language={props.language}/>; return section==='speakers'?<SpeakerEditor {...props}/>:section==='users'?<UserEditor {...props}/>:<Editor {...props}/>; }
 function DashboardContent({ language, admin, notify, onSessionExpired }) {
   const canViewAnalytics = canAccess(admin, analyticsSection);
-  const location=useLocation();const allowed=navResources.filter((item)=>canAccess(admin,item.key));const [menu,setMenu]=useState(false);const menuButton=useRef(null);
+  const location=useLocation();const allowed=navResources.filter((item)=>item.key !== 'users' && canAccess(admin,item.key));const [menu,setMenu]=useState(false);const menuButton=useRef(null);
   useEffect(()=>{document.querySelector('.dash-heading h1')?.focus();setMenu(false);},[location.pathname,location.search]);
-  return <><div className="dash-toolbar"><Action ref={menuButton} aria-expanded={menu} aria-controls="dashboard-nav" onClick={()=>setMenu((value)=>!value)}><Icon name={menu?'close':'menu'} size={20}/>{t(menu?['إغلاق القائمة','Close menu']:['القائمة','Menu'],language)}</Action></div><div className="dash-layout"><aside className={`dash-sidebar ${menu?'is-open':''}`} onKeyDown={event=>{if(event.key==='Escape' && menu){event.preventDefault();setMenu(false);menuButton.current?.focus();}}}><nav id="dashboard-nav" aria-label={t(['تنقل لوحة التحكم','Dashboard navigation'],language)}><NavLink end to={BASE}><Icon name="sensor" className="dash-nav-icon"/><span>{t(['الرئيسية','Home'],language)}</span></NavLink>{allowed.map(({key,label})=><NavLink key={key} to={`${BASE}/${key}`}><Icon name={navIcons[key]} className="dash-nav-icon"/><span>{t(label,language)}</span></NavLink>)}{canViewAnalytics && <NavLink end to={`${BASE}/${analyticsSection}`}><Icon name="eye" className="dash-nav-icon"/><span>{t(analyticsLabel,language)}</span></NavLink>}</nav><div className="dash-sidebar-bottom"><div className="dash-account"><span className="dash-account-avatar" aria-hidden="true"><Icon name="users" size={20}/></span><p><strong lang={/[\u0600-\u06ff]/.test(admin.full_name)?'ar':'en'} dir="auto">{admin.full_name}</strong><span>{t(roleNames[admin.role_code]||[admin.role_code,admin.role_code],language)}{language==='ar'&&roleNames[admin.role_code]&&<> · <span lang="en" dir="ltr">{roleNames[admin.role_code][1]}</span></>}</span></p></div><Action onClick={async()=>{try{await logoutAdmin();}catch{}finally{onSessionExpired();}}}><Icon name="logout" className="dash-nav-icon"/>{t(['تسجيل الخروج','Sign out'],language)}</Action></div></aside><section className="dash-content" id="dashboard-content" tabIndex="-1"><div className={`dash-page ${/\/(?:new|edit|about)$/.test(location.pathname)?'dash-page--editor':''}`}><Routes><Route path={analyticsSection} element={canViewAnalytics?<Suspense fallback={<LoadingScreen compact />}><VisitorAnalytics {...{language,onSessionExpired}}/></Suspense>:<NoAccess language={language}/>}/><Route path="about" element={allowedSection(admin,'about')?<AboutEditor {...{language,admin,notify,onSessionExpired}}/>:<NoAccess language={language}/>}/><Route path="team/*" element={allowedSection(admin,'team')?<TeamManager {...{language,admin,notify,onSessionExpired}}/>:<NoAccess language={language}/>}/><Route index element={<DashboardHome language={language} admin={admin} notify={notify} onSessionExpired={onSessionExpired}/>}/><Route path=":section" element={<Listing {...{language,admin,notify,onSessionExpired}}/>}/><Route path=":section/new" element={<EditorRoute key={location.pathname} {...{language,admin,notify,onSessionExpired}}/>}/><Route path=":section/:id/edit" element={<EditorRoute key={location.pathname} {...{language,admin,notify,onSessionExpired}}/>}/><Route path=":section/:id" element={<DetailsRoute key={location.pathname} {...{language,admin,onSessionExpired}}/>}/></Routes></div></section></div></>;
+  return <><div className="dash-toolbar"><Action ref={menuButton} aria-expanded={menu} aria-controls="dashboard-nav" onClick={()=>setMenu((value)=>!value)}><Icon name={menu?'close':'menu'} size={20}/>{t(menu?['إغلاق القائمة','Close menu']:['القائمة','Menu'],language)}</Action></div><div className="dash-layout"><aside className={`dash-sidebar ${menu?'is-open':''}`} onKeyDown={event=>{if(event.key==='Escape' && menu){event.preventDefault();setMenu(false);menuButton.current?.focus();}}}><nav id="dashboard-nav" aria-label={t(['تنقل لوحة التحكم','Dashboard navigation'],language)}><NavLink end to={BASE}><Icon name="sensor" className="dash-nav-icon"/><span>{t(['الرئيسية','Home'],language)}</span></NavLink>{allowed.map(({key,label})=><NavLink key={key} to={`${BASE}/${key}`}><Icon name={navIcons[key]} className="dash-nav-icon"/><span>{t(label,language)}</span></NavLink>)}{canAccessAdministration(admin) && <NavLink
+    to={`${BASE}/administration`}
+    className={location.pathname.startsWith(`${BASE}/users`) ? 'active' : undefined}
+  ><Icon name="users" className="dash-nav-icon"/><span>{t(administrationLabel, language)}</span></NavLink>}{canViewAnalytics && <NavLink end to={`${BASE}/${analyticsSection}`}><Icon name="eye" className="dash-nav-icon"/><span>{t(analyticsLabel,language)}</span></NavLink>}</nav><div className="dash-sidebar-bottom"><div className="dash-account"><span className="dash-account-avatar" aria-hidden="true"><Icon name="users" size={20}/></span><p><strong lang={/[\u0600-\u06ff]/.test(admin.full_name)?'ar':'en'} dir="auto">{admin.full_name}</strong><span>{t(roleNames[admin.role_code]||[admin.role_code,admin.role_code],language)}{language==='ar'&&roleNames[admin.role_code]&&<> · <span lang="en" dir="ltr">{roleNames[admin.role_code][1]}</span></>}</span></p></div><Action onClick={async()=>{try{await logoutAdmin();}catch{}finally{onSessionExpired();}}}><Icon name="logout" className="dash-nav-icon"/>{t(['تسجيل الخروج','Sign out'],language)}</Action></div></aside><section className="dash-content" id="dashboard-content" tabIndex="-1"><div className={`dash-page ${/\/(?:new|edit|about)$/.test(location.pathname)?'dash-page--editor':''}`}><Routes><Route path={analyticsSection} element={canViewAnalytics?<Suspense fallback={<LoadingScreen compact />}><VisitorAnalytics {...{language,onSessionExpired}}/></Suspense>:<NoAccess language={language}/>}/><Route path="administration" element={<Administration {...{ language, admin, notify, onSessionExpired }} />} /><Route path="about" element={allowedSection(admin,'about')?<AboutEditor {...{language,admin,notify,onSessionExpired}}/>:<NoAccess language={language}/>}/><Route path="team/*" element={allowedSection(admin,'team')?<TeamManager {...{language,admin,notify,onSessionExpired}}/>:<NoAccess language={language}/>}/><Route index element={<DashboardHome language={language} admin={admin} notify={notify} onSessionExpired={onSessionExpired}/>}/><Route path=":section" element={<Listing {...{language,admin,notify,onSessionExpired}}/>}/><Route path=":section/new" element={<EditorRoute key={location.pathname} {...{language,admin,notify,onSessionExpired}}/>}/><Route path=":section/:id/edit" element={<EditorRoute key={location.pathname} {...{language,admin,notify,onSessionExpired}}/>}/><Route path=":section/:id" element={<DetailsRoute key={location.pathname} {...{language,admin,onSessionExpired}}/>}/></Routes></div></section></div></>;
 }
 export default function Dashboard() {
   const [language,setLanguage]=useState('ar');const [admin,setAdmin]=useState(null);const [checked,setChecked]=useState(false);const [message,setMessage]=useState('');const location=useLocation();

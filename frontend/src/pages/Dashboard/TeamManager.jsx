@@ -3,7 +3,6 @@ import { Link, Route, Routes, useLocation, useNavigate, useParams } from 'react-
 import { apiRequest } from '../../services/api/client';
 import { useDashboardData } from '../../services/api/useDashboardData';
 import Icon from '../../components/Icon/Icon';
-import SectionVisibilityPanel from './SectionVisibilityPanel';
 import { messageForError } from './errorMessages';
 
 /*
@@ -519,7 +518,6 @@ export default function TeamManager({ language, admin, notify, onSessionExpired 
     <Routes>
       <Route index element={<>
         <header className="dash-heading"><div><span className="dash-overline" lang="en">TEAM</span><h1 tabIndex="-1">{tr(['الفريق', 'Team'], language)}</h1><p>{tr(['أقسام فريق التنظيم وقادتها ولجانها وأعضاؤها. التغييرات تظهر مباشرة في صفحة الفريق العامة.', 'The organizing team’s departments, leaders, committees and members. Changes appear on the public Team page right away.'], language)}</p></div><Link className="dash-action" to="/team" target="_blank" rel="noopener noreferrer">{tr(['عرض الصفحة العامة', 'View public page'], language)}</Link></header>
-        <SectionVisibilityPanel resource="team-members" {...{ language, admin, notify, onSessionExpired }} />
       </>} />
     </Routes>
     {body}
