@@ -14,6 +14,7 @@ import Dashboard from './pages/Dashboard/Dashboard';
 import NotFound from './pages/NotFound/NotFound';
 import { useLanguage } from './services/api/publicContentLanguage';
 import { PublicSectionState, useSectionVisibility } from './services/api/SectionVisibility';
+import VisitorTracker from './services/api/VisitorTracker';
 
 /* Browser titles for the public routes; the 404 page sets its own, and the Dashboard is left alone. */
 const pageTitles = {
@@ -43,7 +44,7 @@ function PublicPage({ children }) {
 
 export default function App() {
   const { pathname } = useLocation();
-  const isDashboard = pathname.startsWith('/dashboard');
+  const isDashboard = pathname.toLowerCase().startsWith('/dashboard');
   const { isPathVisible } = useSectionVisibility();
   // Share the approved Refined Dark surface tokens with the dashboard; its
   // compact forms and navigation retain their own layout.
@@ -62,6 +63,7 @@ export default function App() {
   return (
     <>
       <ScrollToTop />
+      <VisitorTracker />
       {!isDashboard && <Navbar />}
       <main>
         <Routes>
@@ -73,7 +75,7 @@ export default function App() {
           <Route path="/projects" element={<PublicPage><Projects /></PublicPage>} />
           <Route path="/team" element={<PublicPage><Team /></PublicPage>} />
           <Route path="/timeline" element={<PublicPage><Timeline /></PublicPage>} />
-          <Route path="/dashboard/*" element={<Dashboard />} />
+          <Route caseSensitive path="/dashboard/*" element={<Dashboard />} />
           {/* Unknown public URLs only; /dashboard/* is matched above and keeps its own auth/access states. */}
           <Route path="*" element={<NotFound />} />
         </Routes>

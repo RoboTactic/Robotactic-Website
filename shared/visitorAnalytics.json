@@ -1,0 +1,17 @@
+{
+  "pages": {
+    "/": null,
+    "/contact": null,
+    "/about": "about",
+    "/competitions": "competitions",
+    "/workshops": "workshops",
+    "/projects": "projects",
+    "/team": "team",
+    "/timeline": "timeline"
+  },
+  "campaign": {
+    "utm_source": "robotactic",
+    "utm_medium": "share",
+    "utm_campaign": "public_pages"
+  }
+}

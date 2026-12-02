@@ -12,7 +12,8 @@ const createRuntime = (options, withAssets = false) => {
   const config = convertV4MiniflareOptions(options);
   if (withAssets) {
     config.workers[0].config.assets = { directory: assets, hasUserWorker: true,
-      notFoundHandling: "single-page-application", runWorkerFirst: ["/api", "/api/*"] };
+      notFoundHandling: "single-page-application",
+      runWorkerFirst: ["/api", "/api/*", "/dashboard/*"] };
     config.workers[0].config.env.ASSETS = { type: "assets" };
   }
   return new Miniflare(config);
@@ -26,6 +27,8 @@ test("Workers HTTP adapter preserves API routing, authorization, body limits and
   }, ratelimits: {
     LOGIN_RATE_LIMITER: { namespace_id: "1001", simple: { limit: 5, period: 60 } },
     ADMIN_RATE_LIMITER: { namespace_id: "1002", simple: { limit: 60, period: 60 } },
+    ANALYTICS_NETWORK_LIMITER: { namespace_id: "1003", simple: { limit: 2, period: 60 } },
+    ANALYTICS_GLOBAL_LIMITER: { namespace_id: "1004", simple: { limit: 30, period: 60 } },
   } }, true);
   try {
     for (const path of ["/", "/dashboard"]) {
@@ -42,6 +45,21 @@ test("Workers HTTP adapter preserves API routing, authorization, body limits and
       assert.equal((await response.json()).status, "ok");
     }
     assert.equal((await mf.dispatchFetch("https://robotactic.example.com/api/admin/users")).status, 401);
+    for (const path of ["/dashboard/visitor-analytics", "/dashboard/visitor-analytics/",
+      "/dashboard/%76isitor-analytics", "/api/admin/visitor-analytics"]) {
+      const protectedResponse = await mf.dispatchFetch(`https://robotactic.example.com${path}`, {
+        headers: { Accept: "text/html", "Cf-Access-Jwt-Assertion": "forged.header.signature" },
+      });
+      assert.equal(protectedResponse.status, 403);
+      assert.equal(protectedResponse.headers.get("cache-control"), "no-store");
+    }
+    for (const status of [400, 400, 429]) {
+      const response = await mf.dispatchFetch("https://robotactic.example.com/api/public/analytics/visits", {
+        method: "POST", headers: { Origin: "https://robotactic.example.com", "Content-Type": "application/json" },
+        body: JSON.stringify({ key: randomBytes(32).toString("hex"), page: "/invalid", referral: "direct" }),
+      });
+      assert.equal(response.status, status);
+    }
     const missing = await mf.dispatchFetch("https://robotactic.example.com/api/missing");
     assert.equal(missing.status, 404);
     assert.match(missing.headers.get("content-type"), /application\/json/);

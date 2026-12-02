@@ -3,6 +3,10 @@
 .footer__contact-link { display: inline-flex; align-items: center; justify-content: center; min-block-size: 44px; padding: 10px 18px; border: 1px solid var(--color-border-brand); border-radius: var(--radius-md); color: var(--color-text-accent); }
 .footer__contact-link:hover { background: var(--color-surface-card); }
 .footer__contact-link:focus-visible { outline: 2px solid var(--color-border-focus); outline-offset: 3px; }
+.footer__links, .footer__share { display: grid; justify-items: start; gap: 8px; min-inline-size: 0; }
+.footer__share button { background: transparent; font: inherit; cursor: pointer; }
+.footer__share label { display: grid; gap: 4px; max-inline-size: 100%; }
+.footer__share input { min-inline-size: 0; inline-size: 100%; min-block-size: 44px; }
 .footer__bottom { display: flex; flex-direction: column-reverse; align-items: center; gap: 12px; }
 .footer__copyright { color: var(--color-text-muted); }
 .footer__credits {

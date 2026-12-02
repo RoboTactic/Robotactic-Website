@@ -2,10 +2,16 @@ const cors = require("cors");
 const express = require("express");
 const { createApiRoutes } = require("./routes");
 const { notFound, errorHandler } = require("./middleware/errorHandler");
+const { analyticsConfig, collectionPath, isPath } = require("./config/visitorAnalytics");
+const { createLocalAnalyticsLimiter } = require("./middleware/rateLimitAnalytics");
 
 // Shared by the Node server and the Workers HTTP adapter; no startup I/O here.
-function createApp({ pool, getPool, getClientIp, authTokenSecret, corsOrigins, nodeEnv, supabaseUrl, supabaseSecretKey }) {
+function createApp({ pool, getPool, getClientIp, getHostingAccess, analytics, analyticsEdgeLimited = false,
+  authTokenSecret, corsOrigins, nodeEnv, supabaseUrl, supabaseSecretKey }) {
   const app = express();
+  const analyticsSettings = analytics === undefined ? analyticsConfig({}, { local: nodeEnv !== "production" }) : analytics;
+  const analyticsLimiter = analyticsSettings && !analyticsEdgeLimited
+    ? createLocalAnalyticsLimiter(analyticsSettings, authTokenSecret) : null;
   app.disable("x-powered-by");
   if (getClientIp) app.use((request, _response, next) => {
     Object.defineProperty(request, "ip", { value: getClientIp() });
@@ -24,7 +30,13 @@ function createApp({ pool, getPool, getClientIp, authTokenSecret, corsOrigins, n
     credentials: true,
     origin(origin, callback) { callback(null, !origin || corsOrigins.includes(origin)); },
   }));
-  app.use(express.json({ limit: "100kb" }));
+  const json = express.json({ limit: "100kb" });
+  const visitJson = express.json({ limit: "1kb", inflate: false });
+  app.use((request, response, next) => {
+    if (request.method !== "POST" || !isPath(request.path, collectionPath)) return json(request, response, next);
+    const parse = () => visitJson(request, response, next);
+    return analyticsLimiter ? analyticsLimiter(request, response, parse) : parse();
+  });
   app.use((request, _response, next) => {
     request.cookies = Object.fromEntries((request.headers.cookie || "").split(";").map((part) => {
       const separator = part.indexOf("=");
@@ -36,6 +48,7 @@ function createApp({ pool, getPool, getClientIp, authTokenSecret, corsOrigins, n
     next();
   });
   const options = { pool, authTokenSecret, corsOrigins, isProduction: nodeEnv === "production",
+    analytics: analyticsSettings, getHostingAccess,
     storage: { supabaseUrl, supabaseSecretKey } };
   // Workers pools belong to one request. Never share their sockets or pending queries.
   app.use("/api", getPool
