@@ -10,9 +10,11 @@ Copy `.env.example` to `.env` and set `DATABASE_URL`, `AUTH_TOKEN_SECRET`, and t
 
 From the `backend` directory, run `npm run schema` to apply `database/schema.sql` to the PostgreSQL database in `DATABASE_URL`. The command applies the SQL in a transaction and refuses to run if it finds the RoboTactic `admin_users` table. The SQL is an initial schema, not a repeatable migration; run it only once on a new database.
 
-For an existing RoboTactic database, run `npm run db:migrate`. It adds workshop speakers, image storage, account login names, and per-account section permissions. Existing managers keep their previous section access. The migration is safe to repeat. After applying the schema, create the first administrator from an interactive terminal:
+For an existing database, run `npm run db:migrate` with the migration role. For the workshop speaker change, coordinate migration 013 with the API rollout and reapply `database/runtimePermissions.sql` if the deployment uses `robotactic_app`. Run this on the test database first. The migration copies each linked name and its visibility, and keeps older free-text names private. Legacy contact records stay in their original tables.
 
-Workshop managers and super admins can manage speakers at `/api/admin/speakers`. Creating a speaker assigns one workshop; the same speaker can then be linked to more workshops. Each link starts private unless `is_public` is explicitly enabled. Only public speaker names for published workshops appear in `/api/public/workshops`. The migration also enables row level security and revokes Supabase Data API access to speaker contact tables and the legacy participant table.
+Under `/api/admin/workshops`, create or update a workshop with a `presenters` array of objects containing `name` and optional `is_public`. Visibility defaults to false. On an edit, omitting the array retains the saved entries and sending an empty array clears them. Public workshop responses keep the existing `speakers` array of approved names.
+
+After applying the schema, create the first administrator from an interactive terminal.
 
 `GET /api/admin/stats` returns total record counts for the sections allowed by the signed-in administrator's current permissions. Counts include draft and unpublished records.
 

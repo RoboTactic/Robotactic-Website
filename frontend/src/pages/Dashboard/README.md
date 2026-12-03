@@ -22,9 +22,9 @@ Sign-in uses a dropdown of active team account login names and a password. A Sup
 - Management lists show one column on phones, two from 700px, and three from 1280px. Details use adjacent overview/detail panels from 1280px, stacked below that. Every previously visible field appears once across the panels; long descriptions and arrays use a full-width row inside their panel so labels stay readable.
 - The dashboard home cards display total record counts from the permission-filtered admin statistics API; they show loading and retry states instead of inventing counts when the request fails.
 
-## Speaker management
+## Workshop speakers
 
-Workshop managers and super admins see a Speakers section. Create a speaker with name, phone, optional private notes, a workshop selected by title, and a public-name checkbox that starts unchecked. A speaker's detail page can assign more workshops and change visibility independently for each workshop. The backend enforces the role checks. Public workshop responses include only names marked public, never phone numbers or notes.
+Create or edit a workshop to enter speaker names. Each name has its own visibility checkbox, off by default. Only names explicitly marked public on a published workshop are returned to visitors.
 
 The dashboard keeps its existing session checks and does not add sample credentials. The backend enforces permissions for every admin operation.
 

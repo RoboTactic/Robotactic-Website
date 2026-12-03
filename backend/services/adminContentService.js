@@ -161,15 +161,34 @@ function validateSupervisors(value) {
   });
 }
 
+function validatePresenters(value) {
+  if (!Array.isArray(value)) throw httpError(400, "presenters must be a list.");
+  return value.map((item, index) => {
+    if (!item || typeof item !== "object" || Array.isArray(item) ||
+        Object.keys(item).some(key => !["name", "is_public"].includes(key))) {
+      throw httpError(400, "A workshop speaker may contain only a name and visibility.");
+    }
+    return {
+      name: validators.string(item.name, "presenter name"),
+      is_public: item.is_public === undefined ? false : validators.boolean(item.is_public, "is_public"),
+      display_order: index + 1,
+    };
+  });
+}
+
 function validate(resource, body, partial = false) {
   const definition = resources[resource];
   if (!body || typeof body !== "object" || Array.isArray(body)) throw httpError(400, "A JSON object is required.");
   if (resource === "team-members" && Object.keys(body).some(key=>!Object.hasOwn(definition.fields,key))) throw httpError(400,"Unsupported content field.");
   if (resource === "team-members" && body.display_order !== undefined && (!Number.isSafeInteger(body.display_order) || body.display_order < 1 || body.display_order > 2147483647)) throw httpError(400,"Choose a positive display order up to 2147483647.");
-  const unknown = Object.keys(body).filter((key) => !definition.fields[key] && !(resource === "projects" && key === "members") && !(resource === "competitions" && key === "supervisors"));
+  const unknown = Object.keys(body).filter((key) => !definition.fields[key] && !(resource === "workshops" && key === "presenters") && !(resource === "projects" && key === "members") && !(resource === "competitions" && key === "supervisors"));
   if (unknown.length) throw httpError(400, `Unsupported fields: ${unknown.join(", ")}.`);
   const normalized = {};
   for (const [key, value] of Object.entries(body)) {
+    if (resource === "workshops" && key === "presenters") {
+      normalized.presenters = validatePresenters(value);
+      continue;
+    }
     if (resource === "competitions" && key === "supervisors") {
       normalized.supervisors = validateSupervisors(value);
       continue;

@@ -1,8 +1,8 @@
-const SECTION_SCOPES = Object.freeze(["competitions", "teams", "workshops", "speakers", "projects", "announcements", "visitor-analytics"]);
+const SECTION_SCOPES = Object.freeze(["competitions", "teams", "workshops", "projects", "announcements", "visitor-analytics"]);
 const ROLE_DEFAULTS = Object.freeze({
   super_admin: SECTION_SCOPES,
   competition_manager: ["competitions", "teams"],
-  workshop_manager: ["workshops", "speakers"],
+  workshop_manager: ["workshops"],
   team_member: [],
 });
 
