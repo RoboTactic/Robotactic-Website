@@ -20,13 +20,14 @@ const { requirePublicSection } = require("../middleware/requirePublicSection");
 const { createEventSettingsController } = require("../controllers/eventSettingsController");
 const { createTeamStructureController } = require("../controllers/teamStructureController");
 const { createVisitorAnalyticsController } = require("../controllers/visitorAnalyticsController");
+const { createArcadeRoutes } = require("./arcadeRoutes");
 
 const CONTENT_SCOPES = {
   competitions: "competitions", teams: "teams", workshops: "workshops",
   projects: "projects", announcements: "announcements", "team-members": "team-members",
 };
 
-function createApiRoutes({ pool, authTokenSecret, corsOrigins, isProduction, storage, analytics }) {
+function createApiRoutes({ pool, authTokenSecret, corsOrigins, isProduction, storage, analytics, arcadeSessionSecret }) {
   const router = express.Router();
   const publicRouter = express.Router();
   const adminRouter = express.Router();
@@ -48,6 +49,7 @@ function createApiRoutes({ pool, authTokenSecret, corsOrigins, isProduction, sto
   const visitorAnalytics = createVisitorAnalyticsController(pool, analytics, authTokenSecret);
 
   router.use("/health", healthRoutes);
+  router.use("/arcade", createArcadeRoutes({ pool, corsOrigins, arcadeSessionSecret }));
 
   publicRouter.get("/section-visibility", visibilityController.get);
   publicRouter.get("/about", requirePublicSection(pool, "about"), aboutController.publicGet);

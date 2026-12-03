@@ -2,14 +2,30 @@ import { shuffle } from '../../services/rng.js';
 
 /*
   Robo Factory rules: plain data and a reducer, no browser APIs (timing is passed in by the screen).
-  Robots ride a belt past four stations. Each robot carries its own order from the start. When a
-  robot is at a station, the player fits a part from that station's tray; it can be swapped while
-  the robot is still there. At the end of the belt the robot ships and is checked against its order.
+  Robots ride a belt past four stations (machines). Each robot carries its own order from the start.
+
+  Four live machines (A1): all four machines and their buttons are always on screen. A button fits
+  that machine's part on whichever robot is under that machine right now; with no robot under it
+  nothing is fitted (the screen says so; no other penalty). A part can be changed while the robot is
+  under that machine; once the robot moves on, the part is final (Trainee's Back can bring the robot
+  back under the machine, which makes the part changeable again).
+
+  Two-press parts (A1): an order may ask for a two-colour (mixed) shell or two different eyes. The
+  order lists both values in press order: the first press sets the first value (the right half, or
+  the right eye, as seen on screen), the second press the second value, while the robot is under
+  that machine. A third press changes nothing and tells the player to use Clear; Clear (shell and
+  face machines) takes that part off the robot under the machine. A single-value order works as
+  before: a press swaps the part. Which levels have two-value orders: see FACTORY_LEVELS (mixed).
 
   The belt moves in steps. One step = every robot on the belt moves on one station. On timed levels
-  the screen sends 'advance' when a step's time is up. Trainee has no clock: the player presses
-  Next, or the belt moves by itself a short wait after the right part is fitted (TRAINEE_AUTO_MOVE_MS).
-  Every robot leaves each station at most once: see factoryReducer's 'advance'.
+  the screen sends 'advance' when a step's time is up; there is no Move Now and no Back (D3).
+  Trainee has no clock: the player presses Next or Back, or the belt moves on by itself a short wait
+  after the right part is fitted (TRAINEE_AUTO_MOVE_MS). Every robot leaves each station at most
+  once per move: see factoryReducer's 'advance' and 'back'.
+
+  One robot at a time (A1, Settings): the belt carries a single robot (Expert's spacing becomes one
+  on the belt). The screen reads the setting when a shift starts, so a change applies from the next
+  shift. It never changes the stars or the score; Classic results say it was on (D4).
 */
 
 export const FACTORY_STATIONS = Object.freeze(['chassis', 'shell', 'antenna', 'face']);
@@ -61,14 +77,26 @@ export const FACTORY_PARTS = Object.freeze({
                  approved at 1.6 → 1.2 s; with two robots on its belt that left regular players no
                  chance, so the product owner approved 2.0 → 1.6 s.
     spacing      steps between robots: 4 = one robot on the belt at a time, 2 = two robots
+                 (the One robot at a time setting makes it 4 on every level: spacingFor)
     trays        the options on each station's tray (3 on Trainee, 3–4 on Engineer, 4 on Expert)
     wrongLimit   wrong robots that end the shift (null = no limit)
-    stars        right robots needed for 1★ (pass), 2★ and 3★
+    stars        right robots needed for 1★ (pass), 2★ and 3★. Expert: 8 / 9 / 10 (D2, replacing the
+                 earlier 7 / 9 / 10)
+    mixed        how many robots in a shift order a two-colour shell and how many two different eyes
+                 (two-press parts). The first two robots of every shift are always plain, and a robot
+                 never needs both, so every shift of a level has the same number:
+                   Trainee  1 + 1 of 6: learnt without a clock, with Next and Back;
+                   Engineer 2 + 2 of 8: the same parts against the clock, one robot on the belt;
+                   Expert   none: its challenge is two robots at once on the fastest belt. A second
+                            press there takes time from the other robot's decision; with 1 + 1 a
+                            regular simulated player fails 63% of shifts (2 + 2: 98%), against 15%
+                            without (rules.test.js, DESIGN.md "Balance").
 */
 export const FACTORY_LEVELS = Object.freeze({
   trainee: Object.freeze({
     robots: 6, belt: 'manual', stepMs: null, spacing: 4, wrongLimit: null,
     stars: Object.freeze({ one: 4, two: 5, three: 6 }),
+    mixed: Object.freeze({ shell: 1, face: 1 }),
     trays: Object.freeze({
       chassis: Object.freeze(['wheels', 'tracks', 'legs']),
       shell: Object.freeze(['green', 'lime', 'navy']),
@@ -79,6 +107,7 @@ export const FACTORY_LEVELS = Object.freeze({
   engineer: Object.freeze({
     robots: 8, belt: 'auto', stepMs: Object.freeze([2200, 2200]), spacing: 4, wrongLimit: 3,
     stars: Object.freeze({ one: 6, two: 7, three: 8 }),
+    mixed: Object.freeze({ shell: 2, face: 2 }),
     trays: Object.freeze({
       chassis: Object.freeze(['wheels', 'tracks', 'legs', 'hover']),
       shell: Object.freeze(['green', 'lime', 'navy']),
@@ -88,7 +117,8 @@ export const FACTORY_LEVELS = Object.freeze({
   }),
   expert: Object.freeze({
     robots: 10, belt: 'auto', stepMs: Object.freeze([2000, 1600]), spacing: 2, wrongLimit: 3,
-    stars: Object.freeze({ one: 7, two: 9, three: 10 }),
+    stars: Object.freeze({ one: 8, two: 9, three: 10 }),
+    mixed: Object.freeze({ shell: 0, face: 0 }),
     trays: Object.freeze({
       chassis: Object.freeze(['wheels', 'tracks', 'legs', 'hover']),
       shell: Object.freeze(['green', 'lime', 'navy', 'silver']),
@@ -102,9 +132,11 @@ export const SCORING = Object.freeze({ robot: 100, earlyBonus: 50, streakFrom: 3
 export const SLOW_BELT_FACTOR = 2; // the "slower belt" setting halves belt speed (doubles each step's time)
 /* Trainee: the right part moves the belt on by itself after this wait (the screen times it). */
 export const TRAINEE_AUTO_MOVE_MS = 900;
-/* Trainee: the robot's slide to its next station. Next pressed during the slide is ignored, so a
-   press meant for the move that just happened never moves the robot a second time. */
+/* Trainee: the robot's slide to its next station. Next or Back pressed during the slide is ignored,
+   so a press meant for the move that just happened never moves the robot a second time. */
 export const TRAINEE_MOVE_MS = 450;
+/* The machines with two-press parts (A1): a two-colour shell and two different eyes, each with Clear. */
+export const TWO_PRESS_STATIONS = Object.freeze(['shell', 'face']);
 
 export const levelOf = (levelId) => {
   const level = FACTORY_LEVELS[levelId];
@@ -112,15 +144,27 @@ export const levelOf = (levelId) => {
   return level;
 };
 
+/* The belt controls a level shows (D3): Trainee has Next and Back; the moving belts of Engineer
+   and Expert have neither (no Move Now, no Back) and a Start shift button instead. */
+export const beltControls = (levelId) => (levelOf(levelId).belt === 'manual'
+  ? Object.freeze({ next: true, back: true, start: false })
+  : Object.freeze({ next: false, back: false, start: true }));
+
+/* Steps between robots: the level's own, or one robot on the belt at a time with the setting on. */
+export const spacingFor = (levelId, { oneRobot = false } = {}) => {
+  const { spacing } = levelOf(levelId);
+  return oneRobot ? Math.max(spacing, FACTORY_STATIONS.length) : spacing;
+};
+
 /* Steps in a full shift: the last robot enters at (robots - 1) × spacing and needs 4 more to ship. */
-export const totalSteps = (levelId) => { const level = levelOf(levelId); return (level.robots - 1) * level.spacing + FACTORY_STATIONS.length; };
+export const totalSteps = (levelId, options = {}) => (levelOf(levelId).robots - 1) * spacingFor(levelId, options) + FACTORY_STATIONS.length;
 
 /* Time at a station for a given step (ms). Expert speeds up evenly from its first to its last value. */
-export function stepDuration(levelId, step, slowBelt = false) {
+export function stepDuration(levelId, step, slowBelt = false, options = {}) {
   const level = levelOf(levelId);
   if (level.belt !== 'auto') return null;
   const [first, last] = level.stepMs;
-  const steps = totalSteps(levelId);
+  const steps = totalSteps(levelId, options);
   const t = steps > 1 ? Math.min(1, Math.max(0, step / (steps - 1))) : 0;
   return Math.round((first + (last - first) * t) * (slowBelt ? SLOW_BELT_FACTOR : 1));
 }
@@ -133,26 +177,48 @@ export function starsFor(levelId, right) {
   return 0;
 }
 
+/* A part's values: [] (nothing), [value] or, for a two-press part, [first, second] (press order). */
+export const partValues = (value) => (value == null ? [] : Array.isArray(value) ? value : [value]);
+/* An order value with two presses (a two-colour shell or two different eyes). */
+export const isTwoValue = (value) => Array.isArray(value);
+const sameOrder = (a, b) => FACTORY_STATIONS.every((station) => String(a[station]) === String(b[station]));
+
 function randomOrder(level, rng) {
   return Object.fromEntries(FACTORY_STATIONS.map((station) => [station, level.trays[station][Math.floor(rng() * level.trays[station].length)]]));
 }
+/* Two different values from a tray, in press order. */
+function twoValues(level, station, first, rng) {
+  const second = shuffle(level.trays[station].filter((option) => option !== first), rng)[0];
+  return Object.freeze([first, second]);
+}
 
-export function createFactoryGame(levelId, rng, { orders } = {}) {
+export function createFactoryGame(levelId, rng, { orders, oneRobot = false } = {}) {
   const level = levelOf(levelId);
+  // Which robots order a two-colour shell and which two different eyes: never the first two, never both.
+  const eligible = shuffle(Array.from({ length: Math.max(0, level.robots - 2) }, (_, i) => i + 2), rng);
+  const mixedShell = new Set(eligible.slice(0, level.mixed.shell));
+  const mixedFace = new Set(eligible.slice(level.mixed.shell, level.mixed.shell + level.mixed.face));
   // Orders: random, but never the same robot twice in a row, so each new order reads as new.
-  const list = orders ?? [];
+  const list = orders ? [...orders] : [];
   while (list.length < level.robots) {
+    const index = list.length;
     let order = randomOrder(level, rng);
+    if (mixedShell.has(index)) order.shell = twoValues(level, 'shell', order.shell, rng);
+    if (mixedFace.has(index)) order.face = twoValues(level, 'face', order.face, rng);
     const previous = list.at(-1);
-    if (previous && FACTORY_STATIONS.every((s) => previous[s] === order[s])) {
-      order = { ...order, face: shuffle(level.trays.face.filter((f) => f !== order.face), rng)[0] };
+    if (previous && sameOrder(previous, order)) {
+      order = isTwoValue(order.face)
+        ? { ...order, chassis: shuffle(level.trays.chassis.filter((c) => c !== order.chassis), rng)[0] }
+        : { ...order, face: shuffle(level.trays.face.filter((f) => f !== order.face), rng)[0] };
     }
-    list.push(order);
+    list.push(Object.freeze(order));
   }
   const robots = list.map((order, index) => ({ id: index, order, fitted: {}, early: {}, pos: index === 0 ? 0 : null, shipped: false, correct: null }));
   return {
     levelId,
     belt: level.belt,
+    oneRobot: Boolean(oneRobot), // One robot at a time, fixed for the whole shift
+    spacing: spacingFor(levelId, { oneRobot }),
     robots,
     step: 0,
     score: 0,
@@ -164,33 +230,46 @@ export function createFactoryGame(levelId, rng, { orders } = {}) {
     event: null,
     seq: 0,
     autoMove: null, // Trainee: { step, seq } while the right part is fitted and the belt will move on by itself
-    movedAt: null, // when the belt last moved (the `at` of that 'advance'), for ignoring Next during the slide
+    movedAt: null, // when the belt last moved (the `at` of that 'advance' or 'back'), for ignoring presses during the slide
   };
 }
 
-/* The robot at a station right now, if any (robots are always at least two stations apart). */
+/* The robot under a machine right now, if any (robots are always at least two stations apart). */
 export const robotAt = (state, station) => {
   const index = FACTORY_STATIONS.indexOf(station);
   return state.robots.find((robot) => robot.pos === index) ?? null;
 };
 export const robotsOnBelt = (state) => state.robots.filter((robot) => robot.pos !== null && !robot.shipped);
 export const upcoming = (state) => state.robots.filter((robot) => robot.pos === null && !robot.shipped);
-export const isCorrect = (robot) => FACTORY_STATIONS.every((station) => robot.fitted[station] === robot.order[station]);
+/* The part on the robot is exactly what the order asks for (both values, in press order, for two-press parts). */
+export function partMatches(robot, station) {
+  const want = partValues(robot.order[station]);
+  const got = partValues(robot.fitted[station]);
+  return want.length === got.length && want.every((value, i) => value === got[i]);
+}
+export const isCorrect = (robot) => FACTORY_STATIONS.every((station) => partMatches(robot, station));
 
 /*
   What an order card shows for one part of a robot on the belt:
     'now'     the robot is at this station and nothing is fitted yet
+    'half'    a two-press part: the first value is fitted and right; the second is still to press
     'ok'      the right part is fitted (at the station or already past it)
-    'swap'    a different part is fitted and the robot is still here, so it can be swapped
-    'wrong'   the robot left this station with a different part
+    'swap'    a different part is fitted and the robot is still here, so it can be swapped (or,
+              for a two-press part, cleared)
+    'wrong'   the robot left this station with a different (or half-fitted) part
     'missed'  the robot left this station with nothing fitted
     'todo'    the robot hasn't reached this station yet
 */
 export function partStatus(robot, station) {
   const index = FACTORY_STATIONS.indexOf(station);
-  const fitted = robot.fitted[station];
+  const got = partValues(robot.fitted[station]);
   const passed = robot.shipped || (robot.pos !== null && index < robot.pos);
-  if (fitted) return fitted === robot.order[station] ? 'ok' : passed ? 'wrong' : 'swap';
+  if (got.length) {
+    if (partMatches(robot, station)) return 'ok';
+    if (passed) return 'wrong';
+    const want = partValues(robot.order[station]);
+    return got.length < want.length && got.every((value, i) => value === want[i]) ? 'half' : 'swap';
+  }
   if (passed) return 'missed';
   return robot.pos === index ? 'now' : 'todo';
 }
@@ -216,21 +295,32 @@ function ship(state, robot) {
   return { robot: { ...robot, pos: null, shipped: true, correct }, totals: { score, right, wrong, streak, bestStreak }, points };
 }
 
+const sliding = (state, action) => state.movedAt !== null && action.at - state.movedAt < TRAINEE_MOVE_MS;
+
 /*
   Actions:
-    { type: 'fit', station, option, progress }  fit (or swap) a part on the robot at that station.
+    { type: 'fit', station, option, progress }  a machine's button: fit (or swap) a part on the robot
+        under that machine. For a two-press part the first press sets the first value, the second
+        the second; a third changes nothing ('full': the screen says to use Clear).
         progress: how far through the station's time (0–1), for the early bonus on timed levels.
+    { type: 'clear', station }                  Clear on the shell or face machine: take that part
+        off the robot under it, so both presses can start again.
     { type: 'advance', from, by, at }           the belt moves on one station: time up (timed levels),
-        or on Trainee Next (by: 'next') or the wait after the right part (by: 'auto').
+        or on Trainee Next (by: 'next') or the wait after the right part (by: 'auto'). Next on a
+        timed belt is ignored (D3: no Move Now while belts move).
         from: the step the move was meant for. A second move for the same step (Next and the
           automatic move landing together, or a press from a screen that hadn't redrawn yet) is
           ignored, so a robot never leaves two stations for one move.
         at: when it happened (ms). Next within TRAINEE_MOVE_MS of the last move is ignored: the
           robot is still sliding to its station.
-  A fit with no robot at the station, an option not on that tray, or anything after the shift ends
-  changes nothing but the event (so the screen can say "no robot here"); it leaves a pending
-  automatic move as it is. A right part on Trainee starts a new automatic move; a wrong part
-  cancels it (the belt waits so the part can be swapped).
+    { type: 'back', from, at }                  Trainee only (D3): the belt moves back one station,
+        so the robot returns under the previous machine and its part there can be changed again.
+        Not possible while a robot is under the first machine ('noBack'); ignored on timed belts,
+        for a step the belt has already left, and during the slide.
+  A fit or Clear with no robot under the machine, a third press, an option not on that tray, or
+  anything after the shift ends changes nothing but the event (so the screen can say why); it
+  leaves a pending automatic move as it is. A right part on Trainee starts a new automatic move;
+  a wrong or half-fitted part, Clear and Back cancel it (the belt waits).
 */
 export function factoryReducer(state, action) {
   if (state.phase !== 'playing') return state;
@@ -242,18 +332,37 @@ export function factoryReducer(state, action) {
       if (!FACTORY_STATIONS.includes(station) || !level.trays[station].includes(option)) return state;
       const robot = robotAt(state, station);
       if (!robot) return { ...state, event: { type: 'empty', station, seq }, seq };
+      const two = isTwoValue(robot.order[station]);
+      const before = partValues(robot.fitted[station]);
+      if (two && before.length >= 2) return { ...state, event: { type: 'full', robotId: robot.id, station, option, seq }, seq };
       const progress = Math.min(1, Math.max(0, Number(action.progress) || 0));
-      const fitted = { ...robot.fitted, [station]: option };
-      const early = { ...robot.early, [station]: progress };
-      const robots = state.robots.map((item) => (item.id === robot.id ? { ...item, fitted, early } : item));
-      const swapped = Boolean(robot.fitted[station]) && robot.fitted[station] !== option;
-      const matches = option === robot.order[station];
+      const value = two ? Object.freeze([...before, option]) : option;
+      const updated = { ...robot, fitted: { ...robot.fitted, [station]: value }, early: { ...robot.early, [station]: progress } };
+      const robots = state.robots.map((item) => (item.id === robot.id ? updated : item));
+      const swapped = !two && before.length > 0 && before[0] !== option;
+      const matches = partMatches(updated, station);
+      const status = partStatus(updated, station);
       const autoMove = level.belt === 'manual' && matches ? { step: state.step, seq } : null;
-      return { ...state, robots, autoMove, event: { type: 'fit', robotId: robot.id, station, option, matches, swapped, seq }, seq };
+      return {
+        ...state, robots, autoMove, seq,
+        event: { type: 'fit', robotId: robot.id, station, option, matches, swapped, two, press: two ? value.length : 1, half: status === 'half', seq },
+      };
+    }
+    case 'clear': {
+      const { station } = action;
+      if (!TWO_PRESS_STATIONS.includes(station)) return state;
+      const robot = robotAt(state, station);
+      if (!robot) return { ...state, event: { type: 'empty', station, clear: true, seq }, seq };
+      if (!partValues(robot.fitted[station]).length) return { ...state, event: { type: 'clear', robotId: robot.id, station, cleared: false, seq }, seq };
+      const { [station]: _fitted, ...fitted } = robot.fitted;
+      const { [station]: _early, ...early } = robot.early;
+      const robots = state.robots.map((item) => (item.id === robot.id ? { ...item, fitted, early } : item));
+      return { ...state, robots, autoMove: null, event: { type: 'clear', robotId: robot.id, station, cleared: true, seq }, seq };
     }
     case 'advance': {
+      if (action.by === 'next' && level.belt !== 'manual') return state;
       if (action.from !== undefined && action.from !== state.step) return state;
-      if (action.by === 'next' && state.movedAt !== null && action.at - state.movedAt < TRAINEE_MOVE_MS) return state;
+      if (action.by === 'next' && sliding(state, action)) return state;
       let totals = { score: state.score, right: state.right, wrong: state.wrong, streak: state.streak, bestStreak: state.bestStreak };
       const shipped = [];
       let robots = state.robots.map((robot) => {
@@ -268,8 +377,9 @@ export function factoryReducer(state, action) {
       });
       const step = state.step + 1;
       // A new robot enters the first station every `spacing` steps.
-      if (step % level.spacing === 0) {
-        const nextIndex = step / level.spacing;
+      const spacing = state.spacing ?? level.spacing;
+      if (step % spacing === 0) {
+        const nextIndex = step / spacing;
         if (nextIndex < robots.length) robots = robots.map((robot) => (robot.id === nextIndex ? { ...robot, pos: 0 } : robot));
       }
       const done = robots.every((robot) => robot.shipped);
@@ -278,7 +388,34 @@ export function factoryReducer(state, action) {
       else if (done) phase = starsFor(state.levelId, totals.right) > 0 ? 'won' : 'failed';
       return { ...state, ...totals, robots, step, phase, autoMove: null, movedAt: action.at ?? null, event: { type: 'advance', by: action.by ?? null, shipped, seq }, seq };
     }
+    case 'back': {
+      if (level.belt !== 'manual') return state;
+      if (action.from !== undefined && action.from !== state.step) return state;
+      if (sliding(state, action)) return state;
+      // A robot under the first machine can't go back into the hatch; a robot that has shipped never
+      // comes back (when one ships, the next one is under the first machine at that moment).
+      const onBelt = robotsOnBelt(state);
+      if (!onBelt.length || onBelt.some((robot) => robot.pos === 0)) return { ...state, event: { type: 'noBack', seq }, seq };
+      const robots = state.robots.map((robot) => (robot.pos !== null && !robot.shipped ? { ...robot, pos: robot.pos - 1 } : robot));
+      return { ...state, robots, step: state.step - 1, autoMove: null, movedAt: action.at ?? null, event: { type: 'back', seq }, seq };
+    }
     default:
       return state;
   }
+}
+
+/*
+  What the results show for a finished shift. Stars, score and the personal best come from the
+  right and wrong robots only, so they are the same with One robot at a time on or off (D4); the
+  notes only say which aids were on: the slower belt (timed levels) and One robot at a time
+  (Classic results, whenever it was on for the shift).
+*/
+export function shiftResult(state, { slowBelt = false } = {}) {
+  const level = levelOf(state.levelId);
+  const stars = state.phase === 'lost' ? 0 : starsFor(state.levelId, state.right);
+  return {
+    stars, phase: state.phase, score: state.score, right: state.right, total: level.robots,
+    accuracy: Math.round((state.right / level.robots) * 100), bestStreak: state.bestStreak,
+    slowBelt: level.belt === 'auto' && Boolean(slowBelt), oneRobot: Boolean(state.oneRobot),
+  };
 }

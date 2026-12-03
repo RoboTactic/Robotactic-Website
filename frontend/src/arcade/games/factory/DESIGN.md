@@ -1,15 +1,17 @@
-# Robo Factory: design (gameplay approved in Phase 4; visual redesign built, waiting for review)
+# Robo Factory: design (gameplay approved in Phase 4; Nawaf's Robo Factory screen; Classic rules A1, D2, D3, D4, D26 built for the playtest)
 
-This follows the approved proposal (Gameplay and balancing, and Responsive and accessibility) and
-the approved Visual Direction factory concept. The product owner's answers to the open decisions
-are listed under Decisions. Simulated players (`rules.test.js`) check the numbers.
+This follows the approved proposal (Gameplay and balancing, and Responsive and accessibility),
+the approved Visual Direction factory concept and the approved adoption of the Robo Factory rules
+(A1, D2, D3, D4, D26; Classic / Orders only, see "Classic rules (A1, D2, D3, D4, D26)" below). The
+product owner's answers to the open decisions are listed under Decisions. Simulated players
+(`rules.test.js`) check the numbers.
 
 ## Concept
 
-Robots roll out of a start hatch and travel one continuous path through four station arches to a
-shipping gate. Each robot carries its own order tag from the moment it enters, so no order is
-ever hidden or late. When a robot stops under an arch, the arch lights up and the parts dock below
-the scene shows that station's parts; the player taps the part the order asks for. At the gate the
+Robots roll out of a start hatch and travel one continuous path through four station arches (the
+machines) to a shipping gate. Each robot carries its own order tag from the moment it enters, so no
+order is ever hidden or late. Nawaf's parts dock under the factory has the four machines' parts:
+a part button fits that machine's part on the robot under it right now (A1 rules). At the gate the
 robot ships and is checked against its order.
 
 The belt flows toward the reading end: right to left in Arabic, left to right in English. Robots
@@ -37,13 +39,17 @@ lighting up.
 | Robots per shift | 6 | 8 | 10 |
 | Belt | Untimed: Next moves it, or it moves by itself 0.9 s after the right part is fitted; one move per station (see decision 3) | Moves by itself, about 2.2 s per station | 2.0 s per station, speeding up to 1.6 s (approved change from 1.6 → 1.2 s) |
 | Parts per station | 3 | 3–4 | 4 |
+| Two-press parts per shift (A1) | 1 two-colour shell + 1 pair of different eyes | 2 + 2 | none (see Classic rules) |
+| Belt controls (D3) | Next and Back | none while the belt moves (Start shift first) | none while the belt moves (Start shift first) |
 | Wrong robots allowed | No limit; 4 of 6 must be right to pass | 3 (the third ends the shift) | 3 |
 
 ## Corrections and mistakes (approved)
 
-- A wrong part can be replaced while the robot is still at that station.
-- A robot that leaves a station with a wrong or missing part ships as a **wrong robot**: one
-  mistake, and one chance lost on Engineer and Expert.
+- A wrong part can be replaced while the robot is still at that station (a two-press part: Clear,
+  then both presses again).
+- A robot that leaves a station with a wrong, half-fitted or missing part ships as a **wrong
+  robot**: one mistake, and one chance lost on Engineer and Expert. On Trainee, Back brings the
+  robot back under the previous machine first, so the part can still be changed.
 
 ## Scoring (approved)
 
@@ -54,14 +60,14 @@ lighting up.
 
 ## Stars (approved)
 
-- **1★:** the shift is passed: about two-thirds of the robots are right, and on timed levels
-  fewer than 3 wrong robots.
+- **1★:** the shift is passed: about two-thirds of the robots are right (Expert: 8 of 10, D2), and
+  on timed levels fewer than 3 wrong robots.
 - **2★:** at least 85% right, except Trainee (5 of 6; see Approved adjustment).
 - **3★:** every robot right.
 
 | Right robots for | Trainee | Engineer | Expert |
 | --- | --- | --- | --- |
-| 1★ | 4 of 6 | 6 of 8 | 7 of 10 |
+| 1★ | 4 of 6 | 6 of 8 | 8 of 10 (D2; was 7, which a finished Expert shift could never score, since the third wrong robot ends it) |
 | 2★ | 5 of 6 | 7 of 8 | 9 of 10 |
 | 3★ | 6 of 6 | 8 of 8 | 10 of 10 |
 
@@ -72,14 +78,23 @@ A failed shift earns no star and doesn't unlock the next level; Retry is offered
 - **Slower belt setting** (in Settings): doubles each station's time on Engineer and Expert and is
   shown on their results. Trainee has no belt clock, so the setting doesn't change it (its 0.9 s
   wait after a right part stays 0.9 s).
-- Every part button is at least 48 × 48 px; each part dock is one toolbar (Tab, the arrow keys in the
-  reading direction, Enter).
+- **One robot at a time** (in Settings, A1): the belt carries a single robot on every level (it
+  changes Expert, which otherwise carries two). It is read when a shift starts, so a change applies
+  from the next shift (the pause window says so); it never changes stars, score or the personal
+  best, and Classic results note it whenever it was on for the shift (D4).
+- Every control is at least 44 × 44 px (part buttons 56–58 px tall on tablets and desktops); each
+  machine tray is one toolbar (Tab, the arrow keys in the reading direction, Home, End, Enter or
+  Space), with Clear as its last button on the shell and face machines.
 - Every station event is announced ("Robot 3 shipped, correct"). Trainee's opening tip (how the
   belt moves) is announced once the screen has settled. The mascot's speech bubble shows the same
   words and is hidden from screen readers, so nothing is read twice.
 - With reduced motion the robots jump between stations instead of sliding, and the station time
   bar (timed levels) drops a quarter at a time.
-- Pause at any time, and the game pauses when the tab is hidden.
+- Pause at any time (the Pause button or Escape), and the game pauses when the tab is hidden. The
+  moving belt stays stopped while Pause, the leave question or Settings is open, and starts again
+  only when the player chooses Resume (or Keep going), never by itself when the tab is visible
+  again (D26; `shiftClock.js`).
+- Sound stays off unless the player turns it on; no score hooks or global `window` APIs.
 
 ## Reuse
 
@@ -96,7 +111,8 @@ A failed shift earns no star and doesn't unlock the next level; Retry is offered
 1. **Mistakes:** a wrong robot only. A wrong part can be replaced while the robot is still at that
    station; a robot that leaves with a wrong or missing part ships wrong (one mistake, one chance).
 2. **Robots on the belt:** one at a time on Trainee and Engineer; two on Expert, always two
-   stations apart, so two part docks can be active at once.
+   stations apart, so two machines can have a robot at once. With One robot at a time (A1) Expert
+   carries one too (its shift is longer: 40 steps instead of 22, the same 2.0 → 1.6 s per station).
 3. **Trainee belt:** untimed with Next. The approved option said the belt moves on "when you fit
    the part or tap Next". With the review fixes approved on 30 November 2026, it works like this
    (`rules.js`, `traineeBelt.js`; tests in `traineeBelt.test.js`):
@@ -111,11 +127,17 @@ A failed shift earns no star and doesn't unlock the next level; Retry is offered
      the slide, Next is a new press and moves the belt again.
    - **A wrong part** never moves the belt: it waits so it can be swapped. Swapping to the right
      part starts a fresh 0.9 s wait; tapping the right part again restarts the wait.
-   - **A tap on an empty tray** ("No robot at the … station right now.") neither cancels nor
-     restarts the wait. (Since the visual redesign only a station with a robot has parts to tap;
-     the rule stays in the code and its tests.)
+   - **A tap on an empty tray** ("No robot under the … machine right now: nothing fitted.")
+     neither cancels nor restarts the wait. (With the A1 live machines every tray can be tapped
+     again, so this rule is in use; the same goes for Clear on an empty machine.)
    - **Pause, Settings and a hidden tab** stop the wait; afterwards a fresh 0.9 s wait runs.
    - **The 0.9 s move can't be turned off:** there is no setting for it.
+   - **Back (D3)** moves the belt back one station, so the robot is under the previous machine
+     again and its part there can be changed. It names its step like Next, is ignored during the
+     slide (and so is Next after it), cancels a pending automatic move, and is refused ("Can't go
+     back") while a robot is under the first machine; a robot that has shipped never comes back.
+   - **A two-press part** moves the belt only once both presses are right; the first press, a third
+     press and a tap on an empty machine leave the wait as it is, and Clear stops it.
 
 4. **Expert speed:** 2.0 → 1.6 s per station instead of the proposal's 1.6 → 1.2 s. With two
    robots on the belt, the old speed meant two decisions in as little as 1.2 s, and a regular
@@ -128,6 +150,46 @@ A failed shift earns no star and doesn't unlock the next level; Retry is offered
   Trainee stars are 3★ at 6 of 6, 2★ at 5 of 6 and 1★ at 4 of 6. Engineer keeps 7 of 8 and Expert
   9 of 10 for 2★ (both 85% or more).
 
+## Classic rules (A1, D2, D3, D4, D26; built for the local playtest)
+
+Approved in the adoption plan (Robo Factory, sections 1, 5.1 and 7); Classic / Orders only. Time
+Attack, the tutorials and the rotate screen are not part of this build. Rules in `rules.js`, tests
+in `rules.test.js`, `traineeBelt.test.js` and `shiftClock.test.js`.
+
+1. **Four live machines (A1).** All four trays and their buttons are always on screen and live. A
+   button fits that machine's part on whichever robot is under that machine right now; with no
+   robot under it nothing is fitted, the screen says so, and nothing else happens (no mistake, and
+   Trainee's pending automatic move goes on). A part can be changed while the robot is under that
+   machine; once it moves on, the part is final (on Trainee, Back can bring it back).
+2. **Two-press parts with Clear (A1).** An order may ask for a two-colour shell or two different
+   eyes, in press order: the first press sets the first value (the right half, or the right eye,
+   as seen), the second press the second, while the robot is under the machine. A third press
+   changes nothing and says to use Clear; Clear (shell and face machines) takes the part off the
+   robot under the machine. Single-value orders work as before (a press swaps the part). The part
+   is right only with both values in order; leaving with one is a wrong part.
+   - Which levels: Trainee 1 + 1 of 6 robots (learnt without a clock, with Next and Back),
+     Engineer 2 + 2 of 8 (the same against the clock), Expert none (see Balance). Never on the
+     first two robots of a shift, never two on one robot, the same number in every shift.
+   - Scoring is unchanged (a two-press part earns no extra points; its early bonus counts from the
+     second press).
+3. **One robot at a time (A1, Settings).** One robot on the belt on every level (Expert's spacing
+   becomes one on the belt); read when the shift starts, so a change applies from the next shift.
+   Stars and score rules never change.
+4. **Fixes (A1).** The order strip shows each order in words (readable on phones); every control is
+   at least 44 px; sound stays off by default; Escape opens Pause during play (and Settings, opened
+   from Pause, returns to it); no score hooks or global `window` APIs.
+5. **Expert stars (D2):** 1★ at 8, 2★ at 9, 3★ at 10 right robots; the third wrong robot still
+   ends the shift; Trainee and Engineer targets unchanged.
+6. **Belt controls (D3):** Trainee keeps Next and gains Back; Engineer and Expert have no Move Now
+   and no Back (the reducer ignores both on timed belts); the automatic belt is unchanged.
+7. **Results note (D4):** Classic results say "One robot at a time was on for this shift" whenever
+   it was on for the shift (on any level, as Settings promises; on Trainee and Engineer it changes
+   nothing), and never when it was off. Stars, score and the personal best are the same either way.
+8. **Timers (D26):** the moving belt stops while Pause, the leave question or Settings is open and
+   while the tab is hidden; a hidden tab opens Pause, and the belt starts again only when the
+   player chooses Resume, never by itself (`shiftClock.js`). Escape in the Pause window still
+   means Resume, as in every Arcade game (the shared dialog's rule).
+
 ## Order tag states (all levels)
 
 Each part on a robot's order tag (in the scene, riding under the robot) shows where the robot is
@@ -137,9 +199,10 @@ the only signal; screen readers get the same states as words from an order list.
 | State | When | Shows |
 | --- | --- | --- |
 | now | the robot is at this station, nothing fitted yet | border in the robot's colour (read: "now") |
+| half | a two-press part: the first press is fitted and right, the second is still to press | dashed border in the robot's colour, half-filled mark (read: "first press right, one more to go") |
 | fitted | the right part is fitted (at the station or after it) | white ✓ (read: "fitted") |
-| wrong: swap it | a different part is fitted and the robot is still here | dashed red border and ✕ (read: "wrong: swap it") |
-| wrong part | the robot left this station with a different part | solid red border and ✕ (read: "wrong part") |
+| wrong: swap it | a different part is fitted and the robot is still here | dashed red border and ✕ (read: "wrong: swap it", or "wrong: Clear it and start again" for a two-press part) |
+| wrong part | the robot left this station with a different or half-fitted part | solid red border and ✕ (read: "wrong part") |
 | missed | the robot left this station with nothing fitted | solid red border, dimmed picture and ✕ (read: "missed") |
 | still to come | the robot hasn't reached this station | dimmed picture |
 
@@ -162,20 +225,63 @@ the product owner's approval; results in `TESTING.md`.
 
 ## Balance (simulated players, `rules.test.js`)
 
-Players react after a fixed time and slip now and then; 600 shifts per row.
+Players react after a fixed time (the second press of a two-press part takes half that) and slip
+now and then; 600 shifts per row. Updated for the Classic rules (two-press parts, Expert 1★ at 8).
 
 | Player | Trainee 3★ | Engineer 3★ | Expert 3★ | Expert failed |
 | --- | --- | --- | --- | --- |
-| Fast (0.45 s, 2% slips) | 91% | 88% | 85% | 0% |
-| Regular (0.8 s, 4% slips) | 82% | 77% | 22% | 15% |
-| Regular, slower belt | – | – | 71% | 0% |
-| Slow (1.3 s), slower belt | – | 68% | 12% | 30% |
+| Fast (0.45 s, 2% slips) | 90% | 86% | 84% | 0% |
+| Regular (0.8 s, 4% slips) | 82% | 55% (fails 1%) | 22% | 15% |
+| Regular, slower belt | – | 73% | 71% | 0% |
+| Regular, One robot at a time | – | 55% (no change) | 71% | 0% |
+| Slow (1.3 s), slower belt | – | 43% (fails 2%) | 12% | 28% |
+| Slow, slower belt and One robot at a time | – | – | 62% | 1% |
 | Random taps | – | – | – | always |
+
+Engineer's 3★ share drops from 77% to 55% with its four two-press parts; it stays passable (1%
+fails). Expert has no two-press parts: with them a regular player fails far more often (1 + 1:
+63% of shifts; 2 + 2: 98%), because a second press takes time from the other robot's decision
+at 1.6–2.0 s per station; that is the outcome decision 4 already ruled out. One line in
+`FACTORY_LEVELS` (expert.mixed) turns them on if the product owner wants them on Expert anyway.
+
+## Screen: Nawaf's Robo Factory design (current, 3 December 2026)
+
+At the product owner's request the shift screen is Nawaf's own Robo Factory screen, ported from his
+original game (robotactic-arcade-v2/robo-factory: index.html, js/robo-factory.js render() and
+machineSVG, css/robo-factory.css v3/v3.1, js/art.js). The gameplay is unchanged: rules.js and its
+tests decide every fit, Clear, move, ship, score and star; the screen only draws the state.
+
+- **Header bar**: back, the RoboTactic mark and the game's name, the level chip ("Trainee · Orders"),
+  then language, sound and Settings. **Stat pills**: Score, Shipped, Chances (hearts), Streak; Pause.
+- **Floor**: the order ticket and the factory side by side (Arabic: ticket on the right, factory on
+  the left). The factory (FactoryScene.jsx): back wall with lamps and duct, the Lift, the four
+  numbered machines in a row (FactoryMachine.jsx, Nawaf's machineSVG), the Quality check gate, the
+  Shipping dock and the conveyor along the bottom. Robots stand on the belt at their station with
+  Nawaf's 2 × 2 order tag above them; a fitted part drops from its machine; a shipped robot passes the
+  gate (green flash) or is stamped ✕ and dropped (red flash). Engineer and Expert show the
+  stop-and-go timer bar along the top.
+- **Order ticket** (right): a card per robot on the belt, front-most first: the robot as ordered,
+  its number, "Two presses" when needed, the four parts numbered with picture or paint chips and name
+  ("mix Navy + Lime", "right Smiling · left Surprised"), marked green (fitted), red (wrong) or blue
+  (first press right), and the two-press steps; then "Coming next" as small robots.
+- **Parts dock** (below): the belt controls (Trainee: Next and Back; Engineer and Expert: Start
+  shift, then "Belt running", D3), then the four machine groups in a row, each lit while a robot is
+  under it, with Clear on the shell and face groups and press numbers on a two-press part.
+- **Coach line** (Nawaf's coach()) and the **last message** under the dock.
+- The robot and part art is our generated kit, which is built from the same art library as Nawaf's
+  art.js (same gradients, coordinates and icon frames), so nothing is redrawn.
+- Verified at 1280 × 800 in Arabic and English (fits without scrolling) and through full shifts on
+  all three levels. Not adapted for phones: at 568 × 320 the page scrolls and the part buttons are
+  29 px wide (Nawaf's four-group dock does not fit that width); deferred with the mobile work.
+
+The two sections below ("Screen (approved visual redesign)" and "Machine trays and order strip")
+describe earlier versions and are kept for the record.
 
 ## Screen (approved visual redesign)
 
-Built from the approved wireframes (`robotactic-arcade-review/factory-wireframes/`). The mechanics,
-scoring, stars and accessibility rules above are unchanged.
+Built from the approved wireframes (`robotactic-arcade-review/factory-wireframes/`), with the A1
+machine trays and order strip replacing the part docks (see "Machine trays and order strip"; the
+rest is unchanged).
 
 - **One continuous path** from the start hatch, through four station arches, to the shipping gate.
   Chevrons along it point the way; behind each robot the path glows in that robot's colour, so its
@@ -188,29 +294,18 @@ scoring, stars and accessibility rules above are unchanged.
   - Arabic mirrors the scene (the hatch on the right, the path running right to left; on phones the
     U turns on the left). Robots, the mascot and the text are never mirrored.
 - **The scene is one picture that scales** to the screen (SVG). It is hidden from screen readers,
-  who get the same information from the order list, the part docks and the status region.
+  who get the same information from the order strip, the machine trays and the status region.
+  Two-press parts are the kit's own drawings clipped in half (`FactoryArt.jsx`): the first value
+  on the right half (or right eye) as seen, the second on the left; no art was added.
 - **Order tags** ride under each robot: its number, then the four part pictures with their state
   (above). Upcoming orders wait by the hatch: picture tags on desktop, small previews of the
   ordered robot (with its number) on phones.
-- **Part docks** below the scene are ordinary buttons (never scaled, at least 48 × 48 px):
-  - Trainee and Engineer: one dock for the robot's station; Trainee's Next and Engineer's Start
-    sit at its end (Start's place stays empty after the shift starts, so the parts never move).
-  - Expert: two docks. The two robots are always two stations apart, so one is always in the first
-    half of the path and one in the second; each dock serves one half. Desktop: side by side under
-    their halves, each with a pointer and a dotted beam up to its robot's arch. Phones: stacked,
-    labelled "Top lane" and "Bottom lane". Both slots always have the same height (a robot's dock,
-    the Start panel before the shift, or the wait between robots), so nothing moves.
-  - Timing and taps are exactly as in Phase 4: a dock follows the game state, so it shows the new
-    station's parts the moment the belt moves (while the robot is still sliding into the arch) and
-    accepts a tap at once, as the Phase 4 station trays did. The robot's slide is only a picture;
-    no tap is held back or ignored.
+- **Part docks (Phase 5) are replaced** by the four machine trays and the order strip below.
 - **Expert robot colours:** lime for odd robot numbers, RoboTactic emerald (#16A66A) for even, on
-  the robot's arch, path glow, tag and dock. Colour is never the only cue: the number is on the tag
-  and the dock, the dock names the station, and the lane label (phones) or the pointer (desktop)
-  shows where it belongs. Trainee and Engineer use lime.
-- **Before the shift (Engineer, Expert):** robot 1 waits at the first arch with its parts in the
-  dock; Start shift sits in the dock area (Engineer: at the end of the dock; Expert: in the second
-  dock's place). Fitting the first part also starts the shift.
+  the robot's arch, path glow, tag, order card and the tray it is under. Colour is never the only
+  cue: the number is on the tag, the order card and the tray. Trainee and Engineer use lime.
+- **Before the shift (Engineer, Expert):** robot 1 waits under the first machine; Start shift sits
+  with the belt controls. Fitting the first part also starts the shift.
 - **HUD:** back, the level, score and shipped count (phones: small pictures with screen-reader
   names), chances on timed levels, sound (desktop) and pause. On the narrowest phones the counts move to
   a second row (under 370 px wide; on short screens Slim bars keep one row, below). Best score and the 3-star target are in the pause window and the results.
@@ -221,25 +316,19 @@ scoring, stars and accessibility rules above are unchanged.
   readers, which hear the same news in the status region.
 - **Fit to the screen:** while a shift screen is open the site header is hidden, and the screen
   fills the visible height (it follows the browser's toolbars), so nothing scrolls during play. The
-  scene shrinks on short screens; the docks never do.
+  scene shrinks on short screens; the trays never do, and they stay at the bottom of the screen
+  (or beside the scene), so they never move when Start shift goes away or a robot arrives.
 - **Slim bars (screens under 600 px tall; approved in review round 2):** the same screen with less
   around the scene, so the robots stay readable. From 600 px up the layout above is unchanged.
   - The top bar in one row: the level name, then the counts as pictures (at 320 px wide the level
     name is left to screen readers, to make room for the counts).
-  - Each part dock in one row: the robot's number badge beside its parts; on Expert phones an arrow
-    under the number shows the lane (▲ top, ▼ bottom). The dock's title ("Robot 1 · Face") and lane
-    name stay for screen readers; the lit arch shows the station. Expert's docks are one fixed
-    height (62 px), as before.
   - The scene's view leaves out its empty margins (above the signs, below the tags); the style-frame
     label stays in view.
-  - Landscape, Trainee and Engineer: 48 px part buttons, the picture above a one-line name.
-  - 320 px wide, Trainee and Engineer: the parts take the dock's full width (no name splits inside a
-    word) and Next / Start shift sits on its own row below them; Engineer keeps that row empty after
-    the start, so the parts never move. The number badge is left out (the robot's tag shows it).
-    Engineer's buttons leave room for a two-line name ("Hover pad" at its four-part stations), so
-    the dock is one height at every station.
+  - Landscape: the trays sit beside the scene (below).
 
-Robot height as measured in the browser (part buttons and every control at least 48 px):
+Robot height as measured in the browser before the A1 trays (part buttons and every control at
+least 48 px). The A1 layout changes these, most on landscape and small portrait phones; they need
+measuring again in the browser:
 
 | Screen | Trainee | Engineer | Expert |
 | --- | --- | --- | --- |
@@ -258,3 +347,29 @@ Robot height as measured in the browser (part buttons and every control at least
 
 Measured sizes: `robotactic-arcade-qa/phase-5-redesign/redesign/sizes.json` (taller screens) and
 `phase-5-redesign/slim/after-sizes.json` (short screens).
+
+## Machine trays and order strip (A1; superseded on 3 December 2026 by the Nawaf factory layout above)
+
+- **Four machine trays**, always on screen and always live, in belt order (mirrored in Arabic): the
+  machine's number and name, the number of the robot under it (in its colour; a dash when empty,
+  with a dashed border), and its buttons. The shell and face machines end with **Clear**. A pressed
+  part shows as pressed; on a two-press part a small 1 or 2 says which press it was. Every button
+  is at least 44 × 44 px.
+- **The order strip**: one card per robot on the belt, in belt order: its number, then each part's
+  picture and name in words ("Green, then Navy" for a two-press part) with its state as a mark and a
+  border (the same states as the tag). Under it, a line says what the last press or move did ("No
+  robot under the Shell machine right now: nothing fitted.", "Robot 3 · right eye: Smiling. Now
+  press Hearts for the left eye."); screen readers hear the same words from the status region.
+- **Belt controls** next to the orders: Trainee Back and Next; Engineer and Expert Start shift, and
+  nothing once the belt moves (D3).
+- **Layouts** (`data-trays` on the shift screen):
+  - `row`, tablets and desktops (600 px tall and up): the trays in a row under the scene, each
+    under its arch (the dotted beams from the robots point into them).
+  - `side`, landscape phones from 568 × 320 and other screens under 600 px tall: the scene, the
+    order strip and the belt controls on one side, the trays in a 2 × 2 grid on the other (Arabic
+    mirrors it). Buttons are 56 × 44 px with the picture above a short name; trays with five buttons
+    (Expert's shell and face) take three columns.
+  - `stack`, portrait phones: the trays stacked, one row each (number, robot and name, then the
+    buttons). At 320 px wide Expert's five buttons are 44 px wide and show pictures only, as its
+    compact docks did (names stay for screen readers; Clear keeps its word).
+- **No page scrolling:** the screen keeps fitting the visible height; the scene is what shrinks.

@@ -5,9 +5,10 @@ import { useLanguage } from '../../../services/api/publicContentLanguage';
 import { CARD_ART_STATUS } from './pairsArt';
 
 /*
-  The mascot beside the board (below it on narrow screens), never over a card. It reacts with an
-  approved LED face (calm ^ ^, thinking ? ?, off) and, when motion is allowed, one small hop per
-  match. Its speech line is visual; the game announces the same events in its own live region.
+  The mascot beside the board (below it on narrow screens; a one-line coach on short landscape
+  screens), never over a tile. It reacts with an approved LED face (calm ^ ^, thinking ? ?, off)
+  and, when motion is allowed, one small hop per match. Its speech line is visual; the game
+  announces the same events in its own live region.
 */
 export default function PairsCoach({ expression, message, reaction, reactionKey, reduceMotion, bestMoves, threeStarMoves }) {
   const { t } = useLanguage();
@@ -36,7 +37,7 @@ export default function PairsCoach({ expression, message, reaction, reactionKey,
           <div><dt>{t('3 نجوم عند', '3 stars at')}</dt><dd><bdi>≤ {threeStarMoves}</bdi></dd></div>
         </dl>
         {CARD_ART_STATUS !== 'final' && (
-          <Badge tone="dev" icon="flask" className="pairs-coach__art-note">{t('رسوم البطاقات: إطارات أسلوبية · ليست نهائية', 'Card art: style frames · not final')}</Badge>
+          <Badge tone="dev" icon="flask" className="pairs-coach__art-note">{t('رسوم البطاقات: إطارات أسلوبية، والبطاقات الخاصة مؤقتة · ليست نهائية', 'Tile art: style frames, special tiles are placeholders · not final')}</Badge>
         )}
       </div>
     </aside>

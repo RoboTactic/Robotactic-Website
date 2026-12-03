@@ -173,14 +173,6 @@ html.rt-factory-shift .arcade__notices { padding-block-start: 0; }
 .rf-tag__mark--bad circle { fill: var(--arc-danger); }
 .rf-tag__mark--bad path { fill: none; stroke: var(--arc-navy); stroke-width: 2; stroke-linecap: round; }
 
-/* Upcoming orders: picture tags by the hatch (desktop) or small robot previews (phones). */
-.rf-next__label { fill: var(--arc-text-2); font-size: 13px; font-weight: 600; }
-.rf-next__frame { fill: var(--rf-cell); stroke: #2A4152; stroke-dasharray: 4 3; }
-.rf-next__badge { fill: #2A4152; stroke: var(--rf-cell); stroke-width: 2; }
-.rf-next__number { fill: var(--arc-text); font-size: 12px; font-weight: 700; }
-.rf[data-layout='u'] .rf-next__number { font-size: 11px; }
-.rf-next__icon { opacity: .85; }
-
 .rf-mascot__shadow { fill: #000; opacity: .35; }
 .rf-bubble__box { fill: #F3F8F5; }
 .rf-bubble__text { fill: var(--arc-navy); font-weight: 600; }
@@ -229,8 +221,8 @@ html.rt-factory-shift .arcade__notices { padding-block-start: 0; }
 .rf-dock--empty { display: grid; place-items: center; padding: 4px; border-style: dashed; border-color: var(--arc-border-strong); background: transparent; }
 /* Expert: both dock slots always have the same fixed height (a robot's dock, the Start panel or the
    wait between robots), so the parts never move when Start is pressed or a robot arrives. */
-.rf-docks[data-count='2'] .rf-dock { box-sizing: border-box; block-size: 116px; overflow: hidden; }
-.rf-docks[data-count='2'] .rf-dock[data-compact] { block-size: 96px; }
+.rf-docks[data-count='2'] .rf-dock { box-sizing: border-box; block-size: 136px; overflow: hidden; }
+.rf-docks[data-count='2'] .rf-dock[data-compact] { block-size: 114px; }
 .rf-dock__waiting { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 8px; color: var(--arc-text-3); font-size: 14px; }
 .rf-dock__waiting .rf-dock__lane { margin: 0; }
 .rf-dock__start { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px 12px; padding: 4px; }
@@ -298,6 +290,7 @@ html.rt-factory-shift .arcade__notices { padding-block-start: 0; }
 /* The wave path (desktop, tablets, landscape phones) puts Expert's two docks side by side, under
    their halves of the path; portrait phones stack them (top lane above bottom lane). */
 .rf[data-layout='wave'] .rf-docks[data-count='2'] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.rf[data-layout='wave'] .rf-docks[data-count='2']:has(.rf__done) { grid-template-columns: minmax(0, 1fr); }
 .rf[data-layout='u'] .rf-docks { grid-template-columns: minmax(0, 1fr); }
 
 /* ── Short screens: Slim bars (under 600 px tall; approved in review round 2) ─────────────────────
@@ -356,3 +349,33 @@ html.rt-factory-shift .arcade__notices { padding-block-start: 0; }
      its buttons always leave room for two, so the dock keeps one height at every station. */
   .rf[data-short='true'][data-level='engineer'] .rf-docks[data-count='1'] .rf-part-button { min-block-size: 60px; }
 }
+
+/* ── Nawaf factory layout: what the shared Dock adds for the A1 rules ─────────────────────────────
+   Two-press parts (a two-colour shell, two different eyes): the order tag marks a right first press
+   with a dashed cell and a half mark; each pressed button shows which press it was (1 = right half
+   or right eye, 2 = left); Clear starts the part again. Trainee's Back sits under Next (D3). Each
+   Dock section ends with one line saying what the last press did (hidden on short screens, where
+   the status region still reads it). */
+.rf-tag__part[data-status='half'] .rf-tag__cell { fill: #17324A; stroke: var(--rf-id); stroke-width: 2.5; stroke-dasharray: 5 3; }
+.rf-tag__mark--half circle { fill: #17324A; stroke: var(--rf-id); stroke-width: 2; }
+.rf-tag__mark--half path { fill: var(--rf-id); }
+.rf-part-button { position: relative; }
+.rf-part-button__press {
+  position: absolute; inset-block-start: 3px; inset-inline-start: 3px; display: grid; place-items: center; inline-size: 17px; block-size: 17px;
+  border-radius: 50%; background: var(--rf-id, var(--arc-lime)); color: var(--arc-navy); font: 700 11px/1 var(--font-latin);
+}
+.rf-clear { border-style: dashed; color: var(--arc-text-2); }
+.rf-clear svg { inline-size: 20px; block-size: 20px; }
+.rf-dock__two {
+  margin-inline-start: auto; padding: 1px 10px; border: 1px solid var(--rf-id); border-radius: var(--arc-radius-pill);
+  color: var(--arc-text); font-size: 12.5px; line-height: 18px; white-space: nowrap;
+}
+.rf-dock__status { min-block-size: 18px; color: var(--arc-text-2); font-size: 13px; line-height: 18px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.rf-dock__end--belt { grid-template-rows: minmax(0, 1fr) auto; gap: 6px; }
+.rf-dock__end--belt .rf-back-button { block-size: auto; min-block-size: 44px; }
+.rf[data-short='true'] :is(.rf-dock__status, .rf-dock__two) { display: none; }
+/* Short screens: Back and Next as two 48 px icon buttons in a row (their names stay as accessible labels). */
+.rf[data-short='true'] .rf-dock__end--belt { inline-size: auto; grid-template-rows: none; grid-template-columns: repeat(2, 48px); }
+.rf[data-short='true'] .rf-dock__end--belt .arc-button { inline-size: 48px; min-inline-size: 48px; padding-inline: 0; }
+.rf[data-short='true'] .rf-dock__end--belt .arc-button > span { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.rf[data-short='true'] .rf-dock__end--belt .rf-back-button { order: -1; }

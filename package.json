@@ -17,6 +17,7 @@
     "test:frontend": "node --test \"frontend/src/**/*.test.js\"",
     "test:worker": "node --test tests/worker.test.mjs",
     "test:db-role": "node --test tests/runtime-role.test.cjs",
+    "test:db-facelab": "node --test tests/face-lab-db.test.cjs",
     "typecheck:config": "tsc --project frontend/tsconfig.json"
   },
   "devDependencies": {

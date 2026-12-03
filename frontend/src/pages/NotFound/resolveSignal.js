@@ -10,7 +10,7 @@ import { navLinks } from '../../data/site';
 */
 const englishLabels = {
   '/': 'Home', '/about': 'About', '/competitions': 'Competitions', '/workshops': 'Workshops',
-  '/projects': 'Projects', '/team': 'Team', '/timeline': 'Timeline', '/dashboard': 'Dashboard',
+  '/projects': 'Projects', '/team': 'Team', '/timeline': 'Timeline', '/arcade': 'Games', '/dashboard': 'Dashboard',
 };
 export const destinations = [
   ...navLinks.map(({ label, path }) => ({ path, label: [label, englishLabels[path]] })),

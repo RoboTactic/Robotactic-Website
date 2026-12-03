@@ -5,9 +5,10 @@ import GameArt from '../../components/GameArt/GameArt';
 import Stars from '../../components/Stars/Stars';
 import PairsGame from './PairsGame';
 import { PAIRS_LEVELS, starTargets } from './rules';
+import { TILES, TURNS } from './pairsText';
 import { ARCADE_LEVELS, findGame } from '../../data/games';
 import { MAX_STARS_PER_LEVEL, getGameStars, getLevelStates } from '../../domain/progress';
-import { CARDS, MOVES, SECONDS, plural } from '../../services/plural';
+import { plural } from '../../services/plural';
 import { formatDuration } from '../../services/stopwatch';
 import { useArcade } from '../../state/useArcade';
 import { useArcadeTitle } from '../../hooks/useArcadeTitle';
@@ -17,17 +18,19 @@ const GAME_ID = 'robo-pairs';
 const game = findGame(GAME_ID);
 
 const STEPS = [
-  ['اقلب بطاقتين. إذا كانت القطعتان متطابقتين تبقيان مكشوفتين.', 'Turn two cards. If the parts match, they stay face up.'],
-  ['إذا لم تتطابقا تعودان مقلوبتين. تذكّر مكان كل قطعة.', 'If they don’t match, they turn back. Remember where each part is.'],
-  ['اعثر على كل الأزواج بأقل عدد من الحركات: حركات أقل تعني نجومًا أكثر.', 'Find every pair in as few moves as you can: fewer moves earn more stars.'],
+  ['اقلب بطاقتين. إذا كانت القطعتان متطابقتين تختفيان من اللوحة، وإلا تعودان مقلوبتين.', 'Turn two tiles. If the parts match, they leave the board; if not, they turn back.'],
+  ['زر «مسح» يكشف كل البطاقات المقلوبة لثانيتين، مرة واحدة في الجولة، ويُحسب حركة.', 'Scan shows every face-down tile for 2 seconds, once per round, and counts as a turn.'],
+  ['في المستويات الأعلى: «الخلّاط» يخلط البطاقات المخفية، و«الجوكر» يجد مطابقة أي بطاقة تقلبها معه.', 'Higher levels add a Shuffle pair that mixes the hidden tiles, and a Joker that finds the match of any tile you turn with it.'],
 ];
 
+/* "16 tiles · 4 × 4", plus what is special about the level. */
 function levelDetails(levelId, t, language) {
   const level = PAIRS_LEVELS[levelId];
-  const cards = plural(language, level.pairs * 2, CARDS);
-  if (level.previewMs) return t(`${cards} · المعاينة: ${plural('ar', level.previewMs / 1000, SECONDS)}`, `${cards} · ${plural('en', level.previewMs / 1000, SECONDS)} preview`);
-  if (level.lookAlikes) return t(`${cards} · قطع متشابهة`, `${cards} · look-alike parts`);
-  return cards;
+  const items = [plural(language, level.columns * level.rows, TILES), `${level.columns} × ${level.rows}`];
+  if (level.shuffle) items.push(t('الخلّاط', 'Shuffle'));
+  if (level.joker) items.push(t('الجوكر', 'Joker'));
+  if (level.lookAlikes) items.push(t('قطع متشابهة', 'look-alike parts'));
+  return items.join(' · ');
 }
 
 /* Game sheet: how to play in three steps, and the three levels with stars, bests and targets. */
@@ -81,9 +84,9 @@ export function PairsSheet() {
                   <p className="pairs-level__details">{levelDetails(level.id, t, language)}</p>
                   <dl className="pairs-level__facts">
                     <div><dt>{t('أفضل نتيجة', 'Best')}</dt><dd>{level.best.moves
-                      ? <>{plural(language, level.best.moves, MOVES)} · <bdi>{formatDuration(level.best.timeMs ?? 0)}</bdi></>
+                      ? <>{plural(language, level.best.moves, TURNS)} · <bdi>{formatDuration(level.best.timeMs ?? 0)}</bdi></>
                       : t('لا توجد بعد', 'None yet')}</dd></div>
-                    <div><dt>{t('النجوم', 'Stars')}</dt><dd>{t(`3 عند ${plural('ar', targets.three, MOVES)} أو أقل · 2 عند ${plural('ar', targets.two, MOVES)} أو أقل`, `3 at ${targets.three} moves or fewer · 2 at ${targets.two} or fewer`)}</dd></div>
+                    <div><dt>{t('النجوم', 'Stars')}</dt><dd>{t(`3 عند ${plural('ar', targets.three, TURNS)} أو أقل · 2 عند ${plural('ar', targets.two, TURNS)} أو أقل`, `3 at ${targets.three} turns or fewer · 2 at ${targets.two} or fewer`)}</dd></div>
                   </dl>
                   {level.unlocked ? (
                     <ArcadeButton to={`/arcade/${GAME_ID}/${level.id}`} variant={level.stars > 0 ? 'secondary' : 'primary'} icon="play"

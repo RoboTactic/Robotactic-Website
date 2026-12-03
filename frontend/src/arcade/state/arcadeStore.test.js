@@ -101,3 +101,21 @@ test('reload picks up a change saved by another tab', () => {
   tabB.reload();
   assert.equal(getTotalStars(tabB.getSnapshot().record), 2);
 });
+
+test('unreadable saved text is copied to the backup key before it is replaced', () => {
+  const storage = memoryStorage();
+  storage.data.set(ARCADE_STORAGE_KEY, '{not json');
+  storeOver(storage);
+  assert.equal(storage.data.get(`${ARCADE_STORAGE_KEY}.backup`), '{not json');
+  assert.deepEqual(saved(storage), createDefaultRecord());
+
+  // When the backup cannot be written, the unreadable text is left in place.
+  const full = memoryStorage();
+  full.data.set(ARCADE_STORAGE_KEY, '{not json');
+  const setItem = full.setItem.bind(full);
+  full.setItem = (key, value) => { if (key.endsWith('.backup')) throw new Error('QuotaExceededError'); setItem(key, value); };
+  const snapshot = storeOver(full).getSnapshot();
+  assert.equal(snapshot.recovered, true);
+  assert.equal(snapshot.persistent, false);
+  assert.equal(full.data.get(ARCADE_STORAGE_KEY), '{not json');
+});

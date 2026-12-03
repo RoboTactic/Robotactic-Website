@@ -1,9 +1,11 @@
 /* ─────────────────────────────────────────────────────────────────────────────
-   Robo Pairs · game sheet, round screen, board, cards, mascot coach, dialogs
-   Mobile first. The board sizes itself to the screen height too, so a full board fits on a
-   phone (Expert: 4 × 6) without scrolling, and never makes a card smaller than 56 px.
-   Motion (approved): a 380 ms flip, a lime glow on a match, a short shake on a miss. With
-   reduced motion the cards change without flipping and nothing shakes or glows.
+   Robo Pairs · game sheet, round screen, board, tiles, Scan, mascot coach, dialogs
+   Mobile first. The Classic grids (4 × 4, 4 × 5, 5 × 5) are the same at every screen size; the
+   board sizes itself to the screen height, never makes a tile smaller than 48 px, and matched
+   tiles leave empty slots, so nothing reflows mid-round.
+   Motion (approved): a 380 ms flip, a lime glow on a match, a short shake on a miss; the Shuffle
+   jostle is a proposed default (D10a-3). With reduced motion tiles change without flipping and
+   nothing shakes, glows or jostles; the Scan reveal still lasts 2.0 s.
    ───────────────────────────────────────────────────────────────────────────── */
 
 /* ── Game sheet ─────────────────────────────────────────────────────────── */
@@ -64,49 +66,94 @@
 }
 
 /* ── Round screen ───────────────────────────────────────────────────────── */
-.pairs { --pairs-chrome: 330px; display: grid; gap: var(--space-12); padding-block: var(--space-8) var(--space-24); }
+/* --pairs-chrome: the screen height the board leaves to everything else (header, HUD, coach). */
+.pairs { --pairs-chrome: 344px; --pairs-gap: 6px; --pairs-pad: 8px; display: grid; gap: var(--space-12); padding-block: var(--space-8) var(--space-24); }
 html.rt-arcade-playing .arcade { padding-block-end: 0; }
-
-.pairs-hud {
-  display: grid; grid-template-columns: auto minmax(0, 1fr) auto;
-  grid-template-areas: 'back title controls' 'stats stats stats';
-  align-items: center; gap: var(--space-8) var(--space-12);
+/* The smallest phones get a little more width, so a 5-column board keeps 48 px tiles at 320 px. */
+@media (max-width: 359.98px) {
+  .container.pairs { width: calc(100% - 24px); }
+  .pairs { --pairs-gap: 4px; --pairs-pad: 6px; }
 }
-.pairs-hud__back { grid-area: back; }
-.pairs-hud__title { grid-area: title; display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px var(--space-8); min-inline-size: 0; font: 700 18px/26px var(--font-arabic); }
+
+.pairs-hud { display: grid; gap: var(--space-8); }
+.pairs-hud__bar { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: var(--space-12); }
+.pairs-hud__title { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px var(--space-8); min-inline-size: 0; font: 700 18px/26px var(--font-arabic); }
 .pairs-hud__level { color: var(--arc-text-accent); font-size: 14px; font-weight: 600; }
-.pairs-hud__controls { grid-area: controls; display: flex; gap: var(--space-8); }
-.pairs-hud__stats { grid-area: stats; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-8); margin: 0; }
+.pairs-hud__controls { display: flex; gap: var(--space-8); }
+/* Play row: stats, then Scan under them on narrow phones; side by side from 440 px. */
+.pairs-hud__play { display: grid; grid-template-areas: 'stats' 'scan'; justify-items: start; gap: var(--space-8); }
+.pairs-hud__scan { grid-area: scan; }
+.pairs-hud__stats { grid-area: stats; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-8); justify-self: stretch; margin: 0; }
 .pairs-hud__stats div {
-  display: flex; align-items: baseline; justify-content: center; gap: 6px; min-block-size: 40px; padding: 6px 10px;
+  display: flex; flex-wrap: wrap; align-items: baseline; justify-content: center; gap: 0 6px; min-block-size: 40px; padding: 6px 10px;
   border: 1px solid var(--arc-border); border-radius: var(--arc-radius-chip); background: var(--arc-surface-chip);
 }
 .pairs-hud__stats dt { color: var(--arc-text-3); font-size: 12.5px; }
 .pairs-hud__stats dd { margin: 0; color: var(--arc-text); font: 700 16px/22px var(--font-latin); font-variant-numeric: tabular-nums; }
+@media (min-width: 440px) {
+  .pairs-hud__play { grid-template-columns: auto minmax(0, 1fr); grid-template-areas: 'scan stats'; align-items: center; }
+}
+
+/* Scan: a HUD button, never a tile. Its state is said in text with an icon (never colour alone). */
+.pairs-scan { gap: var(--space-8); padding-inline: 14px 10px; }
+.pairs-scan__icon { flex: none; color: var(--arc-lime); }
+.pairs-scan__status {
+  display: inline-flex; align-items: center; gap: 4px; padding: 1px 8px;
+  border: 1px solid var(--arc-border-brand); border-radius: var(--arc-radius-pill); background: var(--arc-surface-inset);
+  color: var(--arc-text-accent); font: 600 12px/18px var(--font-arabic);
+}
+.arcade[lang='en'] .pairs-scan__status { font-family: var(--font-latin); }
+.pairs-scan[aria-disabled='true'] { border-style: dashed; border-color: var(--arc-border-strong); color: var(--arc-text-2); cursor: not-allowed; }
+.pairs-scan[aria-disabled='true'] .pairs-scan__icon { color: var(--arc-text-3); }
+.pairs-scan[aria-disabled='true'] .pairs-scan__status { border-color: var(--arc-border); color: var(--arc-text-2); }
+.pairs-scan[data-status='revealing'] { border-style: solid; border-color: var(--arc-green); }
+.pairs-scan[data-status='revealing'] .pairs-scan__icon { color: var(--arc-lime); }
+.pairs-scan[aria-disabled='true']:active { transform: none; }
+@media (hover: hover) and (pointer: fine) {
+  .pairs-scan[aria-disabled='true']:hover { border-color: var(--arc-border-strong); }
+}
 
 .pairs__stage { display: grid; gap: var(--space-12); align-items: start; }
 
-/* Board: as wide as the column allows, but never taller than the screen leaves room for. */
+/*
+  Board: a fixed columns × rows grid (D6), the same at every screen size. The tile size comes from
+  the height left for the board, never below 48 px, and the board is never wider than its column.
+*/
 .pairs-board {
-  --pairs-gap: 8px;
+  --pairs-avail: calc(100vh - var(--pairs-chrome));
+  --pairs-fit: calc((var(--pairs-avail) - (var(--rows) - 1) * var(--pairs-gap) - 2 * var(--pairs-pad)) / var(--rows));
+  --pairs-tile: max(48px, var(--pairs-fit));
   display: grid; grid-template-columns: repeat(var(--cols), minmax(0, 1fr)); gap: var(--pairs-gap);
-  inline-size: min(100%, max(calc(var(--cols) * 56px + (var(--cols) - 1) * var(--pairs-gap) + 24px), calc((100vh - var(--pairs-chrome)) * var(--cols) / var(--rows))));
-  inline-size: min(100%, max(calc(var(--cols) * 56px + (var(--cols) - 1) * var(--pairs-gap) + 24px), calc((100dvh - var(--pairs-chrome)) * var(--cols) / var(--rows))));
-  margin-inline: auto; padding: 12px;
+  inline-size: min(100%, calc(var(--cols) * var(--pairs-tile) + (var(--cols) - 1) * var(--pairs-gap) + 2 * var(--pairs-pad)));
+  margin-inline: auto; padding: var(--pairs-pad);
   border: 1px solid var(--arc-border); border-radius: 22px;
   background: var(--arc-surface-art); box-shadow: var(--arc-rim), var(--arc-shadow-2);
+  transition: box-shadow var(--arc-base) ease;
 }
+@supports (height: 100dvh) {
+  .pairs-board { --pairs-avail: calc(100dvh - var(--pairs-chrome)); }
+}
+/* Scan reveal: a green frame around the board while every tile is shown. */
+.pairs-board[data-revealing='true'] { border-color: var(--arc-green); box-shadow: var(--arc-rim), var(--arc-shadow-2), 0 0 0 2px var(--arc-green); }
 
-/* Paused: nothing on the board can be read (the dialog above it is modal, so it can't be used either). */
+/* Paused: nothing on the board can be read (the dialog above it is modal, so it can't be used either),
+   and any running animation (Shuffle, a tile leaving) freezes until Resume. */
 .pairs-board[data-hidden='true'] .pairs-card { filter: blur(14px) saturate(.4); }
+.pairs-board[data-hidden='true'] *,
+.pairs-board[data-hidden='true'] *::before,
+.pairs-board[data-hidden='true'] *::after { animation-play-state: paused; }
 
-/* Card */
+/* An empty slot: the tile has left; a faint outline keeps the grid readable. */
+.pairs-slot { display: block; inline-size: 100%; aspect-ratio: 1; border: 1.5px dashed rgb(255 255 255 / .07); border-radius: 15%; }
+
+/* Tile */
 .pairs-card {
   position: relative; display: block; inline-size: 100%; aspect-ratio: 1; min-inline-size: 48px;
   padding: 0; border: 0; border-radius: 15%; background: none; cursor: pointer;
   perspective: 800px; touch-action: manipulation; -webkit-tap-highlight-color: transparent;
 }
 .pairs-card[aria-disabled='true'] { cursor: default; }
+.pairs-card[data-removed='true'] { pointer-events: none; }
 .pairs-card__inner {
   position: absolute; inset: 0; border-radius: inherit; transform-style: preserve-3d;
   transition: transform 380ms cubic-bezier(.3, .7, .2, 1);
@@ -118,10 +165,11 @@ html.rt-arcade-playing .arcade { padding-block-end: 0; }
   box-shadow: 0 8px 14px -8px rgb(0 0 0 / .75);
 }
 .pairs-card__face { transform: rotateY(180deg); background: var(--arc-card-face); }
+.pairs-card[data-special] .pairs-card__face { background: var(--arc-navy); }
 .pairs-card__side img { display: block; inline-size: 100%; block-size: 100%; user-select: none; -webkit-user-drag: none; }
-/* Result rings sit on the card edge (inside), so they never cover a neighbour. */
+/* Result rings sit on the tile edge (inside), so they never cover a neighbour. */
 .pairs-card::after { content: ''; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; }
-.pairs-card[data-matched='true']::after { box-shadow: inset 0 0 0 3px var(--arc-green); }
+.pairs-card[data-removed='true']::after { box-shadow: inset 0 0 0 3px var(--arc-green); }
 .pairs-card[data-feedback='miss']::after { box-shadow: inset 0 0 0 3px var(--arc-miss); }
 .pairs-card__badge {
   position: absolute; inset-block-start: -6px; inset-inline-end: -6px; z-index: 1;
@@ -139,9 +187,14 @@ html.rt-arcade-playing .arcade { padding-block-end: 0; }
   .arcade[data-motion='full'] .pairs-card[data-feedback='miss'] { animation: pairs-shake 360ms 380ms both; }
   .arcade[data-motion='full'] .pairs-card[data-feedback='match']::before {
     content: ''; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
-    animation: pairs-glow 700ms 300ms ease-out both;
+    animation: pairs-glow 500ms 260ms ease-out both;
   }
   .arcade[data-motion='full'] .pairs-card[data-feedback='match'] .pairs-card__badge { animation: pairs-pop 320ms 320ms both; }
+  /* A matched tile leaves: it fades and shrinks after its result has shown (the slot then empties). */
+  .arcade[data-motion='full'] .pairs-card[data-removed='true'] { animation: pairs-leave 240ms 640ms ease-in both; }
+  /* Shuffle (D10a-3, proposed: 0.7 s): the hidden tiles jostle in place while they are mixed. */
+  .arcade[data-motion='full'] .pairs-board[data-shuffling='true'] .pairs-card:not([data-removed='true']) { animation: pairs-shuffle 700ms ease-in-out both; }
+  .arcade[data-motion='full'] .pairs-board[data-shuffling='true'] .pairs-card:nth-child(even):not([data-removed='true']) { animation-direction: reverse; }
 }
 @keyframes pairs-shake {
   0%, 100% { transform: translateX(0); } 20% { transform: translateX(-5px); } 40% { transform: translateX(5px); }
@@ -149,8 +202,15 @@ html.rt-arcade-playing .arcade { padding-block-end: 0; }
 }
 @keyframes pairs-glow { from { box-shadow: 0 0 0 0 rgb(182 242 58 / .8); } to { box-shadow: 0 0 0 12px rgb(182 242 58 / 0); } }
 @keyframes pairs-pop { from { transform: scale(.3); opacity: 0; } 70% { transform: scale(1.15); opacity: 1; } to { transform: scale(1); } }
+@keyframes pairs-leave { to { transform: scale(.8); opacity: 0; } }
+@keyframes pairs-shuffle {
+  0%, 100% { transform: none; }
+  25% { transform: translate(-4px, 3px) rotate(-5deg) scale(.94); }
+  50% { transform: translate(4px, -3px) rotate(5deg) scale(.9); }
+  75% { transform: translate(-2px, 2px) rotate(-2deg) scale(.96); }
+}
 
-/* Mascot coach: beside the board on wide screens, under it on narrow ones. Never over cards. */
+/* Mascot coach: beside the board on wide screens, under it on narrow ones. Never over tiles. */
 .pairs-coach { display: grid; grid-template-columns: 72px minmax(0, 1fr); align-items: center; gap: var(--space-12); }
 .pairs-coach__mascot { inline-size: 72px; }
 .pairs-coach__talk { display: grid; gap: var(--space-8); min-inline-size: 0; }
@@ -171,14 +231,19 @@ html.rt-arcade-playing .arcade { padding-block-end: 0; }
 .pairs__done p { display: flex; align-items: center; gap: var(--space-8); color: var(--arc-text-accent); font-weight: 700; }
 
 @media (min-width: 768px) {
-  .pairs { --pairs-chrome: 270px; padding-block: var(--space-16) var(--space-32); }
-  .pairs-hud { grid-template-columns: auto auto minmax(0, 1fr) auto; grid-template-areas: 'back title stats controls'; }
+  .pairs { --pairs-chrome: 360px; --pairs-gap: 8px; --pairs-pad: 12px; padding-block: var(--space-16) var(--space-32); }
   .pairs-hud__title { font-size: 20px; }
   .pairs-hud__stats { display: flex; justify-self: end; }
   .pairs-hud__stats div { min-inline-size: 92px; }
 }
 @media (min-width: 1024px) {
-  .pairs { --pairs-chrome: 250px; }
+  /* One HUD row: Back · title · stats · Scan · Sound · Pause; the coach beside the board. */
+  .pairs { --pairs-chrome: 230px; }
+  .pairs-hud { grid-template-columns: auto auto minmax(0, 1fr) auto auto; grid-template-areas: 'back title stats scan controls'; align-items: center; gap: var(--space-12); }
+  .pairs-hud__bar, .pairs-hud__play { display: contents; }
+  .pairs-hud__back { grid-area: back; }
+  .pairs-hud__title { grid-area: title; }
+  .pairs-hud__controls { grid-area: controls; }
   .pairs__stage { grid-template-columns: minmax(0, 1fr) 248px; gap: var(--space-24); }
   .pairs-coach {
     grid-template-columns: none; justify-items: center; align-content: start; gap: var(--space-16);
@@ -189,6 +254,46 @@ html.rt-arcade-playing .arcade { padding-block-end: 0; }
   .pairs-coach__talk { justify-items: stretch; inline-size: 100%; }
   .pairs-coach__targets { justify-content: center; }
   .pairs-coach__art-note { justify-self: center; }
+}
+
+/*
+  Phones held sideways (short landscape screens, e.g. 568 × 320 to 844 × 390): the board uses the
+  full height and the HUD folds into a side column at the inline end (mirrored in Arabic):
+  Back · Sound · Pause, the title, Scan (48 px), the stats and a one-line coach. The site header is
+  hidden during the round (as Robo Factory does), so 5 rows of ≥ 48 px tiles fit without scrolling.
+*/
+@media (orientation: landscape) and (max-height: 599.98px) {
+  html.rt-pairs-round .navbar { display: none; }
+  html.rt-pairs-round .arcade__notices { padding-block-start: 0; }
+  .pairs {
+    --pairs-chrome: 16px; --pairs-gap: 6px; --pairs-pad: 6px;
+    grid-template-columns: auto minmax(0, 1fr); grid-template-rows: auto auto 1fr;
+    grid-template-areas: 'board hud' 'board coach' 'board done';
+    align-items: start; gap: var(--space-8) var(--space-12); padding-block: 8px;
+  }
+  .pairs__stage { display: contents; }
+  .pairs-board { grid-area: board; inline-size: calc(var(--cols) * var(--pairs-tile) + (var(--cols) - 1) * var(--pairs-gap) + 2 * var(--pairs-pad)); margin: 0; }
+  .pairs-hud { grid-area: hud; grid-template-columns: none; grid-template-areas: none; gap: 6px; }
+  .pairs-hud__bar { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; grid-template-areas: 'back . controls' 'title title title'; gap: 2px var(--space-8); }
+  .pairs-hud__back { grid-area: back; }
+  .pairs-hud__controls { grid-area: controls; }
+  .pairs-hud__title { grid-area: title; font-size: 15px; line-height: 20px; }
+  .pairs-hud__level { font-size: 13px; }
+  .pairs-hud__play { display: grid; grid-template-columns: none; grid-template-areas: 'scan' 'stats'; justify-items: stretch; gap: 6px; }
+  .pairs-hud__stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; justify-self: stretch; }
+  .pairs-hud__stats div { flex-direction: column; align-items: center; min-inline-size: 0; min-block-size: 0; padding: 3px 4px; }
+  .pairs-hud__stats dt { font-size: 11.5px; line-height: 16px; }
+  .pairs-hud__stats dd { font-size: 15px; line-height: 20px; }
+  .pairs-coach { grid-area: coach; grid-template-columns: minmax(0, 1fr); padding: 0; border: 0; background: none; box-shadow: none; }
+  .pairs-coach__mascot, .pairs-coach__targets, .pairs-coach__art-note { display: none; }
+  .pairs-coach__bubble {
+    display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2;
+    min-block-size: 0; padding: 4px 10px; font-size: 13px; line-height: 19px;
+  }
+  .pairs__done { grid-area: done; padding: var(--space-8) var(--space-12); }
+}
+@media (orientation: landscape) and (max-height: 599.98px) and (min-height: 360px) {
+  .pairs-coach__targets { display: flex; }
 }
 
 /* ── Dialogs ────────────────────────────────────────────────────────────── */
@@ -211,3 +316,21 @@ html.rt-arcade-playing .arcade { padding-block-end: 0; }
   .arcade[data-motion='full'] .pairs-results[open] .arc-star--earned:nth-child(2) { animation-delay: 340ms; }
   .arcade[data-motion='full'] .pairs-results[open] .arc-star--earned:nth-child(3) { animation-delay: 480ms; }
 }
+
+/* Rank (D10b-1; badge per D10b-2, proposed): text plus a target-arc badge, never star-shaped.
+   Tiers differ by arcs and nodes (shape); only the top tier has a lime centre. */
+.pairs-rank {
+  display: flex; align-items: center; gap: var(--space-12); inline-size: 100%;
+  padding: var(--space-12) var(--space-16); border: 1px solid var(--arc-border-brand); border-radius: var(--arc-radius-tile);
+  background: var(--arc-surface-inset); text-align: start;
+}
+.pairs-rank__badge { flex: none; }
+.pairs-rank__plate { fill: var(--arc-deep-green); stroke: var(--arc-green); }
+.pairs-rank__lines { stroke: var(--arc-green); }
+.pairs-rank__nodes { fill: var(--arc-green); }
+.pairs-rank__core { fill: none; stroke: var(--arc-green); }
+.pairs-rank__badge[data-tier='3'] .pairs-rank__core { fill: var(--arc-lime); stroke: none; }
+.pairs-rank__text { display: grid; gap: 2px; min-inline-size: 0; }
+.pairs-rank__label, .pairs-rank__total { color: var(--arc-text-2); font-size: 13px; line-height: 20px; }
+.pairs-rank__name { color: var(--arc-text); font: 700 18px/26px var(--font-arabic); }
+.arcade[lang='en'] .pairs-rank__name { font-family: var(--font-latin); }

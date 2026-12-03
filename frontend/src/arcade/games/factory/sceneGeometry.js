@@ -17,12 +17,12 @@ const WAVE = {
   nodes: [[245, 388], [475, 428], [705, 388], [935, 428]],
   track: 34, chevronGap: 46,
   arch: { width: 210, height: 330, stroke: 16, sign: [132, 38], label: 15, ring: 16.5, ringStroke: 6 },
-  robot: { height: 226, base: 8 },
+  robot: { height: 240, base: 8 }, // Nawaf layout: as large as the arch opening allows (sceneGeometry.test.js)
   tag: { cell: 40, top: 32 },
   hatch: { x: 10, y: 316, width: 64, height: 132 },
   gate: { x: 1076, base: 422, width: 96, height: 172, stroke: 14 },
-  mascot: { x: 1099, y: 186, width: 50 },
-  bubble: { edge: 1090, y: 202, height: 38, text: 14.5 },
+  mascot: { x: 1091, y: 164, width: 66 }, // sits on the exit gate
+  bubble: { edge: 1083, y: 190, height: 38, text: 14.5 },
   pop: { x: 1124, y: 238 },
   next: { kind: 'tags', x: 8, y: 160, gap: 36, cell: 17, label: [12, 150] },
   art: { x: 20, y: 530, width: 196 },

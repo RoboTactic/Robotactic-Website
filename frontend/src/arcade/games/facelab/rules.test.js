@@ -1,14 +1,24 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { createRng } from '../../services/rng.js';
 import {
-  FACELAB_LEVELS, FACELAB_PARTS, alreadyChecked, createFaceLabGame, createScanner, faceLabReducer, partIdsOf,
-  scoreRobot, starTargets, starsForChecks,
+  FACELAB_LEVELS, FACELAB_PARTS, MAX_CHECKS, alreadyChecked, createFaceLabRound, faceLabReducer, indexesToRobot, partIdsOf,
+  robotToIndexes, starTargets, starsForChecks,
 } from './rules.js';
+import { checkLocally, createLocalRound, createScanner, scoreRobot } from './scannerForTests.js';
+import { cycleNote, noteOf, sanitizeNotes } from './notes.js';
 
 const LEVEL_IDS = ['trainee', 'engineer', 'expert'];
+/* Tests play against the local stand-in scanner (scannerForTests.js); the game itself asks the server. */
+const createFaceLabGame = (levelId, rng, fixed = {}) => { const { state, scanner } = createLocalRound(levelId, rng, fixed); return { ...state, scanner }; };
+function check(state, atMs) {
+  const { scanner, ...plain } = state;
+  const next = checkLocally(plain, scanner, atMs);
+  return next === plain ? state : { ...next, scanner };
+}
 const setRobot = (state, robot) => Object.entries(robot).reduce((s, [part, option]) => faceLabReducer(s, { type: 'choose', part, option }), state);
-const checkRobot = (state, robot, atMs = 0) => faceLabReducer(setRobot(state, robot), { type: 'check', atMs });
+const checkRobot = (state, robot, atMs = 0) => check(setRobot(state, robot), atMs);
 const game = (levelId, target, robot) => createFaceLabGame(levelId, createRng(1), { target, robot });
 const cartesian = (parts) => Object.entries(parts).reduce((acc, [part, options]) => acc.flatMap((robot) => options.map((option) => ({ ...robot, [part]: option }))), [{}]);
 const key = (robot) => Object.values(robot).join('|');
@@ -30,16 +40,79 @@ test('levels: 3 × 3, 4 × 4 and 5 × 5, all count-only; every part and option h
   assert.ok(!Object.keys(FACELAB_PARTS).some((part) => /emblem|chest|body|accent/.test(part)), 'the chest emblem is never a part');
 });
 
-test('the hidden robot is sealed: game state holds no target, only a scanner with one method and no data', () => {
-  for (let seed = 1; seed <= 200; seed += 1) {
-    const state = createFaceLabGame(LEVEL_IDS[seed % 3], createRng(seed));
-    assert.ok(!('target' in state));
-    assert.deepEqual(Object.getOwnPropertyNames(state.scanner), ['check']);
-    assert.ok(Object.isFrozen(state.scanner));
-    assert.equal(JSON.stringify(state.scanner), '{}', 'serialising the scanner shows nothing');
-    const json = JSON.stringify(withoutScanner(state));
-    assert.ok(!json.includes('target'));
+test('the hidden robot is never in the browser: the game module has no scanner or target generation (D12)', () => {
+  const source = readFileSync(new URL('./rules.js', import.meta.url), 'utf8');
+  assert.ok(!/createScanner|scoreRobot|randomRobot|\brng\b|shuffle/.test(source), 'rules.js builds rounds only from server data');
+  for (const file of ['FaceLabGame.jsx', 'PartRow.jsx', 'CheckHistory.jsx', 'FaceLabParts.jsx', 'FaceLabScreens.jsx', '../../services/faceLabApi.js']) {
+    assert.ok(!readFileSync(new URL(file, import.meta.url), 'utf8').includes('scannerForTests'), `${file} never imports the test scanner`);
   }
+  const state = createFaceLabRound('expert', { robot: indexesToRobot('expert', [0, 1, 2, 3, 4]) });
+  assert.deepEqual(Object.keys(state).sort(), ['checks', 'event', 'feedback', 'levelId', 'partCount', 'pending', 'phase', 'robot', 'seq']);
+  assert.ok(!JSON.stringify(state).includes('target'));
+});
+
+test('robots travel as option indexes in part order, and indexes that do not fit the level are rejected', () => {
+  for (const levelId of LEVEL_IDS) {
+    const robot = Object.fromEntries(Object.entries(FACELAB_LEVELS[levelId].parts).map(([part, options]) => [part, options.at(-1)]));
+    const indexes = robotToIndexes(levelId, robot);
+    assert.deepEqual(indexes, Array(indexes.length).fill(indexes.length - 1));
+    assert.deepEqual(indexesToRobot(levelId, indexes), robot);
+  }
+  for (const bad of [[0, 0], [0, 0, 3], [0, -1, 0], [0, 0, 0.5], ['0', 0, 0], null, 'x']) assert.equal(indexesToRobot('trainee', bad), null, JSON.stringify(bad));
+});
+
+test('a check waits for the server: submit holds the robot, only the matching answer records it, fail lets the player retry', () => {
+  let state = createFaceLabRound('trainee', { robot: { eyes: 'love', led: 'lime', antenna: 'ball' } });
+  state = faceLabReducer(state, { type: 'submit' });
+  assert.deepEqual(state.pending, { number: 1, robot: { eyes: 'love', led: 'lime', antenna: 'ball' } });
+  assert.equal(faceLabReducer(state, { type: 'submit' }), state, 'one check at a time');
+  assert.equal(faceLabReducer(state, { type: 'choose', part: 'eyes', option: 'wow' }), state, 'the robot is locked while its check is out');
+  assert.equal(faceLabReducer(state, { type: 'answer', number: 2, correct: 1 }), state, 'an answer for another number is ignored');
+  assert.equal(faceLabReducer(state, { type: 'answer', number: 1, correct: 4 }), state, 'an impossible count is ignored');
+  const failed = faceLabReducer(state, { type: 'fail' });
+  assert.equal(failed.pending, null);
+  assert.equal(failed.checks.length, 0);
+  const retried = faceLabReducer(failed, { type: 'submit' });
+  assert.equal(retried.pending.number, 1, 'a retry reuses the same check number');
+  const answered = faceLabReducer(retried, { type: 'answer', number: 1, correct: 3, atMs: 1200 });
+  assert.equal(answered.phase, 'won');
+  assert.deepEqual(answered.checks, [{ robot: { eyes: 'love', led: 'lime', antenna: 'ball' }, correct: 3, atMs: 1200 }]);
+});
+
+test('a round resumed from the server history keeps its checks; 60 checks without the answer end the round (D12a)', () => {
+  const robot = { eyes: 'happy', led: 'lime', antenna: 'ball' };
+  const resumed = createFaceLabRound('trainee', { robot, checks: [{ robot, correct: 1 }] });
+  assert.equal(resumed.phase, 'playing');
+  assert.equal(resumed.checks[0].atMs, null, 'times the server never had stay unknown');
+  const history = Array.from({ length: MAX_CHECKS }, (_, index) => ({ robot: { eyes: 'what', led: 'white', antenna: 'coil', ears: ['ring', 'dot', 'bar', 'cross'][index % 4] }, correct: 2 }));
+  const full = createFaceLabRound('engineer', { robot: history[0].robot, checks: history });
+  assert.equal(full.phase, 'limit');
+  assert.equal(faceLabReducer(full, { type: 'submit' }), full);
+  let state = createFaceLabRound('engineer', { robot: history[0].robot, checks: history.slice(0, MAX_CHECKS - 1) });
+  state = faceLabReducer(faceLabReducer(state, { type: 'choose', part: 'antenna', option: 'ball' }), { type: 'submit' });
+  state = faceLabReducer(state, { type: 'answer', number: MAX_CHECKS, correct: 1 });
+  assert.equal(state.phase, 'limit');
+  const synced = faceLabReducer(createFaceLabRound('trainee', { robot }), { type: 'sync', checks: [{ robot, correct: 3 }] });
+  assert.equal(synced.phase, 'won', 'the server history wins after a conflict');
+});
+
+test('notes: none → ✕ → ✓ → none, one ✓ per part (a new ✓ moves it), other parts and ✕ marks untouched (D11a-1)', () => {
+  let notes = {};
+  notes = cycleNote(notes, 'eyes', 'happy');
+  assert.equal(noteOf(notes, 'eyes', 'happy'), 'x');
+  notes = cycleNote(notes, 'eyes', 'happy');
+  assert.equal(noteOf(notes, 'eyes', 'happy'), 'check');
+  notes = cycleNote(cycleNote(notes, 'eyes', 'wow'), 'led', 'lime');
+  notes = cycleNote(cycleNote(cycleNote(notes, 'led', 'amber'), 'led', 'amber'), 'eyes', 'love');
+  assert.deepEqual(notes, { eyes: { happy: 'check', wow: 'x', love: 'x' }, led: { lime: 'x', amber: 'check' } });
+  notes = cycleNote(notes, 'eyes', 'love'); // love: ✕ → ✓ moves the eyes ✓ from happy to love
+  assert.deepEqual(notes.eyes, { wow: 'x', love: 'check' });
+  assert.deepEqual(notes.led, { lime: 'x', amber: 'check' }, 'other categories keep their ✓');
+  notes = cycleNote(notes, 'eyes', 'love');
+  assert.equal(noteOf(notes, 'eyes', 'love'), 'none');
+  assert.deepEqual(sanitizeNotes(FACELAB_LEVELS.trainee.parts, { eyes: { happy: 'check', wow: 'check', blink: 'x', love: 'maybe' }, ears: { ring: 'x' }, led: 'x' }),
+    { eyes: { happy: 'check' } });
+  assert.deepEqual(sanitizeNotes(FACELAB_LEVELS.trainee.parts, '{"eyes"}'), {});
 });
 
 test('the scanner answers only the total, on every level, Trainee included', () => {
@@ -97,8 +170,9 @@ test('Trainee regression: a played round stores only robots, totals and times; n
     const rng = createRng(5);
     let state = createFaceLabGame(levelId, rng);
     for (let i = 0; i < 6 && state.phase !== 'won'; i += 1) state = checkRobot(state, randomRobot(levelId, rng), i * 500);
+    state = withoutScanner(state);
     for (const check of state.checks) assert.deepEqual(Object.keys(check).sort(), ['atMs', 'correct', 'robot'], levelId);
-    const json = JSON.stringify(withoutScanner(state));
+    const json = JSON.stringify(state);
     assert.ok(!/"parts"|true|false/.test(json.replace(/"phase":"[a-z]+"/, '')), `${levelId}: no per-part flags in state`);
   }
 });
@@ -170,18 +244,18 @@ test('choosing options: only the level\'s options, and the same option again cha
 
 test('a check records only the exact robot, the total and the clock time (all levels)', () => {
   let state = game('trainee', { eyes: 'love', led: 'amber', antenna: 'dish' }, { eyes: 'love', led: 'lime', antenna: 'ball' });
-  state = faceLabReducer(state, { type: 'check', atMs: 4210.6 });
+  state = check(state, 4210.6);
   assert.deepEqual(state.checks[0], { robot: { eyes: 'love', led: 'lime', antenna: 'ball' }, correct: 1, atMs: 4211 });
   let engineer = game('engineer', { eyes: 'what', led: 'white', antenna: 'coil', ears: 'bar' }, { eyes: 'what', led: 'white', antenna: 'ball', ears: 'dot' });
-  engineer = faceLabReducer(engineer, { type: 'check', atMs: 900 });
+  engineer = check(engineer, 900);
   assert.deepEqual(engineer.checks[0], { robot: { eyes: 'what', led: 'white', antenna: 'ball', ears: 'dot' }, correct: 2, atMs: 900 });
 });
 
-test('the same robot cannot be checked twice; checks are unlimited until the win; nothing happens after it', () => {
+test('the same robot cannot be checked twice; checks continue until the win; nothing happens after it', () => {
   const target = { eyes: 'love', led: 'amber', antenna: 'dish' };
-  let state = faceLabReducer(game('trainee', target, { eyes: 'wow', led: 'lime', antenna: 'ball' }), { type: 'check' });
+  let state = check(game('trainee', target, { eyes: 'wow', led: 'lime', antenna: 'ball' }));
   assert.ok(alreadyChecked(state));
-  assert.equal(faceLabReducer(state, { type: 'check' }), state, 'a repeat check is refused');
+  assert.equal(check(state), state, 'a repeat check is refused');
   for (const eyes of ['happy', 'wow']) for (const led of ['lime', 'sky']) state = checkRobot(state, { eyes, led, antenna: 'twin' });
   assert.equal(state.phase, 'playing');
   assert.equal(state.checks.length, 5);
@@ -190,7 +264,7 @@ test('the same robot cannot be checked twice; checks are unlimited until the win
   assert.equal(state.event.type, 'won');
   assert.deepEqual(state.checks.at(-1).robot, target, 'the winning robot is the target (shown only after the win)');
   assert.equal(faceLabReducer(state, { type: 'choose', part: 'eyes', option: 'wow' }), state);
-  assert.equal(faceLabReducer(state, { type: 'check' }), state);
+  assert.equal(check(state), state);
 });
 
 test('star targets (approved): Trainee 4/5, Engineer 6/9, Expert 8/12 checks; finishing always earns 1★', () => {

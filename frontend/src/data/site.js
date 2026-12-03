@@ -1,9 +1,11 @@
 /* Site-wide content shared by the Navbar, mobile menu and Footer.
-   The approved public scope is exactly these seven pages. */
+   The approved public scope is these seven pages, plus the RoboTactic Arcade (Games, /arcade and
+   every page under it). */
 
 export const navLinks = [
   { label: 'الرئيسية', path: '/', labelEn: 'Home' },
   { label: 'المسابقات', path: '/competitions', labelEn: 'Competitions' },
+  { label: 'الألعاب', path: '/arcade', labelEn: 'Games' },
   { label: 'ورش العمل', path: '/workshops', labelEn: 'Workshops' },
   { label: 'المشاريع', path: '/projects', labelEn: 'Projects' },
   { label: 'الفريق', path: '/team', labelEn: 'Team' },

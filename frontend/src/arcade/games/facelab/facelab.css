@@ -132,7 +132,7 @@
   color: var(--arc-text-2); cursor: pointer; touch-action: manipulation;
   transition: border-color var(--arc-fast) ease, background-color var(--arc-fast) ease;
 }
-.fl-option[aria-checked='true'] { border-color: var(--arc-lime); background: rgb(182 242 58 / .08); color: var(--arc-text); box-shadow: 0 0 0 1px rgb(182 242 58 / .35); }
+.fl-option[aria-pressed='true'] { border-color: var(--arc-lime); background: rgb(182 242 58 / .08); color: var(--arc-text); box-shadow: 0 0 0 1px rgb(182 242 58 / .35); }
 .fl-option[aria-disabled='true'] { cursor: default; }
 .fl-option:focus-visible { outline: 3px solid var(--color-border-focus); outline-offset: 2px; }
 /* Icons are crops of the full robot drawing (e.g. one ear of two), so anything outside the crop is clipped. */
@@ -214,4 +214,142 @@
   .fl-coach { grid-template-columns: 1fr; justify-items: center; gap: var(--space-8); padding: var(--space-12); border: 1px solid var(--arc-border); border-radius: 20px; background: var(--arc-key-light), var(--arc-surface-card); }
   .fl-coach__mascot { inline-size: 110px; }
   .fl-coach__talk { inline-size: 100%; }
+}
+
+/* ── Server scanner states (D12): connecting, problems, the 60-check limit ── */
+.fl-status {
+  display: grid; justify-items: center; gap: var(--space-12); margin-block: var(--space-24); padding: var(--space-24) var(--space-16);
+  border: 1px solid var(--arc-border); border-radius: 20px; background: var(--arc-surface-card); text-align: center;
+}
+.fl-status__text { max-inline-size: 46ch; color: var(--arc-text); font-size: 15px; line-height: 24px; }
+.fl-check__problem { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-8) var(--space-12); }
+.fl-check__problem p { display: flex; align-items: flex-start; gap: 6px; color: var(--arc-text); font-size: 13.5px; line-height: 20px; }
+
+/* ── Notes (D11a, D11a-1): a labelled toggle outside the options; ✕ / ✓ glyphs, never colour alone ── */
+.fl__parts-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-8); }
+.fl-notes-toggle {
+  display: inline-flex; align-items: center; gap: var(--space-8); min-block-size: 44px; padding: 6px 14px;
+  border: 1.5px solid var(--arc-border-strong); border-radius: var(--arc-radius-pill); background: var(--arc-surface-chip);
+  color: var(--arc-text); font: 700 14px/20px inherit; cursor: pointer; touch-action: manipulation;
+}
+.fl-notes-toggle__marks { color: var(--arc-text-2); font-family: var(--font-latin); letter-spacing: 0; }
+.fl-notes-toggle[aria-pressed='true'] { border-color: var(--arc-lime); background: rgb(182 242 58 / .1); }
+.fl-notes-toggle[aria-pressed='true'] .fl-notes-toggle__marks { color: var(--arc-lime); }
+.fl-notes-toggle:focus-visible { outline: 3px solid var(--color-border-focus); outline-offset: 2px; }
+.fl-notes-toggle:disabled { opacity: .55; cursor: default; }
+.fl-row[data-notes] .fl-option { border-style: dashed; }
+.fl-option__note {
+  position: absolute; inset-block-start: -7px; inset-inline-end: -5px; display: grid; place-items: center;
+  inline-size: 22px; block-size: 22px; border-radius: 50%; border: 1.5px solid var(--arc-border-strong);
+  background: var(--arc-surface-card); color: var(--arc-text); font: 800 13px/1 var(--font-latin); pointer-events: none;
+}
+.fl-option[data-note='check'] .fl-option__note { border-color: var(--arc-lime); color: var(--arc-lime); }
+.fl-option[data-note='x'] :is(.fl-icon, .fl-option__name) { opacity: .5; }
+
+/* The parts and the lab notebook: one column on short landscape screens (below); elsewhere the
+   wrapper adds nothing, so the layouts above apply unchanged. */
+.fl__side { display: contents; }
+
+/*
+  Phones held sideways (short landscape screens, e.g. 568 × 320 to 844 × 390): the lab fills the
+  screen with no page scroll. The site header is hidden during the round (as in Robo Pairs and Robo
+  Factory) and the HUD is one row. The hidden robot and your robot stand side by side, sized by the
+  height left, with Check and the guide under them, so Check never scrolls away. The parts and the
+  lab notebook form one column at the inline end; it scrolls by itself only when a level has more
+  parts than fit (Engineer, Expert on the smallest phones). Every button stays at least 44 × 44 px.
+*/
+@media (orientation: landscape) and (max-height: 599.98px) {
+  html.rt-facelab-round .navbar { display: none; }
+  html.rt-facelab-round .arcade__notices { padding-block-start: 0; }
+  html.rt-facelab-round .arcade { padding-block-end: 0; }
+  /* The parts column is never narrower than a row of 44 px options (3, 4 or 5 a part). */
+  .fl { --fl-side-min: 232px; }
+  .fl[data-level='engineer'] { --fl-side-min: 280px; }
+  .fl[data-level='expert'] { --fl-side-min: 328px; }
+  .fl.container {
+    display: grid; grid-template-rows: auto minmax(0, 1fr) auto; gap: 6px;
+    box-sizing: border-box; inline-size: 100%; max-inline-size: none; margin-inline: 0; block-size: 100vh; block-size: 100dvh;
+    padding-block: max(4px, env(safe-area-inset-top)) max(4px, env(safe-area-inset-bottom));
+    padding-inline: max(8px, env(safe-area-inset-left)) max(8px, env(safe-area-inset-right));
+  }
+
+  /* HUD in one row: Back, the title, the counts, Sound and Pause */
+  .fl-hud { grid-template-columns: auto auto minmax(0, 1fr) auto; grid-template-areas: 'back title stats controls'; gap: 6px; }
+  .fl-hud__title { flex-wrap: nowrap; gap: 6px; font-size: 15px; line-height: 20px; white-space: nowrap; }
+  .fl-hud__level { font-size: 12.5px; }
+  .fl-hud__stats { display: flex; justify-self: end; gap: 4px; }
+  .fl-hud__stats div { flex-direction: column; align-items: center; justify-content: center; gap: 0; min-block-size: 36px; min-inline-size: 0; padding: 2px 8px; }
+  .fl-hud__stats dt { font-size: 9.5px; line-height: 11px; white-space: nowrap; }
+  .fl-hud__stats dd { font-size: 13px; line-height: 16px; }
+  .fl-hud__controls { gap: 4px; }
+  .fl-hud .arc-button { inline-size: 44px; block-size: 44px; min-block-size: 44px; }
+
+  /* The lab: robots, Check and the guide at the inline start; the parts column at the inline end */
+  .fl__lab {
+    min-block-size: 0; gap: 6px 8px;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(var(--fl-side-min), 2fr);
+    grid-template-rows: minmax(0, 1fr) auto auto;
+    grid-template-areas: 'scanner bench side' 'check check side' 'coach coach side';
+  }
+  .fl__scanner, .fl__bench { display: flex; flex-direction: column; align-items: center; min-block-size: 0; padding: 6px; gap: 4px; border-radius: 16px; }
+  .fl__label { font-size: 12px; line-height: 16px; }
+  .fl-scanner__frame { flex: 1 1 0; min-block-size: 0; max-inline-size: 100%; aspect-ratio: 260 / 280; }
+  .fl-scanner__mark { font-size: 28px; }
+  .fl-signal { gap: 4px; }
+  .fl-signal span { inline-size: 12px; block-size: 6px; }
+  .fl-bench__stage { flex: 1 1 0; min-block-size: 0; inline-size: 100%; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; container-type: size; }
+  .fl-bench__robot { inline-size: min(100%, 220px, 64cqh); }
+  .fl-pedestal { flex: none; inline-size: min(100%, 240px, 72cqh); }
+
+  /* Check: a slim bar under the robots, always on screen */
+  .fl__check {
+    position: static; margin: 0; padding-block: 4px; padding-inline: 10px 4px; gap: 2px 8px;
+    border: 1px solid var(--arc-border); border-radius: 14px; background: var(--arc-surface-card);
+    -webkit-backdrop-filter: none; backdrop-filter: none;
+  }
+  .fl-result { font-size: 12px; line-height: 16px; }
+  .fl-result strong { font-size: 16px; line-height: 20px; }
+  .fl-check-button { min-inline-size: 96px; min-block-size: 44px; block-size: 44px; padding-inline: 14px; }
+  .fl-check__hint, .fl-check__problem p { font-size: 11.5px; line-height: 15px; }
+
+  /* The guide: a small mascot and its bubble; the targets stay, the art note is hidden (as in Robo Pairs) */
+  .fl-coach { grid-template-columns: 36px minmax(0, 1fr); align-items: start; gap: 6px; }
+  .fl-coach__mascot { inline-size: 36px; }
+  .fl-coach__talk { gap: 4px; }
+  .fl-coach__bubble { min-block-size: 0; padding: 3px 8px; border-radius: 10px; font-size: 12px; line-height: 16px; }
+  .fl-coach__targets { gap: 4px; }
+  .fl-coach__targets div { padding: 0 8px; font-size: 11px; }
+  .fl-coach__targets dd { font-size: 12px; line-height: 18px; }
+  .fl-coach__art-note { display: none; }
+
+  /* The parts and the notebook: one column that scrolls by itself when needed */
+  .fl__side { grid-area: side; display: grid; align-content: start; gap: 6px; min-block-size: 0; overflow-y: auto; overscroll-behavior: contain; }
+  .fl__side > * { grid-area: auto; }
+  .fl__parts, .fl__history { padding: 6px; gap: 6px; border-radius: 16px; }
+  .fl__parts-head { flex-wrap: nowrap; gap: 6px; }
+  .fl__section-title { font-size: 14px; line-height: 18px; }
+  .fl-notes-toggle { flex: none; min-block-size: 44px; padding: 4px 10px; font-size: 13px; gap: 6px; }
+  .fl__hint { font-size: 11.5px; line-height: 15px; }
+  .fl__rows { gap: 4px; }
+  .fl-row { grid-template-columns: 58px auto; align-items: center; gap: 6px; padding: 2px 6px; }
+  .fl-row__name { font-size: 12.5px; line-height: 16px; }
+  .fl-row__options { grid-template-columns: repeat(var(--count), minmax(44px, 1fr)); gap: 4px; }
+  .fl-option { min-inline-size: 44px; min-block-size: 44px; padding: 3px 2px 2px; gap: 1px; }
+  .fl-icon { max-inline-size: 40px; block-size: 24px; }
+  .fl-icon--chassis, .fl-icon--antenna { block-size: 22px; }
+  .fl-option__name { font-size: 10.5px; line-height: 12px; overflow-wrap: normal; }
+  .fl-history__list { grid-template-columns: minmax(0, 1fr); gap: 4px; }
+  .fl-check { grid-template-columns: 40px minmax(0, 1fr); gap: 8px; padding: 4px 6px; }
+  .fl-check__robot { inline-size: 40px; }
+  .fl__done { padding-block: 4px; padding-inline: 12px 4px; }
+}
+/* The shortest phones (320 px tall): the robots get the panels' full height; the panel names stay
+   as headings for screen readers. */
+@media (orientation: landscape) and (max-height: 339.98px) {
+  .fl__scanner, .fl__bench { padding: 4px; }
+  .fl__scanner > .fl__label, .fl__bench > .fl__label { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  /* The guide's bubble takes the full width (its small mascot is hidden here, as in Robo Pairs). */
+  .fl-coach { grid-template-columns: minmax(0, 1fr); }
+  .fl-coach__mascot { display: none; }
+  .fl-coach__bubble { font-size: 11.5px; line-height: 15px; }
 }

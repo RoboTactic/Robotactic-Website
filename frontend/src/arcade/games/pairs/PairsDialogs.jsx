@@ -4,9 +4,11 @@ import ArcadeDialog from '../../components/ArcadeDialog/ArcadeDialog';
 import Badge from '../../components/Badge/Badge';
 import Stars from '../../components/Stars/Stars';
 import { MAX_STARS_PER_LEVEL } from '../../domain/progress';
-import { MOVES, plural } from '../../services/plural';
+import { plural } from '../../services/plural';
 import { formatDuration } from '../../services/stopwatch';
 import { useLanguage } from '../../../services/api/publicContentLanguage';
+import { TURNS } from './pairsText';
+import { MAX_RANK_STARS } from './rules';
 
 /*
   Pause (and leave confirmation) and results, both owned by the game screen.
@@ -22,8 +24,8 @@ export function PairsPauseDialog({ mode, moves, onResume, onRestart, onSettings,
       <h2 id="pairs-pause-title" className="arc-dialog__title">{leaving ? t('هل تغادر هذه الجولة؟', 'Leave this round?') : t('اللعبة متوقفة', 'Paused')}</h2>
       <p id="pairs-pause-text" className="arc-dialog__text">
         {leaving
-          ? t('لن تُحفظ حركات هذه الجولة. يبقى تقدّمك السابق كما هو.', 'This round’s moves won’t be saved. Your earlier progress stays as it is.')
-          : t(`الوقت متوقف. حركاتك حتى الآن: ${plural(language, moves, MOVES)}.`, `The clock is stopped. Moves so far: ${plural(language, moves, MOVES)}.`)}
+          ? t('لن تُحفظ حركات هذه الجولة. يبقى تقدّمك السابق كما هو.', 'This round’s turns won’t be saved. Your earlier progress stays as it is.')
+          : t(`الوقت متوقف. حركاتك حتى الآن: ${plural(language, moves, TURNS)}.`, `The clock is stopped. Turns so far: ${plural(language, moves, TURNS)}.`)}
       </p>
       <div className="arc-dialog__actions pairs-dialog__actions">
         <ArcadeButton ref={resumeRef} variant="primary" icon="play" onClick={onResume}>{leaving ? t('تابع اللعب', 'Keep playing') : t('استئناف', 'Resume')}</ArcadeButton>
@@ -41,12 +43,38 @@ const HEADINGS = {
   1: ['وجدت كل الأزواج!', 'All pairs found!'],
 };
 
-export function PairsResultsDialog({ open, result, summary, targets, levelName, persistent, onClose, onNext, onReplay, onBack }) {
+/*
+  Rank badge (D10b-2, proposed): RoboTactic target arcs and circuit nodes, not star-shaped, so it is
+  never confused with stars. Each tier adds an arc and a node (shape, not colour, tells them apart);
+  only the top tier gets a lime centre. Always shown with the rank name in text.
+*/
+function RankBadge({ tier }) {
+  return (
+    <svg className="pairs-rank__badge" data-tier={tier} width="56" height="56" viewBox="0 0 56 56" aria-hidden="true" focusable="false">
+      <circle className="pairs-rank__plate" cx="28" cy="28" r="26" strokeWidth="2" />
+      <g className="pairs-rank__lines" fill="none" strokeWidth="2.5" strokeLinecap="round">
+        <path d="M28 14a14 14 0 0 1 14 14" />
+        {tier >= 2 && <path d="M14 28a14 14 0 0 1 14-14" />}
+        {tier >= 3 && <path d="M28 42a14 14 0 0 1-14-14" />}
+        <path d="M28 6v6 M28 44v6 M6 28h6 M44 28h6" strokeWidth="2" />
+      </g>
+      <g className="pairs-rank__nodes">
+        <circle cx="42" cy="28" r="2.6" />
+        {tier >= 2 && <circle cx="28" cy="14" r="2.6" />}
+        {tier >= 3 && <circle cx="14" cy="28" r="2.6" />}
+      </g>
+      <circle className="pairs-rank__core" cx="28" cy="28" r="5" strokeWidth="2" />
+    </svg>
+  );
+}
+
+export function PairsResultsDialog({ open, result, summary, rank, totalStars, targets, levelName, persistent, onClose, onNext, onReplay, onBack }) {
   const { t, language } = useLanguage();
   const mainRef = useRef(null);
   if (!result) return null;
   const isNewBest = (key) => summary?.newBests.includes(key);
-  const hasNext = Boolean(summary?.next?.unlocked); // every finished round earns a star, so the next level is open
+  const hasNext = Boolean(summary?.next?.unlocked); // every cleared board earns a star, so the next level is open
+  const turns = (count) => plural(language, count, TURNS);
   return (
     <ArcadeDialog open={open} onCancel={onClose} labelledBy="pairs-results-title" describedBy="pairs-results-summary" initialFocus={mainRef} className="pairs-dialog pairs-results">
       <p className="arc-overline">{t(`ذاكرة القطع · ${t(levelName)}`, `Robo Pairs · ${t(levelName)}`)}</p>
@@ -55,15 +83,25 @@ export function PairsResultsDialog({ open, result, summary, targets, levelName, 
         label={t(`${result.stars} من ${MAX_STARS_PER_LEVEL} نجوم`, `${result.stars} of ${MAX_STARS_PER_LEVEL} stars`)} />
       <p id="pairs-results-summary" className="arc-dialog__text">
         {result.stars < 3
-          ? t(`أنهيت في ${plural(language, result.moves, MOVES)}. للحصول على 3 نجوم: ${plural(language, targets.three, MOVES)} أو أقل.`,
-            `You finished in ${plural(language, result.moves, MOVES)}. For 3 stars: ${plural(language, targets.three, MOVES)} or fewer.`)
-          : t(`أنهيت في ${plural(language, result.moves, MOVES)}.`, `You finished in ${plural(language, result.moves, MOVES)}.`)}
+          ? t(`أنهيت في ${turns(result.turns)}. للحصول على 3 نجوم: ${turns(targets.three)} أو أقل.`,
+            `You finished in ${turns(result.turns)}. For 3 stars: ${turns(targets.three)} or fewer.`)
+          : t(`أنهيت في ${turns(result.turns)}.`, `You finished in ${turns(result.turns)}.`)}
       </p>
       <dl className="pairs-results__stats">
-        <div><dt>{t('الحركات', 'Moves')}</dt><dd>{result.moves}{isNewBest('moves') && <Badge tone="brand">{t('أفضل نتيجة جديدة', 'New best')}</Badge>}</dd></div>
+        <div><dt>{t('الحركات', 'Turns')}</dt><dd>{result.turns}{isNewBest('moves') && <Badge tone="brand">{t('أفضل نتيجة جديدة', 'New best')}</Badge>}</dd></div>
         <div><dt>{t('الوقت', 'Time')}</dt><dd><bdi>{formatDuration(result.timeMs)}</bdi>{isNewBest('timeMs') && <Badge tone="brand">{t('أسرع وقت جديد', 'New fastest')}</Badge>}</dd></div>
         <div><dt>{t('الدقة', 'Accuracy')}</dt><dd><bdi>{result.accuracy}%</bdi></dd></div>
       </dl>
+      {rank && (
+        <div className="pairs-rank" data-rank={rank.id}>
+          <RankBadge tier={rank.tier} />
+          <p className="pairs-rank__text">
+            <span className="pairs-rank__label">{t('رتبتك في ذاكرة القطع', 'Your Robo Pairs rank')}</span>
+            <strong className="pairs-rank__name">{t(rank.name)}</strong>
+            <span className="pairs-rank__total">{t(`من أفضل نجومك: ${totalStars} من ${MAX_RANK_STARS}`, `From your best stars: ${totalStars} of ${MAX_RANK_STARS}`)}</span>
+          </p>
+        </div>
+      )}
       {summary?.unlocked && (
         <p className="pairs-results__unlock" role="note">{t(`فُتح مستوى «${t(summary.unlocked.name)}»!`, `${t(summary.unlocked.name)} is now unlocked!`)}</p>
       )}

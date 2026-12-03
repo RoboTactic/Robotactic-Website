@@ -5,9 +5,12 @@ import { ARCADE_GAMES, ARCADE_LEVELS } from '../data/games.js';
 
   One versioned record holds the visitor's settings and, per game and level, the best stars and
   the game's own best results (for Robo Pairs: fewest moves and fastest time):
-    { version: 1, settings: { sound, reducedMotion, slowBelt },
-      progress: { [gameId]: { [levelId]: { stars, best: { [key]: number } } } } }
+    { version: 1, settings: { sound, reducedMotion, slowBelt, oneRobot },
+      progress: { [gameId]: { [levelId]: { stars, best: { [key]: number }, legacyBest? } } },
+      rules: { 'robo-pairs': 2 } }
   `best` was added in Phase 2 as an optional field, so Phase 1 records still read as they are.
+  Robo Pairs Classic rules version 2 (D6–D28) changed its boards, so bests saved under version 1
+  move to a hidden `legacyBest` (never shown, never compared, never deleted except by Reset; D14a).
 
   Levels open in order inside each game and never across games: Trainee is always open,
   Engineer opens after 1 star in Trainee, and Expert after 1 star in Engineer. A replay keeps
@@ -24,7 +27,12 @@ export const MAX_BEST_VALUE = 86_400_000;
 /* Sound stays off until the visitor turns it on; reduced motion also follows the device setting;
    slowBelt (Phase 4) halves Robo Factory's belt speed on every level. A record saved before a
    setting existed simply gets its default: nothing else in the record changes. */
-export const DEFAULT_SETTINGS = Object.freeze({ sound: false, reducedMotion: false, slowBelt: false });
+export const DEFAULT_SETTINGS = Object.freeze({ sound: false, reducedMotion: false, slowBelt: false, oneRobot: false });
+/* oneRobot (A1): Robo Factory sends one robot at a time; noted on Classic results only (D4). */
+
+/* Classic rules versions whose change moves old bests aside (D14a). */
+export const RULES_VERSIONS = Object.freeze({ 'robo-pairs': 2 });
+const LEGACY_BEST_GAMES = Object.freeze(['robo-pairs']);
 
 const isPlainObject = (value) => typeof value === 'object' && value !== null && !Array.isArray(value);
 const isValidStars = (value) => Number.isInteger(value) && value >= 0 && value <= MAX_STARS_PER_LEVEL;
@@ -41,7 +49,7 @@ export function createDefaultProgress() {
 }
 
 export function createDefaultRecord() {
-  return { version: RECORD_VERSION, settings: { ...DEFAULT_SETTINGS }, progress: createDefaultProgress() };
+  return { version: RECORD_VERSION, settings: { ...DEFAULT_SETTINGS }, progress: createDefaultProgress(), rules: { ...RULES_VERSIONS } };
 }
 
 /*
@@ -60,19 +68,30 @@ export function normalizeRecord(raw) {
     if (typeof settings[key] === 'boolean') record.settings[key] = settings[key];
   }
 
+  const savedRules = isPlainObject(raw.rules) ? raw.rules : {};
   const progress = isPlainObject(raw.progress) ? raw.progress : {};
   for (const game of ARCADE_GAMES) {
     const saved = isPlainObject(progress[game.id]) ? progress[game.id] : {};
+    const keepsLegacy = LEGACY_BEST_GAMES.includes(game.id);
+    const outdated = keepsLegacy && !(Number.isInteger(savedRules[game.id]) && savedRules[game.id] >= RULES_VERSIONS[game.id]);
     let unlocked = true;
     for (const level of ARCADE_LEVELS) {
       const entry = isPlainObject(saved[level.id]) ? saved[level.id] : {};
       const stars = unlocked && isValidStars(entry.stars) ? entry.stars : 0;
-      const savedBest = unlocked && isPlainObject(entry.best) ? entry.best : {};
-      const best = {};
-      for (const key of Object.keys(game.bests)) {
-        if (isValidBest(savedBest[key])) best[key] = savedBest[key];
+      const readBests = (source) => {
+        const values = {};
+        const from = unlocked && isPlainObject(source) ? source : {};
+        for (const key of Object.keys(game.bests)) if (isValidBest(from[key])) values[key] = from[key];
+        return values;
+      };
+      const best = readBests(entry.best);
+      const next = { stars, best: outdated ? {} : best };
+      if (keepsLegacy) {
+        // D14a: bests from the old boards move aside once; an existing legacyBest is kept as it is.
+        const legacy = Object.keys(readBests(entry.legacyBest)).length ? readBests(entry.legacyBest) : outdated ? best : {};
+        if (Object.keys(legacy).length) next.legacyBest = legacy;
       }
-      record.progress[game.id][level.id] = { stars, best };
+      record.progress[game.id][level.id] = next;
       unlocked = stars >= STARS_TO_UNLOCK_NEXT;
     }
   }
@@ -135,7 +154,7 @@ export function recordLevelResult(record, gameId, levelId, result) {
     ...record,
     progress: {
       ...record.progress,
-      [gameId]: { ...record.progress[gameId], [levelId]: { stars: Math.max(stars, level.stars), best } },
+      [gameId]: { ...record.progress[gameId], [levelId]: { ...record.progress[gameId][levelId], stars: Math.max(stars, level.stars), best } },
     },
   };
 }
@@ -164,7 +183,7 @@ export function describeResult(before, after, gameId, levelId, result) {
   };
 }
 
-/* Clears every game's stars and bests and keeps the settings (sound, reduced motion). */
+/* Clears every game's stars, bests and legacy bests and keeps the settings (D23). */
 export const resetProgress = (record) => ({ ...record, progress: createDefaultProgress() });
 
 /* Applies known boolean settings only; returns the same record when nothing changes. */

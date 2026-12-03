@@ -16,21 +16,26 @@ const game = findGame(GAME_ID);
 
 const STEPS = [
   ['يخرج كل روبوت من بوابة البداية ومعه بطاقة طلبه: هيكل وطلاء وهوائي ووجه. الطلبات التالية تنتظر عند البوابة.', 'Each robot rolls out of the start hatch with its order tag: a chassis, a shell, an antenna and a face. The next orders wait by the hatch.'],
-  ['عندما يقف الروبوت تحت قوس محطة يضيء القوس، فاضغط القطعة المطابقة في لوحة القطع. يمكنك تبديلها ما دام الروبوت هناك.', 'When a robot stops under a station arch, the arch lights up: tap the matching part in the parts dock. You can swap it while the robot is still there.'],
+  ['الآلات الأربع تعمل دائمًا: زر الآلة يركّب قطعتها على الروبوت الذي تحتها الآن، ويمكنك تبديلها ما دام هناك. بعض الطلبات تريد طلاءً بلونين أو عينين مختلفتين: اضغط الأول ثم الثاني، و«مسح» يعيدها من البداية.', 'All four machines are always on: a machine’s button fits its part on the robot under it right now, and you can swap it while the robot is there. Some orders want a two-colour shell or two different eyes: press the first, then the second; Clear starts that part again.'],
   ['عند البوابة يُفحص كل روبوت. الروبوت الخاطئ يكلّفك فرصة، ولديك ثلاث فرص في المستويين المؤقتين.', 'Each robot is checked at the gate. A wrong robot costs a chance; the timed levels give you three.'],
 ];
 
 const seconds = (ms) => (ms / 1000).toFixed(1);
 
-function levelDetails(levelId, t) {
+function levelDetails(levelId, t, { oneRobot = false } = {}) {
   const level = FACTORY_LEVELS[levelId];
   const robots = t(`${level.robots} روبوتات`, `${level.robots} robots`);
-  if (level.belt === 'manual') return t(`${robots} · دون مؤقّت: يتحرك الحزام بعد القطعة الصحيحة أو بزر «التالي» · 3 قطع في كل صندوق`, `${robots} · untimed: the belt moves on after the right part, or when you press Next · 3 parts per tray`);
+  const mixed = level.mixed.shell + level.mixed.face > 0 ? t(' · بعضها بلونين أو عينين مختلفتين', ' · some with two colours or two different eyes') : '';
+  if (level.belt === 'manual') return t(`${robots} · دون مؤقّت: يتحرك الحزام بعد القطعة الصحيحة أو بزر «التالي»، و«رجوع» يعيده · 3 قطع في كل صندوق${mixed}`, `${robots} · untimed: the belt moves on after the right part, or when you press Next; Back moves it back · 3 parts per tray${mixed}`);
   const first = seconds(stepDuration(levelId, 0));
   const last = seconds(stepDuration(levelId, totalSteps(levelId) - 1));
   const pace = first === last ? t(`${first} ث لكل محطة`, `${first} s per station`) : t(`${first} ← ${last} ث لكل محطة`, `${first} → ${last} s per station`);
-  if (level.spacing < 4) return t(`${robots} · روبوتان على الحزام · ${pace}`, `${robots} · two on the belt · ${pace}`);
-  return t(`${robots} · حزام مؤقّت · ${pace}`, `${robots} · timed belt · ${pace}`);
+  if (level.spacing < 4) {
+    return oneRobot
+      ? t(`${robots} · روبوت واحد على الحزام («روبوت واحد في كل مرة» مفعّل) · ${pace}${mixed}`, `${robots} · one on the belt (One robot at a time is on) · ${pace}${mixed}`)
+      : t(`${robots} · روبوتان على الحزام · ${pace}${mixed}`, `${robots} · two on the belt · ${pace}${mixed}`);
+  }
+  return t(`${robots} · حزام مؤقّت · ${pace}${mixed}`, `${robots} · timed belt · ${pace}${mixed}`);
 }
 
 /* Robo Factory sheet: how to play in three steps, and the three levels with stars, bests and targets. */
@@ -66,7 +71,7 @@ export function FactorySheet() {
         </ol>
         <p className="rf-sheet__note">
           <ArcadeIcon name="clock" size={18} />
-          <span>{t('تحتاج وقتًا أطول؟ فعّل «حزام أبطأ» من الإعدادات: يتحرك الحزام بنصف السرعة في مستويي «مهندس» و«خبير». مستوى «متدرّب» بلا مؤقّت.', 'Need more time? Turn on Slower belt in Settings: on Engineer and Expert the belt runs at half speed. Trainee has no timer.')}</span>
+          <span>{t('تحتاج وقتًا أطول؟ فعّل «حزام أبطأ» من الإعدادات: يتحرك الحزام بنصف السرعة في مستويي «مهندس» و«خبير». مستوى «متدرّب» بلا مؤقّت. و«روبوت واحد في كل مرة» يُبقي روبوتًا واحدًا على حزام «خبير»؛ يسري من الوردية التالية.', 'Need more time? Turn on Slower belt in Settings: on Engineer and Expert the belt runs at half speed. Trainee has no timer. One robot at a time keeps a single robot on Expert’s belt; it applies from the next shift.')}</span>
         </p>
       </section>
 
@@ -86,7 +91,7 @@ export function FactorySheet() {
                       ? <Stars count={level.stars} size={20} label={t(`${level.stars} من ${MAX_STARS_PER_LEVEL} نجوم`, `${level.stars} of ${MAX_STARS_PER_LEVEL} stars`)} />
                       : <ArcadeIcon name="lock" size={20} label={t('مقفل', 'Locked')} />}
                   </div>
-                  <p className="rf-level__details">{levelDetails(level.id, t)}</p>
+                  <p className="rf-level__details">{levelDetails(level.id, t, { oneRobot: record.settings.oneRobot })}</p>
                   <dl className="rf-level__facts">
                     <div><dt>{t('أفضل نتيجة', 'Best')}</dt><dd>{level.best.score
                       ? t(`${level.best.score.toLocaleString('en')} نقطة`, `${level.best.score.toLocaleString('en')} points`)

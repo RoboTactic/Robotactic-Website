@@ -10,7 +10,7 @@ const statuses = (record, gameId) => getLevelStates(record, gameId).map((level) 
 
 test('a new visitor starts with sound off, motion following the device, and only Trainee open in every game', () => {
   const record = createDefaultRecord();
-  assert.deepEqual(record.settings, { sound: false, reducedMotion: false, slowBelt: false });
+  assert.deepEqual(record.settings, { sound: false, reducedMotion: false, slowBelt: false, oneRobot: false });
   assert.equal(record.version, RECORD_VERSION);
   assert.equal(MAX_TOTAL_STARS, 27);
   assert.equal(getTotalStars(record), 0);
@@ -60,14 +60,14 @@ test('reset clears every game but keeps the sound and motion settings', () => {
   for (const game of ARCADE_GAMES) record = recordLevelResult(record, game.id, 'trainee', { stars: 3 });
   record = resetProgress(record);
   assert.equal(getTotalStars(record), 0);
-  assert.deepEqual(record.settings, { sound: true, reducedMotion: true, slowBelt: true });
+  assert.deepEqual(record.settings, { sound: true, reducedMotion: true, slowBelt: true, oneRobot: false });
 });
 
 test('settings accept booleans for known keys only', () => {
   const record = createDefaultRecord();
   assert.equal(updateSettings(record, { sound: 'yes', volume: 9, reducedMotion: 1 }), record);
   assert.equal(updateSettings(record, null), record);
-  assert.deepEqual(updateSettings(record, { sound: true }).settings, { sound: true, reducedMotion: false, slowBelt: false });
+  assert.deepEqual(updateSettings(record, { sound: true }).settings, { sound: true, reducedMotion: false, slowBelt: false, oneRobot: false });
 });
 
 test('unreadable saved data falls back to a fresh record and is reported as recovered', () => {
@@ -92,7 +92,7 @@ test('saved data is rebuilt field by field: wrong types, unknown keys and markup
     },
   });
   assert.equal(recovered, false);
-  assert.deepEqual(record.settings, { sound: false, reducedMotion: true, slowBelt: false });
+  assert.deepEqual(record.settings, { sound: false, reducedMotion: true, slowBelt: false, oneRobot: false });
   assert.deepEqual(Object.keys(record.progress), ARCADE_GAMES.map((game) => game.id));
   const level = (stars) => ({ stars, best: {} });
   assert.deepEqual(record.progress['robo-factory'], { trainee: level(2), engineer: level(0), expert: level(0) },
@@ -138,7 +138,7 @@ test('invalid bests are rejected when saving and dropped when reading', () => {
   }
   assert.throws(() => recordLevelResult(record, 'robo-pairs', 'trainee', 2), RangeError, 'a bare number is not a result');
 
-  const { record: read } = normalizeRecord({ version: 1, progress: { 'robo-pairs': {
+  const { record: read } = normalizeRecord({ version: 1, rules: { 'robo-pairs': 2 }, progress: { 'robo-pairs': {
     trainee: { stars: 1, best: { moves: 0, timeMs: '9', score: 7, __proto__: { moves: 3 } } },
     engineer: { stars: 0, best: { moves: 12 } },
     expert: { stars: 3, best: { moves: 15 } },
@@ -168,14 +168,36 @@ test('describeResult reports new stars, new bests and the level a result unlocke
 });
 
 test('a record saved before the slower-belt setting existed keeps every game\'s progress and gets slowBelt off', () => {
-  const saved = { version: 1, settings: { sound: true, reducedMotion: false }, progress: {
+  const saved = { version: 1, settings: { sound: true, reducedMotion: false }, rules: { 'robo-pairs': 2 }, progress: {
     'robo-pairs': { trainee: { stars: 3, best: { moves: 9, timeMs: 30000 } }, engineer: { stars: 2, best: { moves: 14, timeMs: 61000 } } },
     'face-lab': { trainee: { stars: 3, best: { checks: 3, timeMs: 20000 } } },
   } };
   const { record, recovered } = normalizeRecord(saved);
   assert.equal(recovered, false);
-  assert.deepEqual(record.settings, { sound: true, reducedMotion: false, slowBelt: false });
+  assert.deepEqual(record.settings, { sound: true, reducedMotion: false, slowBelt: false, oneRobot: false });
   assert.deepEqual(record.progress['robo-pairs'].trainee, saved.progress['robo-pairs'].trainee);
   assert.deepEqual(record.progress['robo-pairs'].engineer, saved.progress['robo-pairs'].engineer);
   assert.deepEqual(record.progress['face-lab'].trainee, saved.progress['face-lab'].trainee);
+});
+
+test('D14a: Robo Pairs bests from the old boards move to a hidden legacyBest once; stars and other games are unchanged', () => {
+  const saved = { version: 1, settings: { sound: true }, progress: {
+    'robo-pairs': { trainee: { stars: 3, best: { moves: 9, timeMs: 30000 } }, engineer: { stars: 1, best: { moves: 14 } } },
+    'robo-factory': { trainee: { stars: 2, best: { score: 5 } } },
+    'face-lab': { trainee: { stars: 3, best: { checks: 3, timeMs: 20000 } } },
+  } };
+  const { record } = normalizeRecord(saved);
+  assert.deepEqual(record.rules, { 'robo-pairs': 2 });
+  assert.deepEqual(record.progress['robo-pairs'].trainee, { stars: 3, best: {}, legacyBest: { moves: 9, timeMs: 30000 } });
+  assert.deepEqual(record.progress['robo-pairs'].engineer, { stars: 1, best: {}, legacyBest: { moves: 14 } });
+  assert.deepEqual(record.progress['robo-factory'].trainee, { stars: 2, best: { score: 5 } });
+  assert.deepEqual(record.progress['face-lab'].trainee, saved.progress['face-lab'].trainee);
+  assert.equal(getTotalStars(record), 9);
+
+  // A second read keeps legacyBest and new bests apart; a new best is never compared with it.
+  const again = normalizeRecord(JSON.parse(JSON.stringify(record))).record;
+  assert.deepEqual(again, record);
+  const played = recordLevelResult(again, 'robo-pairs', 'trainee', { stars: 2, bests: { moves: 15, timeMs: 40000 } });
+  assert.deepEqual(played.progress['robo-pairs'].trainee, { stars: 3, best: { moves: 15, timeMs: 40000 }, legacyBest: { moves: 9, timeMs: 30000 } });
+  assert.equal(resetProgress(played).progress['robo-pairs'].trainee.legacyBest, undefined, 'Reset clears legacyBest (D23)');
 });

@@ -1,0 +1,430 @@
+/*
+  Robo Factory shift screen in Nawaf's design, ported from robotactic-arcade-v2/robo-factory/css/robo-factory.css
+  (v3 and v3.1 rules: header bar, stat pills, order ticket, factory floor, machines as part dispensers,
+  stop-and-go timer, order tags, two-press parts, Clear, phone and short-landscape layouts).
+  Scoped to .rfn so nothing reaches the rest of the Arcade. Nawaf's colour tokens are the
+  robotactic.info tokens; they are set here on the screen root. Logical properties throughout, so
+  the screen mirrors in Arabic (the ticket on the right, the lift on the right, the gate on the left).
+*/
+.rfn {
+  --color-action-primary: #B6F23A; --color-brand-primary: #16A66A; --color-status-live: #FF5C5C;
+  --color-surface-page: #07111B; --color-surface-card: #0D1A27; --color-surface-raised: #132536; --color-surface-sunken: #0A1520;
+  --color-border-default: rgb(22 166 106 / .2); --color-border-outline: #27405A;
+  --color-text-primary: #fff; --color-text-secondary: #AFC3C6; --color-text-muted: #819A9E; --color-text-on-accent: #101D2B;
+  --rt-panel: linear-gradient(180deg, rgb(15 30 45 / .92) 0%, rgb(9 19 30 / .96) 100%); --rt-panel-border: rgb(22 166 106 / .24);
+  --rt-shadow: inset 0 1px 0 rgb(255 255 255 / .045), 0 28px 56px -32px rgb(0 0 0 / .85);
+  --radius-md: 12px; --radius-lg: 16px; --radius-xl: 24px;
+  /* Nawaf: clamp(340px, 40vw, 600px); capped by the viewport so the dock and coach line stay on screen. */
+  --rfn-scene-h: clamp(300px, min(40vw, 100dvh - 436px), 600px);
+  max-inline-size: 1520px; margin-inline: auto; padding-inline: clamp(12px, 3vw, 32px); padding-block-end: 16px;
+  color: var(--color-text-primary); font-family: var(--font-arabic);
+}
+.arcade[lang='en'] .rfn { font-family: var(--font-latin); }
+html.rt-factory-shift body { background: radial-gradient(1200px 500px at 80% -10%, rgb(22 166 106 / .14), transparent 60%), #07111B; }
+.rfn * { box-sizing: border-box; min-inline-size: 0; }
+.rfn button { font: inherit; color: inherit; cursor: pointer; }
+.rfn .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-block-size: 44px; padding: 0 18px; border-radius: 999px; border: 1px solid var(--color-border-outline); background: transparent; font-weight: 600; font-size: 15px; }
+.rfn .btn:hover { border-color: var(--color-text-secondary); }
+.rfn :is(.btn, .opt, .clr):focus-visible { outline: 3px solid var(--color-action-primary); outline-offset: 2px; }
+.rfn .btn.primary { background: var(--color-action-primary); border-color: var(--color-action-primary); color: var(--color-text-on-accent); box-shadow: 0 8px 22px -10px rgb(182 242 58 / .7); }
+.rfn .btn.primary:hover { background: #c6f75e; }
+.rfn .btn:disabled, .rfn [aria-disabled='true'] { opacity: .45; cursor: not-allowed; }
+
+/* Header bar */
+.rfn .bar { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; padding: 14px 0; border-block-end: 1px solid var(--color-border-default); margin-block-end: 18px; }
+.rfn :is(.bar-l, .bar-r) { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.rfn .brand { display: flex; align-items: center; gap: 10px; }
+.rfn .brand img { inline-size: 34px; block-size: auto; }
+.rfn .brand h1 { margin: 0; font-size: 18px; font-weight: 600; line-height: 1.3; }
+.rfn .chip { padding: 3px 12px; border-radius: 999px; background: rgb(182 242 58 / .12); border: 1px solid rgb(182 242 58 / .4); color: var(--color-action-primary); font-size: 13px; font-weight: 600; }
+
+/* HUD: stat pills and Pause */
+.rfn .hud { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; margin-block-end: 12px; }
+.rfn .hud-l { display: flex; gap: 8px; flex-wrap: wrap; margin: 0; }
+.rfn .stat { display: flex; align-items: baseline; gap: 8px; padding: 6px 14px; border-radius: 999px; border: 1px solid var(--color-border-outline); background: var(--color-surface-sunken); }
+.rfn .stat dt { color: var(--color-text-muted); font-size: 13px; }
+.rfn .stat dd { margin: 0; font-size: 17px; font-weight: 700; }
+.rfn .hearts { color: var(--color-status-live); letter-spacing: 2px; }
+.rfn .hearts .off { color: #2d4357; }
+
+/* Floor: the order ticket and the scene (the ticket comes first: on the right in Arabic) */
+.rfn .floor { position: relative; display: grid; grid-template-columns: 320px minmax(0, 1fr); gap: 14px; }
+
+/* Scene */
+.rfn .scene {
+  position: relative; block-size: var(--rfn-scene-h); border-radius: var(--radius-xl); overflow: hidden; border: 1px solid var(--rt-panel-border); box-shadow: var(--rt-shadow);
+  background: linear-gradient(180deg, #0d1f2e 0%, #0b1824 58%, #06101a 58.2%, #081520 100%); --bw: 10.5%; --dir: 1;
+}
+.arcade[dir='rtl'] .rfn .scene, [dir='rtl'] .rfn .scene { --dir: -1; }
+.rfn .wall { position: absolute; inset: 0 0 42% 0; background: repeating-linear-gradient(90deg, transparent 0 119px, rgb(255 255 255 / .035) 119px 121px), linear-gradient(180deg, transparent 0 86%, rgb(22 166 106 / .07) 86% 100%); }
+.rfn .wall::before { content: ''; position: absolute; inset: 0; background-image: radial-gradient(circle, rgb(255 255 255 / .09) 1.5px, transparent 2px); background-size: 120px 60px; background-position: 6px 8px; }
+.rfn .wall::after { content: ''; position: absolute; inset-inline: 0; inset-block-end: 0; block-size: 10px; background: repeating-linear-gradient(-45deg, #e8c36a 0 12px, #101D2B 12px 24px); opacity: .55; }
+.rfn .duct { position: absolute; inset-inline: 0; inset-block-start: 5%; block-size: 14px; background: linear-gradient(180deg, #2E4A61, #1c2f40); box-shadow: 0 3px 0 #0006; }
+.rfn .lamp { position: absolute; inset-block-start: 0; inset-inline-start: var(--l); inline-size: 70px; block-size: 12px; border-radius: 0 0 10px 10px; background: #2E4A61; }
+.rfn .lamp::after { content: ''; position: absolute; inset-block-start: 12px; inset-inline-start: -90px; inline-size: 250px; block-size: 260px; background: radial-gradient(ellipse at 50% 0, rgb(182 242 58 / .10), transparent 65%); pointer-events: none; }
+.rfn .scene::after { content: ''; position: absolute; inset-inline: 0; inset-block-end: 0; block-size: 42%; background: repeating-linear-gradient(90deg, transparent 0 59px, rgb(255 255 255 / .025) 59px 60px), linear-gradient(180deg, rgb(0 0 0 / .35), transparent 40%); pointer-events: none; }
+/* Conveyor */
+.rfn .belt { position: absolute; inset-inline: 0; inset-block-end: 22%; block-size: 7%; z-index: 2; background: #0b1115; border-block-start: 4px solid #3a5470; border-block-end: 4px solid #1c2f40; box-shadow: 0 10px 18px rgb(0 0 0 / .5); }
+.rfn .tread { position: absolute; inset: 3px 0; background: repeating-linear-gradient(90deg, #1b2a36 0 26px, #24394a 26px 30px, #1b2a36 30px 40px); }
+.rfn .tread.moving { animation: rfn-tread var(--rfn-move) linear; }
+@keyframes rfn-tread { from { background-position-x: calc(-40px * var(--dir)); } to { background-position-x: 0; } }
+.rfn .rollers { position: absolute; inset-inline: 0; inset-block-end: -34%; display: flex; justify-content: space-between; padding: 0 8px; }
+.rfn .rollers i { inline-size: 14px; block-size: 14px; border-radius: 50%; background: conic-gradient(#5d6b77 0 25%, #2b3843 0 50%, #5d6b77 0 75%, #2b3843 0); box-shadow: 0 0 0 2px #101D2B; }
+.rfn .legs { position: absolute; inset-inline: 3%; inset-block-start: 100%; block-size: 240%; display: flex; justify-content: space-between; }
+.rfn .legs i { inline-size: 10px; background: linear-gradient(90deg, #27405A, #1c2f40); border-radius: 0 0 3px 3px; }
+/* Lift (entry) */
+.rfn .hatch { position: absolute; inset-block-end: 29%; inset-inline-start: .5%; inline-size: 13%; block-size: 52%; z-index: 6; pointer-events: none; }
+.rfn .hframe { position: absolute; inset: 0; border: 6px solid #2E4A61; border-block-end: 0; border-radius: 18px 18px 0 0; background: linear-gradient(180deg, rgb(0 0 0 / .35), transparent); }
+.rfn :is(.hframe, .gframe) span { position: absolute; inset-block-start: -24px; inset-inline: -20%; text-align: center; font-size: 12px; color: var(--color-text-muted); white-space: nowrap; }
+.rfn .hlight { position: absolute; inset-block-start: 8px; inset-inline-start: calc(50% - 7px); inline-size: 14px; block-size: 14px; border-radius: 50%; background: #7a5b16; box-shadow: 0 0 0 3px #101D2B; }
+.rfn .door { position: absolute; inset: 6px 6px 0; background: repeating-linear-gradient(0deg, #22374a 0 10px, #1a2c3c 10px 12px); border-block-start: 3px solid #e8c36a; transform-origin: top; }
+.rfn .lift { position: absolute; inset-inline: 8%; inset-block-end: -6px; block-size: 8px; border-radius: 4px; background: #3a5470; }
+.rfn .hatch.open .door { animation: rfn-door 1.3s ease both; }
+.rfn .hatch.open .hlight { animation: rfn-hl 1.3s steps(2) both; }
+@keyframes rfn-door { 0% { transform: scaleY(1); } 22%, 78% { transform: scaleY(.04); } 100% { transform: scaleY(1); } }
+@keyframes rfn-hl { 0%, 100% { background: #e8c36a; box-shadow: 0 0 14px #e8c36a, 0 0 0 3px #101D2B; } 50% { background: #7a5b16; } }
+/* Machines (part dispensers) */
+.rfn .mach { position: absolute; inset-block-start: 0; inset-inline-start: calc(var(--x) - 7%); inline-size: 14%; block-size: 64%; z-index: 4; pointer-events: none; }
+.rfn .rail { position: absolute; inset-inline-start: calc(50% - 5px); inset-block-start: 0; inline-size: 10px; block-size: 10%; background: #2E4A61; }
+.rfn .unit2 { position: absolute; inset-inline: -4%; inset-block-start: 6%; block-size: 62%; }
+.rfn .unit2 svg { inline-size: 100%; block-size: 100%; overflow: visible; filter: drop-shadow(0 8px 10px rgb(0 0 0 / .45)); }
+.rfn .unit2 .led { fill: #e8a33a; }
+.rfn .mach.live .unit2 .led { fill: #B6F23A; }
+.rfn .unit2 .nz-led { fill: #2E4A61; }
+.rfn .mach.live .unit2 .nz-led { fill: #B6F23A; }
+.rfn .mach.pump .unit2 .nz { animation: rfn-nz .45s ease; }
+@keyframes rfn-nz { 40% { transform: translateY(10px); } }
+.rfn .unit2 .gear { transform-box: fill-box; transform-origin: center; }
+.rfn .mach.pump .unit2 .gear { animation: rfn-spin .5s linear; }
+.rfn .mach.pump .unit2 .gear.r { animation-direction: reverse; }
+@keyframes rfn-spin { to { transform: rotate(180deg); } }
+.rfn .mach.live .unit2 .bulb { fill: #d8ff7a; filter: drop-shadow(0 0 6px #B6F23A); }
+.rfn .unit2 .wave { opacity: .4; }
+.rfn .mach.live .unit2 .wave { opacity: 1; animation: rfn-wave 1s linear infinite; }
+@keyframes rfn-wave { to { stroke-dashoffset: -16; } }
+.rfn .unit2 .pix { opacity: .55; }
+.rfn .mach.live .unit2 .pix { opacity: 1; animation: rfn-blink 1.4s steps(2) infinite; }
+@keyframes rfn-blink { 50% { opacity: .4; } }
+.rfn .mach.pump .unit2 .paint { animation: rfn-paint .45s; }
+@keyframes rfn-paint { 50% { transform: translateY(4px); } }
+.rfn .mach.waste .unit2 svg { filter: drop-shadow(0 0 10px #FF5C5C); }
+.rfn .drop { position: absolute; inset-inline-start: calc(50% - 16px); inset-block-start: 62%; inline-size: 32px; block-size: 28px; opacity: 0; }
+.rfn .drop svg, .rfn .drop .chips, .rfn .drop .eyes2 { inline-size: 100%; block-size: 100%; }
+.rfn .mach.pump .drop { animation: rfn-drop .5s ease-in; }
+@keyframes rfn-drop { 10% { opacity: 1; transform: translateY(0); } 80% { opacity: 1; transform: translateY(160%); } 100% { opacity: 0; transform: translateY(190%) scale(.6); } }
+.rfn .beam { position: absolute; inset-inline: 12%; inset-block-start: 66%; inset-block-end: 0; background: linear-gradient(180deg, rgb(182 242 58 / 0), rgb(182 242 58 / .16)); clip-path: polygon(35% 0, 65% 0, 100% 100%, 0 100%); opacity: 0; transition: opacity .15s; }
+.rfn .mach.live .beam { opacity: 1; }
+/* Quality check gate and shipping dock */
+.rfn .gate { position: absolute; inset-block-end: 29%; inset-inline-start: 78.5%; inline-size: 13%; block-size: 56%; z-index: 6; pointer-events: none; }
+.rfn .gframe { position: absolute; inset: 0; border: 6px solid #2E4A61; border-block-end: 0; border-radius: 10px 10px 0 0; }
+.rfn .scan { position: absolute; inset-inline: 6px; inset-block-start: 10%; block-size: 3px; background: #4AD3FF; box-shadow: 0 0 10px #4AD3FF; opacity: .5; animation: rfn-scan 2.4s ease-in-out infinite alternate; }
+@keyframes rfn-scan { to { inset-block-start: 88%; } }
+.rfn .gate.pass .gframe { animation: rfn-gpass .9s; }
+.rfn .gate.fail .gframe { animation: rfn-gfail .9s; }
+@keyframes rfn-gpass { 20%, 60% { border-color: #16A66A; box-shadow: 0 0 30px rgb(22 166 106 / .7), inset 0 0 30px rgb(22 166 106 / .35); } }
+@keyframes rfn-gfail { 20%, 60% { border-color: #FF5C5C; box-shadow: 0 0 30px rgb(255 92 92 / .7), inset 0 0 30px rgb(255 92 92 / .3); } }
+.rfn .trap { position: absolute; inset-inline: 4%; inset-block-end: -8px; block-size: 8px; background: #3a2020; opacity: 0; }
+.rfn .gate.fail .trap { animation: rfn-trap 1s; }
+@keyframes rfn-trap { 20%, 70% { opacity: 1; transform: rotate(25deg); } }
+.rfn .dock-out { position: absolute; inset-inline-end: 0; inset-block-end: 29%; inline-size: 4.5%; block-size: 30%; background: repeating-linear-gradient(0deg, #1a2c3c 0 6px, #22374a 6px 8px); border-inline-start: 3px solid #3a5470; z-index: 6; }
+.rfn .dock-out span { position: absolute; inset-block-end: 105%; inset-inline-end: 2px; font-size: 11px; color: var(--color-text-muted); white-space: nowrap; }
+/* Robots */
+.rfn .bots { position: absolute; inset: 0; z-index: 7; pointer-events: none; }
+.rfn .bot { position: absolute; inset-block-end: 28.5%; inset-inline-start: calc(var(--x) - var(--bw) / 2); inline-size: var(--bw); aspect-ratio: 200 / 260; transition: inset-inline-start var(--rfn-move) cubic-bezier(.42, 0, .25, 1); }
+.rfn .bot .sv, .rfn .bot .sv svg { position: relative; inline-size: 100%; block-size: 100%; display: block; z-index: 1; }
+.rfn .bot.enter { transition: none; }
+.rfn .bot.enter .sv { animation: rfn-rise 1.1s cubic-bezier(.2, .9, .3, 1.2) both; }
+.rfn .bot.enter .otag { opacity: 0; }
+@keyframes rfn-rise { 0% { transform: translateY(55%) scale(.85); opacity: 0; filter: brightness(2.2); } 55% { opacity: 1; } 100% { transform: none; opacity: 1; filter: none; } }
+.rfn .bot .rf-part { animation: rfn-pop .3s; }
+@keyframes rfn-pop { 40% { transform: scale(1.06, .95); } }
+/* Shipped robots: through the gate and out, or stamped and dropped */
+.rfn .bot.shipping { inset-inline-start: calc(70% - var(--bw) / 2); }
+.rfn .bot.shipping--ok { animation: rfn-ship-ok 1.5s ease-in both; }
+.rfn .bot.shipping--bad { animation: rfn-ship-bad 1.5s ease-in both; }
+@keyframes rfn-ship-ok { 0% { inset-inline-start: calc(70% - var(--bw) / 2); } 40%, 60% { inset-inline-start: calc(85% - var(--bw) / 2); opacity: 1; } 100% { inset-inline-start: calc(103% - var(--bw) / 2); opacity: 0; } }
+@keyframes rfn-ship-bad { 0% { inset-inline-start: calc(70% - var(--bw) / 2); } 40%, 55% { inset-inline-start: calc(85% - var(--bw) / 2); transform: none; opacity: 1; } 100% { inset-inline-start: calc(85% - var(--bw) / 2); transform: translateY(80%) rotate(calc(var(--dir) * 18deg)) scale(.75); opacity: 0; } }
+.rfn .stamp { position: absolute; inset-block-start: -34px; inset-inline-start: calc(50% - 20px); inline-size: 40px; block-size: 40px; border-radius: 50%; font: 700 24px/36px var(--font-latin); font-style: normal; text-align: center; border: 2px solid #fff; z-index: 4; animation: rfn-stamp .35s ease .5s both; }
+@keyframes rfn-stamp { from { transform: scale(2); opacity: 0; } }
+.rfn .stamp.g { background: var(--color-brand-primary); }
+.rfn .stamp.b { background: var(--color-status-live); }
+/* Order tag over each robot (compact 2 × 2) */
+.rfn .otag { position: absolute; inset-block-end: 100%; inset-inline-start: 50%; transform: translateX(calc(-50% * var(--dir))); margin-block-end: 6px; display: flex; align-items: center; gap: 4px; padding: 4px; border-radius: 10px; background: rgb(6 12 20 / .9); border: 1px solid #2E4A61; z-index: 4; white-space: nowrap; }
+.rfn .otag .num { display: inline-grid; place-items: center; flex: none; inline-size: 20px; block-size: 20px; border-radius: 50%; background: var(--color-action-primary); color: var(--color-text-on-accent); font: 700 11px/1 var(--font-latin); font-style: normal; }
+.rfn .ot { display: grid; grid-template-columns: repeat(2, auto); gap: 3px; }
+.rfn .ot > span { display: grid; place-items: center; inline-size: 30px; block-size: 22px; border-radius: 6px; background: #132536; border: 1px solid transparent; }
+.rfn .ot svg { inline-size: 24px; block-size: 16px; }
+.rfn .ot .chips b { inline-size: 7px; block-size: 16px; border-radius: 3px; }
+.rfn .ot .eyes2 svg { inline-size: 13px; block-size: 12px; }
+.rfn .ot > span.g { border-color: #16A66A; background: rgb(22 166 106 / .25); }
+.rfn .ot > span.b { border-color: #FF5C5C; background: rgb(255 92 92 / .2); }
+.rfn .ot > span.p { border-color: #4AD3FF; }
+.rfn .bot.edge-s .otag { inset-inline-start: -10%; transform: none; }
+.rfn .bot.edge-e .otag { inset-inline-start: auto; inset-inline-end: -10%; transform: none; }
+/* Stop-and-go timer (Engineer, Expert) */
+.rfn .dwell { position: absolute; inset-inline: 8%; inset-block-start: 3px; block-size: 6px; border-radius: 3px; background: rgb(255 255 255 / .08); z-index: 8; overflow: hidden; }
+.rfn .dwell i { position: absolute; inset: 0; background: linear-gradient(90deg, #B6F23A, #16A66A); transform-origin: left; border-radius: 3px; animation: rfn-dwell linear both; }
+[dir='rtl'] .rfn .dwell i { transform-origin: right; }
+.rfn .dwell i[data-running='false'] { animation-play-state: paused; }
+.rfn .dwell i[data-stepped] { animation: none; }
+@keyframes rfn-dwell { from { transform: scaleX(1); } to { transform: scaleX(0); } }
+.rfn .tag { position: absolute; inset-block-end: 4px; inset-inline-start: 12px; margin: 0; z-index: 8; color: #e8c36a; font-size: 11px; }
+
+/* Order ticket */
+.rfn .ticket { display: flex; flex-direction: column; gap: 12px; padding: 14px; border-radius: var(--radius-xl); background: var(--rt-panel); border: 1px solid var(--rt-panel-border); box-shadow: var(--rt-shadow); min-block-size: 0; max-block-size: var(--rfn-scene-h); overflow: auto; }
+.rfn .cur { display: grid; gap: 10px; }
+.rfn .tcard { display: grid; gap: 8px; padding: 12px; border-radius: var(--radius-lg); background: linear-gradient(180deg, #10263a, #0b1a28); border: 2px solid var(--rt-panel-border); }
+.rfn .tcard.big { border-color: var(--color-action-primary); box-shadow: 0 0 0 4px rgb(182 242 58 / .08); }
+.rfn .t-head { display: flex; align-items: center; gap: 8px; font-weight: 600; color: var(--color-text-secondary); }
+.rfn .ticket .num { display: inline-grid; place-items: center; inline-size: 26px; block-size: 26px; border-radius: 50%; background: var(--color-action-primary); color: var(--color-text-on-accent); font: 700 14px/1 var(--font-latin); font-style: normal; }
+.rfn .ticket .num.big { inline-size: 34px; block-size: 34px; font-size: 17px; }
+.rfn .layers { margin-inline-start: auto; padding: 2px 10px; border-radius: 999px; background: rgb(74 211 255 / .15); color: #9fe3ff; font-size: 13px; font-style: normal; font-weight: 600; }
+.rfn .wait-l { margin-inline-start: auto; font-style: normal; font-size: 12px; color: var(--color-text-muted); }
+.rfn .t-row { display: grid; gap: 8px; }
+.rfn .t-bot { display: grid; place-items: center; block-size: clamp(140px, 14vw, 210px); background: radial-gradient(ellipse at 50% 80%, rgb(22 166 106 / .2), transparent 70%); }
+.rfn .t-bot svg { block-size: 100%; inline-size: auto; }
+.rfn .t-parts { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.rfn .t-parts li { display: grid; grid-template-columns: 24px 44px minmax(0, 1fr); align-items: center; gap: 8px; padding: 6px 8px; border-radius: var(--radius-md); background: var(--color-surface-card); border: 1px solid var(--color-border-default); font-size: 15px; }
+.rfn .t-parts li > i { display: grid; place-items: center; inline-size: 22px; block-size: 22px; border-radius: 50%; background: #27405A; font-style: normal; font-size: 12px; font-weight: 700; }
+.rfn .t-parts li svg { inline-size: 44px; block-size: 30px; }
+.rfn .t-parts li.g { border-color: rgb(22 166 106 / .7); background: rgb(22 166 106 / .14); }
+.rfn .t-parts li.g > i { background: var(--color-brand-primary); }
+.rfn .t-parts li.b { border-color: rgb(255 92 92 / .7); background: rgb(255 92 92 / .12); }
+.rfn .t-parts li.b > i { background: var(--color-status-live); }
+.rfn .t-parts li.p { border-color: rgb(74 211 255 / .6); background: rgb(74 211 255 / .1); }
+.rfn .chips { display: flex; justify-content: center; }
+.rfn .chips b { display: block; inline-size: 14px; block-size: 22px; border-radius: 5px; border: 1px solid rgb(255 255 255 / .35); }
+.rfn .chips b + b { margin-inline-start: -4px; }
+.rfn .eyes2 { display: inline-flex; gap: 2px; }
+.rfn .t-parts .eyes2 svg { inline-size: 22px; block-size: 16px; }
+.rfn .t-steps { margin: 0; padding: 8px 12px; list-style: none; border-radius: var(--radius-md); background: rgb(74 211 255 / .08); border: 1px dashed rgb(74 211 255 / .5); font-size: 13px; color: #cdefff; display: grid; gap: 4px; }
+.rfn .t-steps li::before { content: '• '; color: #4AD3FF; }
+.rfn .cur.two .t-row { grid-template-columns: 96px minmax(0, 1fr); align-items: center; }
+.rfn .cur.two .t-bot { block-size: 120px; }
+.rfn .cur.two .t-parts li { grid-template-columns: 20px 36px minmax(0, 1fr); padding: 4px 6px; font-size: 13px; }
+.rfn .cur.two .t-parts li svg { inline-size: 36px; block-size: 24px; }
+.rfn .nexts h3 { margin: 0 0 6px; font-size: 13px; color: var(--color-text-muted); font-weight: 600; }
+.rfn .nexts ol { list-style: none; margin: 0; padding: 0; display: flex; gap: 8px; flex-wrap: wrap; }
+.rfn .nexts li { position: relative; padding: 6px 6px 2px; border-radius: var(--radius-md); background: var(--color-surface-card); border: 1px solid var(--color-border-default); }
+.rfn .nexts li.wait { opacity: .55; }
+.rfn .nexts .num { position: absolute; inset-block-start: -6px; inset-inline-start: -6px; inline-size: 20px; block-size: 20px; font-size: 11px; }
+.rfn .nexts .mini svg { inline-size: 46px; block-size: auto; max-block-size: 76px; display: block; }
+.rfn .empty { color: var(--color-text-muted); font-size: 14px; }
+
+/* Parts dock */
+.rfn .dock { display: grid; grid-template-columns: auto repeat(4, minmax(0, 1fr)); gap: 10px; margin-block-start: 12px; align-items: stretch; }
+.rfn .belt-ctl { display: grid; grid-template-rows: 1fr auto; gap: 8px; min-inline-size: 130px; }
+.rfn .belt-ctl .next, .rfn .belt-ctl .back { flex-direction: column; gap: 0; border-radius: var(--radius-lg); padding: 8px 16px; }
+.rfn .belt-ctl .next { font-size: 18px; }
+.rfn .belt-ctl small { font-size: 11px; font-weight: 400; }
+.rfn .belt-ctl .back { min-block-size: 52px; }
+.rfn .belt-ctl .back small { color: var(--color-text-muted); }
+.rfn .belt-ctl .next:only-child { grid-row: 1 / -1; }
+.rfn .belt-run { grid-row: 1 / -1; display: grid; place-items: center; margin: 0; padding: 8px; border-radius: var(--radius-lg); border: 1px dashed var(--color-border-outline); color: var(--color-text-muted); font-size: 14px; text-align: center; }
+.rfn .belt-ctl.cue-next .next { animation: rfn-cue 1s ease-in-out infinite; }
+.rfn .grp { position: relative; margin: 0; padding: 8px 10px 10px; border-radius: var(--radius-lg); border: 1px solid var(--color-border-outline); background: var(--color-surface-sunken); transition: border-color .15s, background .15s; }
+.rfn .grp legend { display: flex; align-items: center; gap: 6px; padding: 0 6px; font-size: 14px; font-weight: 600; }
+.rfn .grp legend i { display: grid; place-items: center; inline-size: 20px; block-size: 20px; border-radius: 50%; background: #27405A; font-style: normal; font-size: 12px; }
+.rfn .grp.live { border-color: var(--color-action-primary); background: rgb(182 242 58 / .06); }
+.rfn .grp.live legend i { background: var(--color-action-primary); color: var(--color-text-on-accent); }
+.rfn .opts { display: grid; grid-template-columns: repeat(var(--n, 3), minmax(0, 1fr)); gap: 6px; }
+.rfn .opt { position: relative; display: flex; flex-direction: column; align-items: center; gap: 2px; min-block-size: 64px; padding: 6px 4px; border-radius: var(--radius-md); border: 1px solid var(--color-border-outline); background: var(--color-surface-card); font-size: 12px; color: var(--color-text-secondary); touch-action: manipulation; }
+.rfn .opt svg { inline-size: 100%; max-inline-size: 56px; block-size: 34px; }
+.rfn .opt:hover { border-color: var(--color-text-secondary); color: #fff; }
+.rfn .opt:active { transform: translateY(2px); background: #16263a; }
+.rfn .opt[aria-pressed='true'] { border-color: var(--color-action-primary); color: #fff; box-shadow: inset 0 0 0 1px var(--color-action-primary); }
+.rfn .opt .press { position: absolute; inset-block-start: 3px; inset-inline-start: 3px; display: grid; place-items: center; inline-size: 17px; block-size: 17px; border-radius: 50%; background: #4AD3FF; color: #06202b; font: 700 11px/1 var(--font-latin); }
+.rfn .clr { position: absolute; inset-block-start: -12px; inset-inline-end: 10px; min-block-size: 26px; padding: 0 10px; border-radius: 999px; border: 1px solid #4AD3FF; background: #0D1A27; color: #9fe3ff; font-size: 12px; font-weight: 600; }
+.rfn .clr:hover { background: #13324a; }
+/* The Clear pill is small inside its group; its tap area reaches 44 px. */
+.rfn .clr::after { content: ''; position: absolute; inset: -9px -4px; }
+
+/* Coach line and last message */
+.rfn .hint { min-block-size: 0; margin: 10px auto 0; max-inline-size: 900px; text-align: center; font-size: 16px; font-weight: 600; color: var(--color-text-secondary); }
+.rfn .hint:empty { display: none; }
+.rfn :is(.hint.next, .hint.back, .hint.part) { padding: 10px 16px; border-radius: var(--radius-lg); border: 1px solid var(--color-border-outline); background: var(--color-surface-card); }
+.rfn .hint.next { border-color: var(--color-action-primary); color: var(--color-action-primary); }
+.rfn .hint.back { border-color: #4AD3FF; color: #9fe3ff; background: rgb(74 211 255 / .08); }
+.rfn .hint.back::before { content: '↩ '; }
+.rfn .hint.next::before { content: '→ '; }
+[dir='rtl'] .rfn .hint.next::before { content: '← '; }
+.rfn .msg { min-block-size: 24px; margin: 10px 0 0; color: var(--color-text-secondary); font-size: 15px; text-align: center; }
+@keyframes rfn-cue { 50% { box-shadow: 0 0 0 6px rgb(182 242 58 / .25), 0 0 24px rgb(182 242 58 / .5); } }
+
+@media (min-width: 1200px) {
+  .rfn .floor { grid-template-columns: 360px minmax(0, 1fr); }
+  .rfn .opt { min-block-size: 84px; font-size: 14px; }
+  .rfn .opt svg { max-inline-size: 72px; block-size: 44px; }
+  .rfn .grp legend { font-size: 16px; }
+  .rfn .stat dd { font-size: 20px; }
+  .rfn .msg { font-size: 17px; }
+  .rfn .nexts .mini svg { inline-size: 60px; }
+}
+/* Laptop-height screens: the scene is capped to fit, so the current order uses Nawaf's side-by-side
+   card (his two-robot layout: the robot beside its four parts) and every part stays in view. */
+@media (min-width: 901px) and (max-height: 920px) {
+  .rfn .tcard .t-row { grid-template-columns: 104px minmax(0, 1fr); align-items: center; }
+  .rfn .tcard .t-bot { block-size: 136px; }
+  .rfn .t-parts { gap: 4px; }
+  .rfn .t-parts li { grid-template-columns: 22px 40px minmax(0, 1fr); gap: 6px; padding: 4px 6px; font-size: 14px; }
+  .rfn .t-parts li svg { inline-size: 40px; block-size: 26px; }
+  .rfn .t-steps { font-size: 12px; padding: 6px 10px; }
+  .rfn .ticket { gap: 8px; padding: 10px; }
+  .rfn .nexts .mini svg { inline-size: 38px; }
+}
+@media (max-width: 900px) {
+  .rfn .floor { display: flex; flex-direction: column; }
+  .rfn .ticket { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; max-block-size: none; }
+  .rfn .t-bot { block-size: 140px; }
+  .rfn .nexts { grid-column: 1 / -1; }
+  .rfn .dock { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .rfn .belt-ctl { grid-column: 1 / -1; grid-template-rows: none; grid-template-columns: 2fr 1fr; }
+  .rfn .belt-ctl .next { flex-direction: row; gap: 10px; min-block-size: 52px; }
+}
+/* Icons for the top-bar buttons: shown only in the short-landscape layout below. */
+.rfn .btn .ic { display: none; }
+
+/*
+  Short landscape screens (phones on their side, up to 520 px tall): the whole shift fits the screen,
+  with no page scroll. One top row (Back, level, counts, then language, sound, settings and Pause);
+  the scene with the order ticket beside it; the parts Dock in two rows (machines 1 and 2, then 3
+  and 4) beside Next and Back; then one line for the coach and the last message. Every button is at
+  least 44 × 44 px. Words hidden from sight (button names, part names) stay as accessible names.
+*/
+@media (orientation: landscape) and (max-height: 520px) {
+  .rfn {
+    --tk: 184px;
+    display: grid; grid-template-columns: auto auto minmax(0, 1fr) auto auto; grid-template-rows: auto minmax(0, 1fr) auto auto;
+    gap: 4px 6px; block-size: 100vh; block-size: 100dvh;
+    padding-block: max(4px, env(safe-area-inset-top)) max(4px, env(safe-area-inset-bottom));
+    padding-inline: max(8px, env(safe-area-inset-left)) max(8px, env(safe-area-inset-right));
+  }
+  .rfn :is(.bar, .game, .hud) { display: contents; }
+
+  /* Top row */
+  .rfn .bar-l { grid-area: 1 / 1; flex-wrap: nowrap; gap: 4px; }
+  .rfn .hud-l { grid-area: 1 / 2; flex-wrap: nowrap; gap: 4px; align-items: center; }
+  .rfn .bar-r { grid-area: 1 / 4; flex-wrap: nowrap; gap: 4px; }
+  .rfn .hud-r { grid-area: 1 / 5; display: flex; }
+  .rfn .bar-back { inline-size: 44px; block-size: 44px; min-block-size: 44px; }
+  .rfn .brand { gap: 6px; }
+  .rfn .brand img { inline-size: 22px; }
+  .rfn .brand h1 { font-size: 14px; white-space: nowrap; }
+  .rfn .chip { padding: 2px 8px; font-size: 12px; white-space: nowrap; }
+  .rfn :is(.bar, .hud) .btn { min-block-size: 44px; min-inline-size: 44px; padding: 0 8px; font-size: 12.5px; }
+  .rfn .btn.ico { inline-size: 44px; padding: 0; }
+  .rfn .btn .ic { display: block; }
+  .rfn .btn .lbl { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .rfn .stat { flex-direction: column; align-items: center; justify-content: center; gap: 0; min-block-size: 36px; padding: 2px 7px; border-radius: 10px; }
+  .rfn .hud .stat dt { position: static; inline-size: auto; block-size: auto; overflow: visible; clip-path: none; font-size: 9.5px; line-height: 11px; white-space: nowrap; }
+  .rfn .stat dd { font-size: 13px; line-height: 16px; }
+  .rfn .hearts { letter-spacing: 1px; font-size: 12px; }
+
+  /* The scene, with the order ticket at the inline end */
+  .rfn .floor { grid-column: 1 / -1; grid-row: 2; display: grid; grid-template-columns: minmax(0, 1fr) var(--tk); grid-template-rows: minmax(0, 1fr); gap: 6px; min-block-size: 0; }
+  /* The scene is wider than on desktop here, so a robot's size also follows the scene's height:
+     the robot and its order tag always fit under the machines. */
+  .rfn .scene { grid-area: 1 / 1; block-size: auto; min-block-size: 0; border-radius: 16px; container-type: size; --bw: min(10.5cqw, 55cqh - 36px); }
+  .rfn .ticket { grid-area: 1 / 2; min-block-size: 0; max-block-size: none; overflow: auto; padding: 6px; gap: 6px; border-radius: 16px; }
+  .rfn :is(.hframe, .gframe) span { inset-block-start: -18px; font-size: 10px; }
+  .rfn .dock-out span { font-size: 10px; }
+  .rfn .unit2 { inset-inline: -8%; }
+  .rfn .otag { padding: 2px 3px; gap: 2px; transform: translateX(calc(-50% * var(--dir))) scale(.8); }
+  .rfn .ot > span { inline-size: 20px; block-size: 16px; }
+  .rfn .ot svg { inline-size: 16px; block-size: 12px; }
+  .rfn .otag .num { inline-size: 16px; block-size: 16px; font-size: 9px; }
+  .rfn .tcard { padding: 6px; gap: 4px; border-radius: 12px; }
+  .rfn .t-head { gap: 6px; font-size: 13px; }
+  .rfn .ticket .num { inline-size: 22px; block-size: 22px; font-size: 12px; }
+  .rfn .ticket .num.big { inline-size: 26px; block-size: 26px; font-size: 14px; }
+  .rfn .t-head .layers { padding: 1px 6px; font-size: 10.5px; }
+  .rfn .cur .t-row { grid-template-columns: 52px minmax(0, 1fr); align-items: center; gap: 6px; }
+  .rfn .tcard .t-bot { block-size: 64px; }
+  .rfn .t-parts { grid-template-columns: 1fr 1fr; gap: 4px; }
+  .rfn .t-parts li { grid-template-columns: 16px minmax(0, 1fr); justify-items: center; gap: 2px; min-block-size: 30px; padding: 3px 2px; }
+  .rfn .t-parts li > span:not(.sr-only, .chips, .eyes2) { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); }
+  .rfn .t-parts li > i { inline-size: 16px; block-size: 16px; font-size: 10px; }
+  .rfn .t-parts li svg { inline-size: 30px; block-size: 20px; }
+  .rfn :is(.t-steps, .nexts) { display: none; }
+  /* Two robots on the belt (Expert): each card is one row, its number then its four parts. */
+  .rfn .cur.two .tcard { grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 6px; padding: 4px 6px; }
+  .rfn .cur.two .t-head > span { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); }
+  .rfn .cur.two .t-head .wait-l { display: none; }
+  .rfn .cur.two .t-row { grid-template-columns: minmax(0, 1fr); }
+  .rfn .cur.two .t-bot { display: none; }
+  .rfn .cur.two .t-parts { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .rfn .cur.two .t-parts li { grid-template-columns: minmax(0, 1fr); padding: 2px; }
+  .rfn .cur.two .t-parts li > i { display: none; }
+  .rfn .cur.two .t-parts li svg { inline-size: 26px; block-size: 18px; }
+
+  /* The parts Dock: Next and Back (or Start shift), then the machines in two rows */
+  .rfn .game > div:has(> .dock) { grid-column: 1 / -1; grid-row: 3; }
+  .rfn .dock {
+    margin: 0; gap: 4px 6px;
+    grid-template-columns: 56px minmax(min-content, 1fr) minmax(min-content, 1fr); grid-template-rows: auto auto;
+  }
+  .rfn .belt-ctl { grid-row: 1 / span 2; grid-column: 1; grid-template-columns: none; grid-template-rows: 1fr 1fr; gap: 4px; min-inline-size: 0; }
+  .rfn .belt-ctl small { display: none; }
+  .rfn .belt-ctl :is(.next, .back) { min-block-size: 44px; padding: 2px 4px; border-radius: 12px; font-size: 13px; line-height: 1.15; text-align: center; }
+  .rfn .belt-run { padding: 4px; border-radius: 12px; font-size: 12px; line-height: 1.25; }
+  .rfn .grp { min-inline-size: 0; padding: 1px 4px; padding-inline-start: 46px; border-radius: 12px; }
+  .rfn .grp:has(.clr) { padding-inline-end: 52px; }
+  .rfn .grp legend {
+    position: absolute; inset-block: 0; inset-inline-start: 2px; inline-size: 42px;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+    padding: 0; font-size: 10.5px; line-height: 12px; text-align: center; white-space: nowrap;
+  }
+  .rfn .grp legend i { inline-size: 18px; block-size: 18px; font-size: 11px; }
+  .rfn .opts { grid-template-columns: repeat(var(--n, 3), minmax(44px, 1fr)); gap: 3px; }
+  .rfn .opt { min-inline-size: 44px; min-block-size: 44px; padding: 2px; }
+  .rfn .opt > span { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); }
+  .rfn .opt svg { max-inline-size: 44px; block-size: 28px; }
+  .rfn .clr {
+    inset-block-start: 50%; inset-inline-end: 4px; inline-size: 44px; min-block-size: 44px; padding: 0;
+    transform: translateY(-50%); border-radius: 10px; font-size: 10.5px; line-height: 1.1;
+  }
+  .rfn .clr::after { inset: 0; }
+
+  /* The coach line and the last message, side by side. The row keeps one height (three lines), so
+     the scene never resizes while the messages change and no message is cut. */
+  .rfn .lines { grid-column: 1 / -1; grid-row: 4; display: flex; align-items: center; gap: 8px; block-size: 42px; }
+  .rfn :is(.hint, .msg) { flex: 1 1 0; min-inline-size: 0; max-inline-size: none; min-block-size: 0; margin: 0; font-size: 12px; line-height: 14px; text-align: start; }
+  .rfn .hint:empty { display: none; }
+  .rfn :is(.hint.next, .hint.back, .hint.part) { padding: 0 8px; border-radius: 10px; }
+}
+/* Narrow short screens (568 px wide): the game's name gives its room to the counts (it stays the
+   page heading for screen readers); Expert, whose four machines all have four parts, shows each
+   machine's number only (the name is read out, and the machines and the ticket are numbered). */
+@media (orientation: landscape) and (max-height: 520px) and (max-width: 639.98px) {
+  .rfn .brand img { display: none; }
+  .rfn .brand h1 { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); }
+  .rfn[data-level='expert'] .grp { padding-inline-start: 28px; }
+  .rfn[data-level='expert'] .grp legend { inline-size: 24px; font-size: 0; }
+}
+/* Up to 720 px wide the level chip shows the level only ("Engineer"); its full text ("Engineer ·
+   Orders") stays for screen readers, and the short label is decorative (alt text ''). */
+@media (orientation: landscape) and (max-height: 520px) and (max-width: 719.98px) {
+  .rfn .chip[data-short] { font-size: 0; }
+  .rfn .chip[data-short]::before { content: attr(data-short); content: attr(data-short) / ''; font-size: 12px; }
+}
+/* The shortest screens (320 px tall): a smaller ordered robot, so the whole order card fits. */
+@media (orientation: landscape) and (max-height: 339.98px) {
+  .rfn .ticket { padding: 4px; }
+  .rfn .tcard { gap: 2px; }
+  .rfn .ticket .num.big { inline-size: 22px; block-size: 22px; font-size: 12px; }
+  .rfn .tcard .t-bot { block-size: 52px; }
+  .rfn .t-parts li { min-block-size: 27px; padding-block: 2px; }
+}
+/* From 370 px tall a wider ticket; from 400 px tall the orders coming next return under it. */
+@media (orientation: landscape) and (max-height: 520px) and (min-height: 370px) {
+  .rfn { --tk: 200px; }
+}
+@media (orientation: landscape) and (max-height: 520px) and (min-height: 400px) {
+  .rfn .nexts { display: block; }
+  .rfn .nexts h3 { margin-block-end: 4px; font-size: 11px; }
+  .rfn .nexts ol { gap: 6px; flex-wrap: nowrap; }
+  .rfn .nexts li { padding: 4px 4px 1px; }
+  .rfn .nexts .num { inline-size: 16px; block-size: 16px; font-size: 9px; }
+  .rfn .nexts .mini svg { inline-size: 30px; max-block-size: 44px; }
+}
+@media (prefers-reduced-motion: reduce) { .rfn * { animation: none !important; transition: none !important; } }

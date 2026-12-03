@@ -78,6 +78,13 @@ export default function SettingsDialog({ open, onClose }) {
               onChange={actions.setSlowBelt}
               onText={t('مفعّل', 'On')} offText={t('مغلق', 'Off')}
             />
+            <Switch
+              label={t('روبوت واحد في كل مرة (مصنع الروبوتات)', 'One robot at a time (Robo Factory)')}
+              description={t('يرسل روبوتًا واحدًا فقط إلى الخط في كل مرة، ويُذكر في نتيجة الوضع الكلاسيكي.', 'Sends only one robot down the belt at a time, and is noted on Classic results.')}
+              checked={record.settings.oneRobot}
+              onChange={actions.setOneRobot}
+              onText={t('مفعّل', 'On')} offText={t('مغلق', 'Off')}
+            />
             <section className="arc-dialog__progress" aria-labelledby="arc-settings-progress">
               <h3 id="arc-settings-progress" className="arc-dialog__subtitle">{t('التقدّم', 'Progress')}</h3>
               <p className="arc-dialog__text">
@@ -94,8 +101,8 @@ export default function SettingsDialog({ open, onClose }) {
           <div className="arc-dialog__body arc-dialog__confirm" role="group" aria-labelledby="arc-reset-title" aria-describedby="arc-reset-text">
             <h3 id="arc-reset-title" className="arc-dialog__subtitle">{t('إعادة ضبط كل التقدّم؟', 'Reset all progress?')}</h3>
             <p id="arc-reset-text" className="arc-dialog__text">
-              {t('ستُحذف نجومك في الألعاب الثلاث من هذا المتصفح، وتُقفل مستويات «مهندس» و«خبير» من جديد. تبقى إعدادات الصوت والحركة كما هي. لا يمكن التراجع عن ذلك.',
-                'This deletes your stars in all three games from this browser and locks Engineer and Expert again. Your sound and motion settings stay as they are. This can’t be undone.')}
+              {t('ستُحذف نجومك وأفضل نتائجك وملاحظات «مختبر الوجوه» المحفوظة في الألعاب الثلاث من هذا المتصفح، وتُقفل مستويات «مهندس» و«خبير» من جديد. تبقى إعداداتك كما هي. لا يمكن التراجع عن ذلك.',
+                'This deletes your stars, personal bests and saved Face Lab notes in all three games from this browser and locks Engineer and Expert again. Your settings stay as they are. This can’t be undone.')}
             </p>
             <div className="arc-dialog__actions">
               <ArcadeButton ref={cancelButtonRef} variant="secondary" onClick={() => backToSettings()}>{t('إلغاء', 'Cancel')}</ArcadeButton>

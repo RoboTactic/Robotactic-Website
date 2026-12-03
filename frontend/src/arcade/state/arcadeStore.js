@@ -2,6 +2,7 @@ import {
   createDefaultRecord, describeResult, normalizeRecord, recordLevelResult, resetProgress, updateSettings,
 } from '../domain/progress.js';
 import { createArcadeStorage } from '../services/arcadeStorage.js';
+import { clearFaceLabRounds } from '../services/faceLabSession.js';
 
 /*
   The Arcade's single source of state: the progress record plus two facts for the UI.
@@ -21,8 +22,11 @@ export function createArcadeStore(storage = createArcadeStorage()) {
     let parsed;
     try { parsed = JSON.parse(value); } catch { parsed = undefined; } // unreadable text is handled as "recovered" below
     const { record, recovered } = normalizeRecord(parsed);
-    // Replace unreadable data once, so the visitor sees the notice on this visit only.
-    const persistent = recovered ? storage.write(JSON.stringify(record)) : available;
+    // Copy unreadable data to the backup key first; replace it only once that copy is saved,
+    // so the visitor sees the notice on this visit only and nothing is lost unseen.
+    const persistent = recovered
+      ? storage.writeBackup(value) && storage.write(JSON.stringify(record))
+      : available;
     return { record, persistent, recovered };
   }
 
@@ -43,13 +47,18 @@ export function createArcadeStore(storage = createArcadeStorage()) {
     setSound: (on) => commit(updateSettings(snapshot.record, { sound: on })),
     setReducedMotion: (on) => commit(updateSettings(snapshot.record, { reducedMotion: on })),
     setSlowBelt: (on) => commit(updateSettings(snapshot.record, { slowBelt: on })),
+    setOneRobot: (on) => commit(updateSettings(snapshot.record, { oneRobot: on })),
     /* result: { stars, bests } — see domain/progress.js. Returns what the result changed, for the results screen. */
     recordLevelResult(gameId, levelId, result) {
       const before = snapshot.record;
       commit(recordLevelResult(before, gameId, levelId, result));
       return describeResult(before, snapshot.record, gameId, levelId, result);
     },
-    resetProgress: () => commit(resetProgress(snapshot.record)),
+    /* Also clears every saved Face Lab round and its notes in this tab (D23, D11a-1). */
+    resetProgress() {
+      commit(resetProgress(snapshot.record));
+      clearFaceLabRounds();
+    },
     /* Another tab changed the saved record: read it again. */
     reload() {
       snapshot = load();

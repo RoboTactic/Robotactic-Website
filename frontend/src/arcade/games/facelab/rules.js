@@ -1,16 +1,16 @@
-import { shuffle } from '../../services/rng.js';
-
 /*
   Face Lab rules: plain data and a reducer, no browser APIs.
   A hidden target robot sits in the scanner. The player sets up their own robot, one option per
   part, and presses Check. On every level the scanner answers only how many parts are right
-  ("2 of 3 correct"), never which ones.
-  Checks are unlimited, so a careful player always finishes. The chest emblem is never a part.
+  ("2 of 3 correct"), never which ones. The chest emblem is never a part.
 
-  The deduction is the player's. The game never marks options right or wrong, never rules
-  options out, and never suggests what to change. The hidden robot lives only inside a sealed
-  scanner (createScanner): game state, the screen and the notebook see the scanner's answers,
-  never the robot. After the win the player's own winning robot is shown, which is the target.
+  The hidden robot exists only on the server (D12): it is generated, stored and compared inside
+  PostgreSQL. This module never sees it. A check is sent as `submit` (the robot waits as
+  `pending`) and recorded when the server's `answer` arrives. A round allows at most 60 checks
+  (D12a). The game never marks options right or wrong and never suggests what to change; the
+  player's own notes (notes.js) are theirs alone. After the win the player's winning robot is
+  shown, which is the target. (The local scanner used by the simulations lives in
+  scannerForTests.js, which the game never imports.)
 */
 
 /* Parts and their options (names are what the option buttons and screen readers say). */
@@ -126,56 +126,43 @@ export function starsForChecks(levelId, checks) {
   return checks <= three ? 3 : checks <= two ? 2 : 1;
 }
 
+export const MAX_CHECKS = 60;
+
 const sameRobot = (a, b) => Object.keys(a).every((part) => a[part] === b[part]);
 
-/* How a robot scores against a target: the count and, per part, right or not (pure; used by the
-   sealed scanner and by simulated players reasoning about possible targets). */
-export function scoreRobot(target, robot) {
-  const parts = Object.fromEntries(Object.keys(target).map((part) => [part, robot[part] === target[part]]));
-  return { correct: Object.values(parts).filter(Boolean).length, parts };
-}
+/* The API sends a robot as option indexes in part order. */
+export const robotToIndexes = (levelId, robot) => Object.entries(levelOf(levelId).parts).map(([part, options]) => options.indexOf(robot[part]));
 
-/*
-  The sealed scanner: the target exists only in this closure. The returned object has one method
-  and no data, so nothing in game state, React's state tree, the DOM, the accessibility tree,
-  storage or logs holds the target (only a person stepping through closures in a debugger could
-  find it, as with any game that runs in the browser). Its only answer, on every level, is the
-  total: { correct }. It never says which parts match.
-*/
-export function createScanner(target) {
-  const secret = { ...target };
-  return Object.freeze({
-    check(robot) {
-      return { correct: scoreRobot(secret, robot).correct };
-    },
-  });
-}
-
-function randomRobot(level, rng) {
-  return Object.fromEntries(Object.entries(level.parts).map(([part, options]) => [part, options[Math.floor(rng() * options.length)]]));
-}
-
-/*
-  A new round. `fixed` is for tests and simulations only: { target, robot } replaces the random
-  draw (the target still goes straight into the sealed scanner).
-*/
-export function createFaceLabGame(levelId, rng, fixed = {}) {
-  const level = levelOf(levelId);
-  const target = fixed.target ?? randomRobot(level, rng);
-  // The starting robot never already matches the target: re-draw the first part that matches.
-  let robot = fixed.robot ?? randomRobot(level, rng);
-  if (sameRobot(robot, target)) {
-    const [part, options] = Object.entries(level.parts)[0];
-    robot = { ...robot, [part]: shuffle(options.filter((option) => option !== target[part]), rng)[0] };
+/* → the robot, or null when the indexes do not fit the level (never trusted blindly). */
+export function indexesToRobot(levelId, indexes) {
+  const parts = Object.entries(levelOf(levelId).parts);
+  if (!Array.isArray(indexes) || indexes.length !== parts.length) return null;
+  const robot = {};
+  for (const [index, [part, options]] of parts.entries()) {
+    const option = options[indexes[index]];
+    if (!Number.isInteger(indexes[index]) || option === undefined) return null;
+    robot[part] = option;
   }
+  return robot;
+}
+
+const phaseFor = (checks, partCount) => (checks.at(-1)?.correct === partCount ? 'won' : checks.length >= MAX_CHECKS ? 'limit' : 'playing');
+
+/*
+  A round from the server: the start robot (or the robot the player had set up, on resume) and
+  the checks made so far ({ robot, correct, atMs }).
+*/
+export function createFaceLabRound(levelId, { robot, checks = [] }) {
+  const level = levelOf(levelId);
+  const partCount = Object.keys(level.parts).length;
   return {
     levelId,
     feedback: level.feedback,
-    partCount: Object.keys(level.parts).length,
-    scanner: createScanner(target),
-    robot,
-    checks: [], // { robot, correct, atMs } — the robot submitted, its total and the clock time
-    phase: 'playing', // playing → won
+    partCount,
+    robot: { ...robot },
+    checks: checks.map((check) => ({ robot: { ...check.robot }, correct: check.correct, atMs: check.atMs ?? null })),
+    phase: phaseFor(checks, partCount), // playing → won, or limit after 60 checks without the answer
+    pending: null, // { number, robot } while a check is with the server
     event: null,
     seq: 0,
   };
@@ -184,26 +171,38 @@ export function createFaceLabGame(levelId, rng, fixed = {}) {
 export const alreadyChecked = (state) => state.checks.some((check) => sameRobot(check.robot, state.robot));
 
 /*
-  Actions: { type: 'choose', part, option } · { type: 'check', atMs }  (atMs: clock time, for the history)
-  Choosing an option the level doesn't have, checking a robot that was already checked, or any
-  action after the win returns the same state.
+  Actions: { type: 'choose', part, option } · { type: 'submit' } · { type: 'answer', number, correct, atMs }
+  · { type: 'fail' } · { type: 'sync', checks }  (the server's history after a conflict)
+  Nothing changes while a check is pending except its answer or failure; an option the level
+  doesn't have, a robot already checked, or any action after the round ended returns the same state.
 */
 export function faceLabReducer(state, action) {
-  if (state.phase === 'won') return state;
   const level = levelOf(state.levelId);
   switch (action.type) {
     case 'choose': {
+      if (state.phase !== 'playing' || state.pending) return state;
       if (!level.parts[action.part]?.includes(action.option) || state.robot[action.part] === action.option) return state;
       return { ...state, robot: { ...state.robot, [action.part]: action.option } };
     }
-    case 'check': {
-      if (alreadyChecked(state)) return state;
-      const answer = state.scanner.check(state.robot);
-      const check = { robot: state.robot, correct: answer.correct, atMs: Math.max(0, Math.round(action.atMs ?? 0)) };
+    case 'submit': {
+      if (state.phase !== 'playing' || state.pending || alreadyChecked(state)) return state;
+      return { ...state, pending: { number: state.checks.length + 1, robot: state.robot } };
+    }
+    case 'answer': {
+      const { pending } = state;
+      if (!pending || action.number !== pending.number || !Number.isInteger(action.correct)
+        || action.correct < 0 || action.correct > state.partCount) return state;
+      const check = { robot: pending.robot, correct: action.correct, atMs: Math.max(0, Math.round(action.atMs ?? 0)) };
       const checks = [...state.checks, check];
-      const won = answer.correct === state.partCount;
+      const phase = phaseFor(checks, state.partCount);
       const seq = state.seq + 1;
-      return { ...state, checks, phase: won ? 'won' : 'playing', event: { type: won ? 'won' : 'check', index: checks.length - 1, seq }, seq };
+      return { ...state, checks, phase, pending: null, event: { type: phase === 'won' ? 'won' : 'check', index: checks.length - 1, seq }, seq };
+    }
+    case 'fail':
+      return state.pending ? { ...state, pending: null } : state;
+    case 'sync': {
+      const checks = action.checks.map((check, index) => ({ ...check, atMs: check.atMs ?? state.checks[index]?.atMs ?? null }));
+      return { ...state, checks, phase: phaseFor(checks, state.partCount), pending: null };
     }
     default:
       return state;

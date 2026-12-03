@@ -34,5 +34,16 @@ export function createArcadeStorage({ getStorage = browserStorage, key = ARCADE_
         return false;
       }
     },
+    /* Keeps a copy of unreadable saved text at `<key>.backup` before it is replaced. → true when saved. */
+    writeBackup(value) {
+      try {
+        const storage = getStorage();
+        if (!storage) return false;
+        storage.setItem(`${key}.backup`, value);
+        return true;
+      } catch {
+        return false;
+      }
+    },
   };
 }

@@ -1,0 +1,110 @@
+/*
+  The rotate screen (D13). Full screen over the game, Arcade tokens only (inherited from .arcade),
+  safe-area aware, mirrored in Arabic. The phone turns a quarter (towards the reading start) and
+  back on a slow loop; the arc and the phone's rim pulse with it. Reduced motion: no animation,
+  the phone shown already sideways.
+*/
+.arc-rotate {
+  --turn: -90deg;
+  position: fixed; inset: 0; inline-size: 100%; block-size: 100%; max-inline-size: none; max-block-size: none;
+  margin: 0; padding: 0; border: 0; overflow-x: hidden; overflow-y: auto;
+  color: var(--arc-text, #fff);
+  background:
+    radial-gradient(70% 45% at 50% 38%, rgb(22 166 106 / .22), transparent 70%),
+    radial-gradient(40% 30% at 85% 8%, rgb(182 242 58 / .10), transparent 70%),
+    radial-gradient(45% 35% at 10% 95%, rgb(22 166 106 / .14), transparent 70%),
+    repeating-linear-gradient(90deg, transparent 0 39px, rgb(255 255 255 / .025) 39px 40px),
+    repeating-linear-gradient(0deg, transparent 0 39px, rgb(255 255 255 / .025) 39px 40px),
+    #07111B;
+  animation: arc-rotate-in .35s var(--arc-ease-out, ease-out) both;
+}
+.arc-rotate[dir='rtl'] { --turn: 90deg; }
+.arc-rotate::backdrop { background: #07111B; }
+.arc-rotate[data-leaving] { opacity: 0; transform: scale(1.02); transition: opacity .3s ease, transform .3s ease; }
+@keyframes arc-rotate-in { from { opacity: 0; transform: scale(.98); } }
+
+.arc-rotate__inner {
+  box-sizing: border-box; min-block-size: 100%;
+  display: grid; grid-template-rows: auto minmax(0, 1fr) auto; justify-items: center; align-items: center; gap: 14px;
+  padding-block: max(18px, env(safe-area-inset-top)) max(18px, env(safe-area-inset-bottom));
+  padding-inline: max(20px, env(safe-area-inset-left)) max(20px, env(safe-area-inset-right));
+  text-align: center;
+}
+
+/* Brand and the mission chip */
+.arc-rotate__top { display: grid; justify-items: center; gap: 12px; }
+.arc-rotate__logo { color: #fff; }
+.arc-rotate__mission {
+  display: inline-flex; align-items: center; gap: 8px; margin: 0; padding: 6px 14px;
+  border: 1px solid rgb(182 242 58 / .38); border-radius: var(--arc-radius-pill, 999px); background: rgb(182 242 58 / .08);
+  font-size: 13px; line-height: 18px;
+}
+.arc-rotate__mission-label { color: var(--arc-text-2, #AFC3C6); }
+.arc-rotate__mission b { color: var(--arc-lime, #B6F23A); font-weight: 700; }
+.arc-rotate__mission-dot { inline-size: 8px; block-size: 8px; border-radius: 50%; background: var(--arc-lime, #B6F23A); box-shadow: 0 0 10px var(--arc-lime, #B6F23A); animation: arc-rotate-blink 1.6s ease-in-out infinite; }
+@keyframes arc-rotate-blink { 50% { opacity: .35; } }
+
+/* The stage: a target-arc halo, the turning phone, the arc arrow and the mascot */
+.arc-rotate__stage { position: relative; display: grid; place-items: center; inline-size: min(78vw, 300px); aspect-ratio: 1; max-block-size: 42vh; }
+.arc-rotate__halo {
+  position: absolute; inset: 8%; border-radius: 50%;
+  background:
+    radial-gradient(circle, rgb(22 166 106 / .18) 0 38%, transparent 39%),
+    conic-gradient(from 210deg, transparent 0 18%, rgb(182 242 58 / .5) 18% 19%, transparent 19% 49%, rgb(182 242 58 / .5) 49% 50%, transparent 50% 80%, rgb(182 242 58 / .5) 80% 81%, transparent 81%);
+  -webkit-mask: radial-gradient(circle, transparent 0 60%, #000 61% 63%, transparent 64% 70%, #000 71% 72%, transparent 73%);
+  mask: radial-gradient(circle, transparent 0 60%, #000 61% 63%, transparent 64% 70%, #000 71% 72%, transparent 73%);
+  opacity: .9;
+}
+.arc-rotate__arrow { position: absolute; inset: 4%; inline-size: 92%; block-size: 92%; overflow: visible; }
+.arc-rotate__arrow path:first-child { stroke: var(--arc-lime, #B6F23A); opacity: .85; animation: arc-rotate-dash 3.8s linear infinite; }
+.arc-rotate__arrow path:last-child { fill: var(--arc-lime, #B6F23A); }
+.arc-rotate[dir='rtl'] .arc-rotate__arrow { transform: scaleX(-1); }
+@keyframes arc-rotate-dash { to { stroke-dashoffset: -76; } }
+.arc-rotate__phone {
+  position: relative; inline-size: 34%; filter: drop-shadow(0 18px 24px rgb(0 0 0 / .55)) drop-shadow(0 0 22px rgb(22 166 106 / .25));
+  animation: arc-rotate-turn 3.8s cubic-bezier(.65, 0, .35, 1) infinite; transform-origin: 50% 50%;
+}
+.arc-rotate__phone-art { display: block; inline-size: 100%; block-size: auto; }
+@keyframes arc-rotate-turn {
+  0%, 16% { transform: rotate(0deg); }
+  42%, 74% { transform: rotate(var(--turn)); }
+  92%, 100% { transform: rotate(0deg); }
+}
+.arc-rotate__rim { stroke: var(--arc-lime, #B6F23A); opacity: .2; animation: arc-rotate-rim 3.8s ease-in-out infinite; }
+@keyframes arc-rotate-rim { 0%, 30% { opacity: .2; } 46%, 72% { opacity: 1; } 88%, 100% { opacity: .2; } }
+.arc-rotate__bot { animation: arc-rotate-bob 1.9s ease-in-out infinite; }
+@keyframes arc-rotate-bob { 50% { transform: translateY(-3px); } }
+.arc-rotate__mascot { position: absolute; inset-block-end: -2%; inset-inline-end: -4%; inline-size: 26%; }
+
+/* The phone and the words, centred together between the brand and the footer */
+.arc-rotate__main { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: clamp(12px, 3vh, 28px); }
+
+/* Words */
+.arc-rotate__copy { display: grid; gap: 8px; max-inline-size: 34ch; }
+.arc-rotate__copy > *, .arc-rotate__help { text-wrap: balance; }
+.arc-rotate__title { margin: 0; color: #fff; font-size: clamp(28px, 8.4vw, 40px); font-weight: 800; line-height: 1.15; }
+.arc-rotate__lead { margin: 0; color: var(--arc-lime, #B6F23A); font-size: clamp(17px, 4.8vw, 20px); font-weight: 700; line-height: 1.45; }
+.arc-rotate__support { margin: 0; color: var(--arc-text-2, #AFC3C6); font-size: 15px; line-height: 1.6; }
+
+/* Help and the portrait option (D13a) */
+.arc-rotate__foot { display: grid; justify-items: center; gap: 6px; max-inline-size: 36ch; }
+.arc-rotate__help { margin: 0; color: var(--arc-text-3, #819A9E); font-size: 12.5px; line-height: 1.6; }
+.arc-rotate__portrait {
+  min-block-size: 44px; padding: 8px 18px; border: 1px solid var(--arc-border-strong, #27405A); border-radius: var(--arc-radius-pill, 999px);
+  background: rgb(10 21 32 / .6); color: var(--arc-text, #fff); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer;
+}
+.arc-rotate__portrait:hover { border-color: var(--arc-text-2, #AFC3C6); }
+.arc-rotate__portrait:focus-visible { outline: 3px solid var(--arc-lime, #B6F23A); outline-offset: 3px; }
+
+/* Short portrait screens (e.g. 320 × 568): a smaller stage so everything fits */
+@media (max-height: 640px) {
+  .arc-rotate__inner { gap: 10px; }
+  .arc-rotate__stage { inline-size: min(64vw, 220px); }
+  .arc-rotate__support { font-size: 14px; }
+}
+
+/* Reduced motion: still, with the phone already sideways */
+.arc-rotate[data-motion='reduce'], .arc-rotate[data-motion='reduce'] * { animation: none !important; transition: none !important; }
+.arc-rotate[data-motion='reduce'] .arc-rotate__phone { transform: rotate(var(--turn)); }
+.arc-rotate[data-motion='reduce'] .arc-rotate__rim { opacity: 1; }
+.arc-rotate[data-motion='reduce'][data-leaving] { opacity: 0; transform: none; }
