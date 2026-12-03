@@ -8,7 +8,6 @@ const labels = {
   competitions: ['المسابقات', 'Competitions'],
   teams: ['الفرق', 'Teams'],
   workshops: ['الورش', 'Workshops'],
-  speakers: ['المتحدثون', 'Speakers'],
   projects: ['المشاريع', 'Projects'],
   announcements: ['الإعلانات', 'Announcements'],
   'visitor-analytics': ['مشاهدة تحليلات الزوار', 'View visitor analytics'],
@@ -16,7 +15,7 @@ const labels = {
 const defaults = {
   super_admin: [],
   competition_manager: ['competitions', 'teams'],
-  workshop_manager: ['workshops', 'speakers'],
+  workshop_manager: ['workshops'],
   team_member: [],
 };
 const roles = [

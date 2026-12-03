@@ -34,7 +34,7 @@ CREATE TABLE admin_users (
 ALTER TABLE admin_users ADD CONSTRAINT admin_users_login_name_check CHECK (login_name ~ '^[a-zA-Z0-9._-]{3,40}$');
 CREATE TABLE admin_user_permissions (
     user_id INTEGER NOT NULL REFERENCES admin_users(id) ON DELETE CASCADE,
-    scope VARCHAR(30) NOT NULL CHECK (scope IN ('competitions', 'teams', 'workshops', 'speakers', 'projects', 'announcements', 'visitor-analytics')),
+    scope VARCHAR(30) NOT NULL CHECK (scope IN ('competitions', 'teams', 'workshops', 'projects', 'announcements', 'visitor-analytics')),
     PRIMARY KEY (user_id, scope)
 );
 ALTER TABLE admin_users ENABLE ROW LEVEL SECURITY;
@@ -346,7 +346,28 @@ CREATE TABLE workshops (
 
 
 
--- Speaker contact details are read only through the authenticated backend.
+CREATE TABLE IF NOT EXISTS workshop_presenters (
+    id INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    workshop_id INTEGER NOT NULL REFERENCES workshops(id) ON DELETE CASCADE,
+    name TEXT NOT NULL CHECK (btrim(name) <> ''),
+    is_public BOOLEAN NOT NULL DEFAULT FALSE,
+    display_order INTEGER NOT NULL CHECK (display_order > 0)
+);
+CREATE INDEX IF NOT EXISTS workshop_presenters_workshop_idx ON workshop_presenters (workshop_id);
+ALTER TABLE workshop_presenters ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON workshop_presenters FROM PUBLIC;
+DO $access$
+BEGIN
+    IF EXISTS (SELECT FROM pg_roles WHERE rolname = 'anon') THEN
+        REVOKE ALL ON workshop_presenters FROM anon;
+    END IF;
+    IF EXISTS (SELECT FROM pg_roles WHERE rolname = 'authenticated') THEN
+        REVOKE ALL ON workshop_presenters FROM authenticated;
+    END IF;
+END
+$access$;
+
+-- Historical contact records retained after speaker editing moved into workshops.
 CREATE TABLE speakers (
     id INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     full_name VARCHAR(255) NOT NULL,

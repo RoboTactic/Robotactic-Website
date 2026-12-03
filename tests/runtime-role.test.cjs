@@ -99,6 +99,32 @@ test("runtime role grants are enforced by a disposable PostgreSQL database", { t
       await client.query("REVOKE fixture_owner FROM robotactic_app");
     });
 
+    await t.test("workshop speaker edits preserve visibility on public reads", async () => {
+      const admin = require("../backend/services/adminContentService");
+      const published = require("../backend/database/publicContentRepository");
+      const pool = new Pool({ host: "127.0.0.1", port, user: "fixture_owner", password, database: "postgres",
+        options: "-c role=robotactic_app", max: 2 });
+      try {
+        const draft = await admin.create(pool, "workshops", { title_ar: "ورشة", title_en: "Fixture",
+          description_ar: "تجربة", description_en: "Test", start_at: "2027-01-05T09:00:00Z",
+          presenters: [{ name: "Private" }, { name: "Announced", is_public: true }] });
+        const visible = async () => (await published.getWorkshops(pool)).find(row => row.id === draft.id);
+        assert.equal(await visible(), undefined);
+        await admin.update(pool, "workshops", draft.id, { status: "published" });
+        assert.deepEqual((await visible()).speakers, ["Announced"]);
+        assert.doesNotMatch(JSON.stringify(await visible()), /Private|presenters|phone|notes/);
+        const saved = await admin.get(pool, "workshops", draft.id);
+        assert.deepEqual(saved.presenters.map(p => [p.name, p.is_public]), [["Private", false], ["Announced", true]]);
+        await admin.update(pool, "workshops", draft.id, { presenters: [{ name: "Renamed", is_public: true }] });
+        assert.deepEqual((await visible()).speakers, ["Renamed"]);
+        await admin.update(pool, "workshops", draft.id, { presenters: [{ name: "Renamed", is_public: false }] });
+        assert.deepEqual((await visible()).speakers, []);
+        await admin.update(pool, "workshops", draft.id, { presenters: [] });
+        assert.deepEqual((await admin.get(pool, "workshops", draft.id)).presenters, []);
+        await admin.remove(pool, "workshops", draft.id);
+      } finally { await pool.end(); }
+    });
+
     await t.test("analytics collection, reporting and retention use real PostgreSQL with the runtime role", async () => {
       const { verifyAnalytics } = require("./visitor-analytics-fixture.cjs");
       const pool = new Pool({ host: "127.0.0.1", port, user: "fixture_owner", password, database: "postgres",

@@ -12,6 +12,7 @@ function columnsFor(resource, definition) {
 // Child lists saved together with their parent record (replace-all on update).
 // Table and column names are fixed here and never come from the request.
 const childLists = {
+  workshops: { key: "presenters", table: "workshop_presenters", parent: "workshop_id", columns: ["name", "is_public", "display_order"] },
   projects: { key: "members", table: "project_members", parent: "project_id", columns: ["name", "linkedin_url", "x_url", "display_order"] },
   competitions: { key: "supervisors", table: "competition_supervisors", parent: "competition_id", columns: ["name_ar", "name_en", "title_ar", "title_en", "linkedin_url", "display_order"] },
 };

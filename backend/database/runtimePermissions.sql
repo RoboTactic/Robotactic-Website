@@ -76,19 +76,15 @@ GRANT SELECT ON TABLE public."admin_user_permissions" TO robotactic_app;
 GRANT INSERT ("user_id", "scope") ON TABLE public."admin_user_permissions" TO robotactic_app;
 GRANT DELETE ON TABLE public."admin_user_permissions" TO robotactic_app;
 
-GRANT SELECT ON TABLE public."speakers" TO robotactic_app;
-GRANT INSERT ("full_name", "phone", "notes") ON TABLE public."speakers" TO robotactic_app;
-GRANT UPDATE ("full_name", "phone", "notes", "updated_at") ON TABLE public."speakers" TO robotactic_app;
-GRANT DELETE ON TABLE public."speakers" TO robotactic_app;
 
-GRANT SELECT ON TABLE public."workshop_speakers" TO robotactic_app;
-GRANT INSERT ("workshop_id", "speaker_id", "is_public") ON TABLE public."workshop_speakers" TO robotactic_app;
-GRANT UPDATE ("is_public", "updated_at") ON TABLE public."workshop_speakers" TO robotactic_app;
-GRANT DELETE ON TABLE public."workshop_speakers" TO robotactic_app;
 
 GRANT SELECT ON TABLE public."project_members" TO robotactic_app;
 GRANT INSERT ("project_id", "name", "linkedin_url", "x_url", "display_order") ON TABLE public."project_members" TO robotactic_app;
 GRANT DELETE ON TABLE public."project_members" TO robotactic_app;
+
+GRANT SELECT ON TABLE public."workshop_presenters" TO robotactic_app;
+GRANT INSERT ("workshop_id", "name", "is_public", "display_order") ON TABLE public."workshop_presenters" TO robotactic_app;
+GRANT DELETE ON TABLE public."workshop_presenters" TO robotactic_app;
 
 GRANT SELECT ON TABLE public."competition_supervisors" TO robotactic_app;
 GRANT INSERT ("competition_id", "name_ar", "name_en", "title_ar", "title_en", "linkedin_url", "display_order") ON TABLE public."competition_supervisors" TO robotactic_app;
@@ -163,9 +159,8 @@ BEGIN
         {"table":"competition_teams","commands":["SELECT","INSERT","UPDATE","DELETE"],"insert":["competition_id","team_name","team_leader_name","leader_email","leader_phone","member_names"]},
         {"table":"admin_users","commands":["SELECT","INSERT","UPDATE","DELETE"],"insert":["full_name","login_name","email","phone","role_code","password_hash"]},
         {"table":"admin_user_permissions","commands":["SELECT","INSERT","DELETE"],"insert":["user_id","scope"]},
-        {"table":"speakers","commands":["SELECT","INSERT","UPDATE","DELETE"],"insert":["full_name","phone","notes"]},
-        {"table":"workshop_speakers","commands":["SELECT","INSERT","UPDATE","DELETE"],"insert":["workshop_id","speaker_id","is_public"]},
         {"table":"project_members","commands":["SELECT","INSERT","DELETE"],"insert":["project_id","name","linkedin_url","x_url","display_order"]},
+        {"table":"workshop_presenters","commands":["SELECT","INSERT","DELETE"],"insert":["workshop_id","name","is_public","display_order"]},
         {"table":"competition_supervisors","commands":["SELECT","INSERT","DELETE"],"insert":["competition_id","name_ar","name_en","title_ar","title_en","linkedin_url","display_order"]},
         {"table":"site_settings","commands":["SELECT","UPDATE"],"insert":[]},
         {"table":"about_page","commands":["SELECT","UPDATE"],"insert":[]},

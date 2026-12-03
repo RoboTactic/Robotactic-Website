@@ -98,24 +98,22 @@ test('successful save replaces About data and invalidates statistics without evi
 test('save invalidates filtered lists and dependent lookups, and supersedes an older read', async () => {
   const cache = createDashboardCache();
   cache.setSession(admin);
-  for (const path of ['/admin/workshops', '/admin/speakers?parent=7', '/admin/lookups/workshops', '/admin/stats']) await cache.read(path, async () => []);
+  for (const path of ['/admin/workshops', '/admin/stats']) await cache.read(path, async () => []);
   const pending = deferred();
   const staleRead = cache.read('/admin/workshops/7', () => pending.promise);
   cache.mutation('/admin/workshops/7', { id: 7, title_en: 'Saved workshop' }, 'PATCH');
   pending.resolve({ id: 7, title_en: 'Old workshop' });
   await assert.rejects(staleRead, { name: 'AbortError' });
   assert.deepEqual(cache.peek('/admin/workshops/7'), { id: 7, title_en: 'Saved workshop' });
-  for (const path of ['/admin/workshops', '/admin/speakers?parent=7', '/admin/lookups/workshops', '/admin/stats']) assert.equal(cache.peek(path), undefined);
+  for (const path of ['/admin/workshops', '/admin/stats']) assert.equal(cache.peek(path), undefined);
 });
 
-test('delete removes the cached record, while removing a speaker assignment installs its updated detail', async () => {
+test('deleting a workshop removes its cached detail', async () => {
   const cache = createDashboardCache();
   cache.setSession(admin);
-  await cache.read('/admin/speakers/3', async () => ({ id: 3, workshops: [{ workshop_id: 7 }] }));
-  cache.mutation('/admin/speakers/3/workshops/7', { id: 3, workshops: [] }, 'DELETE');
-  assert.deepEqual(cache.peek('/admin/speakers/3'), { id: 3, workshops: [] });
-  cache.mutation('/admin/speakers/3', null, 'DELETE');
-  assert.equal(cache.peek('/admin/speakers/3'), undefined);
+  await cache.read('/admin/workshops/3', async () => ({ id: 3, presenters: [] }));
+  cache.mutation('/admin/workshops/3', null, 'DELETE');
+  assert.equal(cache.peek('/admin/workshops/3'), undefined);
 });
 
 test('parent queries stay separate, image uploads leave saved content intact, and memory is bounded', async () => {

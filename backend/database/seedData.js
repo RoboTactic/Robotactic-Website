@@ -296,8 +296,8 @@ module.exports = {
     },
   ],
   speakers: [
-    { full_name: "متحدث تجريبي 01", phone: "0000000000", notes: "بيانات اصطناعية للتطوير فقط.", workshops: ["Robotics Fundamentals (Demo)", "Microcontroller Programming (Demo)"] },
-    { full_name: "متحدث تجريبي 02", phone: "0000000000", notes: "بيانات اصطناعية للتطوير فقط.", workshops: ["Electronic Circuit Design (Demo)"] },
+    { full_name: "متحدث تجريبي 01", workshops: ["Robotics Fundamentals (Demo)", "Microcontroller Programming (Demo)"] },
+    { full_name: "متحدث تجريبي 02", workshops: ["Electronic Circuit Design (Demo)"] },
   ],
   projectMembers: [
     { project_name_en: "Smart Sorting Robot (Demo)", name: "عضو مشروع تجريبي 01", display_order: 1 },

@@ -115,7 +115,7 @@ async function seedFullData(counts) {
          VALUES ($1, $2, $3, $4, $5, $6, FALSE) RETURNING id`,
         [record.full_name, `demo-${record.role_code.replaceAll("_", "-")}`, record.email, record.phone, record.role_code, passwordHash],
       );
-      const defaultScopes = record.role_code === "competition_manager" ? ["competitions", "teams"] : record.role_code === "workshop_manager" ? ["workshops", "speakers"] : [];
+      const defaultScopes = record.role_code === "competition_manager" ? ["competitions", "teams"] : record.role_code === "workshop_manager" ? ["workshops"] : [];
       if (defaultScopes.length) await client.query("INSERT INTO admin_user_permissions (user_id, scope) SELECT $1, unnest($2::varchar[])", [insertedUser.rows[0].id, defaultScopes]);
       inserted = true;
     }
@@ -133,23 +133,12 @@ async function seedFullData(counts) {
   }
 
   for (const record of seedData.speakers) {
-    let speakerId = await getId("speakers", "full_name", record.full_name);
-    if (!speakerId) {
-      const inserted = await client.query(
-        "INSERT INTO speakers (full_name, phone, notes) VALUES ($1, $2, $3) RETURNING id",
-        [record.full_name, record.phone, record.notes],
-      );
-      speakerId = inserted.rows[0].id;
-      count("speakers", true);
-    } else count("speakers", false);
-    for (const title of record.workshops) {
-      const workshopId = await getId("workshops", "title_en", title);
-      if (!workshopId) throw new Error("A demo workshop required by speakers is missing.");
-      const result = await client.query(
-        "INSERT INTO workshop_speakers (workshop_id, speaker_id, is_public) VALUES ($1, $2, $3) ON CONFLICT DO NOTHING RETURNING workshop_id",
-        [workshopId, speakerId, publishDemo],
-      );
-      count("speakerAssignments", Boolean(result.rowCount));
+    for (const workshopTitle of record.workshops) {
+      const workshopId = await getId("workshops", "title_en", workshopTitle);
+      if (!workshopId) throw new Error("A demo workshop required by presenters is missing.");
+      count("presenters", await insertIfMissingBy("workshop_presenters", ["workshop_id", "name"], {
+        workshop_id: workshopId, name: record.full_name, is_public: publishDemo, display_order: 1,
+      }));
     }
   }
 
@@ -184,7 +173,7 @@ async function seedDatabase() {
       SELECT to_regclass('public.competitions') IS NOT NULL AS competitions,
              to_regclass('public.workshops') IS NOT NULL AS workshops,
              to_regclass('public.projects') IS NOT NULL AS projects,
-             to_regclass('public.speakers') IS NOT NULL AS speakers
+             to_regclass('public.workshop_presenters') IS NOT NULL AS presenters
     `);
     if (Object.values(schemaCheck.rows[0]).some((exists) => !exists)) {
       console.error("RoboTactic tables are missing. Run npm run schema or npm run db:migrate first.");
