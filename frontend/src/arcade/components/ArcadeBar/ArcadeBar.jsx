@@ -1,6 +1,8 @@
 import { forwardRef } from 'react';
 import { Link } from 'react-router-dom';
 import ArcadeIcon from '../ArcadeIcon/ArcadeIcon';
+import Stars from '../Stars/Stars';
+import { MAX_TOTAL_STARS, getTotalStars } from '../../domain/progress';
 import { useArcade } from '../../state/useArcade';
 import { useLanguage } from '../../../services/api/publicContentLanguage';
 import './ArcadeBar.css';
@@ -9,8 +11,10 @@ import './ArcadeBar.css';
   The Arcade's own navigation strip, under the shared site header: where you are inside the
   Arcade (breadcrumb) and the two controls every Arcade screen needs, sound and settings.
   On narrow screens the control words are visually hidden; their accessible names stay.
+  showStars (the Hub): on short landscape screens the Hub's heading is kept for screen readers only,
+  so the slim bar shows the total stars instead (a visual copy; the heading still says it in full).
 */
-const ArcadeBar = forwardRef(function ArcadeBar({ crumbs, onOpenSettings }, settingsButtonRef) {
+const ArcadeBar = forwardRef(function ArcadeBar({ crumbs, onOpenSettings, showStars = false }, settingsButtonRef) {
   const { t } = useLanguage();
   const { record, actions } = useArcade();
   const sound = record.settings.sound;
@@ -28,6 +32,12 @@ const ArcadeBar = forwardRef(function ArcadeBar({ crumbs, onOpenSettings }, sett
             ))}
           </ol>
         </nav>
+        {showStars && (
+          <span className="arc-bar__stars" aria-hidden="true">
+            <Stars count={1} max={1} size={15} />
+            <bdi>{getTotalStars(record)} / {MAX_TOTAL_STARS}</bdi>
+          </span>
+        )}
         <div className="arc-bar__controls">
           <button type="button" role="switch" aria-checked={sound} className="arc-bar__control" onClick={() => actions.setSound(!sound)}>
             <ArcadeIcon name={sound ? 'soundOn' : 'soundOff'} size={20} />

@@ -542,3 +542,91 @@ two short-screen timing runs lost the page (harness errors) and the Robo Factory
 player missed a part on Engineer; all passed when run again one at a time. Robo Pairs failed twice
 because its "deliberate miss" check flipped two cards that happened to be a pair (the game then
 correctly kept the third card face up); the test script wasn't changed, and the next deal passed.
+
+## World Map Hub (2 December 2026)
+
+The Hub's hero and game cards are replaced by the approved World Map (`components/ArcadeWorld/`).
+Results are in `robotactic-arcade-qa/world-map-impl/`. Every browser run used a throwaway headless Chrome on the dev server, with sample progress (9 of 27 stars) seeded into that profile only.
+
+**Unit tests:** 149/149, including 10 new in `worldGeometry.test.js`:
+- the layout rule;
+- tap areas never overlap and keep clear of the mascot;
+- buildings, the mascot and signs stay inside the world;
+- the short band keeps everything whole;
+- the sky crop and size-to-height rules;
+- the heading's crop limit;
+- the fallback order.
+
+**Backend, worker, build:** backend 31/31, worker 2/2, `typecheck:config` passes and `npm run build` passes. The Arcade chunk is 73.12 KB of JS and 12.43 KB of CSS gzipped (Vite's figures), up from 62.77 and 11.30 KB: +10.4 and +1.1 KB with all the world art.
+
+**Hit areas** (`world-map-impl-qa.mjs`): 576/576 activations (24 runs × 24 points; first reported as 528, a miscount). Each building was tapped or clicked at 5 painted points on its art and 3 points on its sign; each must open exactly its own route with the right pointer type.
+- Screens: 1440 × 900, 1280 × 800, 1024 × 768, 768 × 1024, 820 × 1180, 375 × 812, 390 × 844, 320 × 568, 667 × 375, 844 × 390 and 568 × 320.
+- Input: mouse on desktop and tablet, touch on tablet and phones. Arabic and English.
+- Sky, path, pond, tree, mascot, bubble and heading opened nothing.
+- No tap area, sign, mascot, bubble or heading overlaps another; no sideways scrolling.
+
+**Keyboard:** 8/8 runs (1440 × 900, 768 × 1024, 375 × 812 and 667 × 375, both languages). Tab goes Robo Factory → Robo Pairs → Face Lab, each with a 3 px focus ring and its sign on screen, and Enter opens the right route.
+
+**Real navigation:** 12/12. Mouse and touch, both languages: each building opened its existing game page (the right heading), and Back returned to the Hub.
+
+**Text scaling:** 32/32, in Arabic and English:
+- page zoom at 125% and 150% on desktop and tablet;
+- Chrome's font size (Large, Very large) on desktop, tablet, phones and phones held sideways.
+
+No sign, name, level light, star or lock is clipped; nothing overlaps; nothing runs off screen; each sign's centre still opens its own building. Adjustments the fitting made:
+- 1440 × 900 at 150% zoom: the heading moves above the world;
+- 320 × 568 at 150% (English): the bubble is left out;
+- 568 × 320 at 150%: the tall layout, which scrolls.
+
+**Mascot and bubble** (`world-map-mascot.mjs`): 36/36, on 6 screens × 2 languages × 100 / 125 / 150%.
+- The greeting runs on load and stops within 2.6 s.
+- Hover (desktop): each building, then three rounds of moving between them, then away. The bubble shows the right text every time and never changes size.
+- Keyboard focus, Shift+Tab and blur work the same way.
+- The World Map made 0 layout measurements during any of these interactions: fitting settles after load, and hover or focus never re-fits.
+- Rotating a phone (375 × 812 → 812 × 375) and changing the text size after load both re-fit correctly.
+
+**Lock icons:** 24/24 (568 × 320, 667 × 375, 320 × 568 and 375 × 812, both languages, 100 / 125 / 150%).
+- The lock is 13 / 16.3 / 19.5 px (drawn 7.6 × 9.2 px at 100%), with a line at least 1.3 px.
+- It sits on the level lights' centre line within 0.01 px.
+
+**Found and fixed during QA:**
+1. Fitting re-measured on every render, so a hover could permanently hide the bubble. It now runs only on load, window or orientation changes, font loading and text-size changes, and the bubble keeps the size of its longest text.
+2. On narrow screens the sign was squeezed to its tap area's width, so level lights (4.9 px instead of 14) and locks shrank sideways. Signs now take their natural width.
+3. The lock drew too faint at sign size. Its line is now heavier.
+
+**Existing suites against the new Hub:** Robo Pairs 43/43, Face Lab 45/45, Robo Factory 49/49, redesign 47/47, review fixes 31/31, and timing 12/12 (1440 × 900, 320 × 568, 568 × 320; 210 of 210 taps accepted from 0 ms).
+- Copies of the pairs, Face Lab, Factory and Phase 1 suites (`*-world.mjs`) read the World Map buildings instead of the old Hub cards. Otherwise they are unchanged.
+- Phase 1 Hub suite: 10/11. The failing step opens the developer tool on the Robo Pairs page, using Phase 1 class names. Since Phase 4 the tool lives only on the development placeholder page, so the step cannot pass on any build, with or without this change. Its Hub part passes: the storage notice shows, all three buildings render and there are no errors.
+- Short screens: 313/313, including all 30 checks that taller screens match the approved Phase 5 geometry (`phase-5-redesign/slim/tall-geometry-before.json`, SHA-256 `d3605c56…3eda5`, byte-identical to the Phase 6 package's copy).
+  - The first run reported 30 "no before" failures because its new output folder had no copy of that baseline. That was a test setup issue.
+  - With the baseline copied in, the full suite was run again.
+
+
+### Visual refinement (2 December 2026)
+
+A focused pass on the approved World Map. The artwork, composition, colours, road, building positions, text sizes, routes, progress and mascot assets are unchanged.
+Results and before/after screenshots are in `robotactic-arcade-qa/world-map-impl/refine/`. Measurements come from `world-map-refine.mjs`: 17 screen sizes at 100%, and 10 sizes at 125% and 150% text, in both languages (74 cases).
+
+**Changed:**
+1. **Phone signs** (portrait trail, landscape short band, and narrow worlds): a sign was large next to its building, so it covered Robo Factory's belt and the lower part of the Robo Pairs and Face Lab doors. It now hangs from the doorstep line: it still overlaps the building's base and its pointer still reaches into the doorway. Tablets and desktops are unchanged.
+   - How far the sign reaches up the building's tap area at 375 × 812: Factory 4.8 → 2.7%, Pairs 3.3 → 1.3%, Face Lab 8.2 → 6.2%.
+   - At 667 × 375: 6.4 → 2.7%, 5.5 → 1.3% and 9.8 → 6.2%.
+2. **Mascot bubble:** at 568 × 320 with 150% Arabic text, the world uses the tall layout and the bubble became a narrow five-line column that hung past the mascot's dock onto the path. The bubble is now also left out if it would cover a sign, or hang below the mascot's dock. In every other case it shows exactly as before.
+
+**Measured after the change:**
+- No sign overlaps another sign, another building's tap area or the mascot.
+- No sign runs off screen, and there is no sideways scrolling.
+- The bubble never covers a building's painted shape, a sign or a tap area, and stays at least 12 px clear of all of them (320 × 568, Arabic, 150%). It never covers the mascot.
+  - On tablets held upright the bubble is 17–21 px from Robo Factory. It reaches only the invisible edge of that drawing's glow box.
+- Layout, world size and bubble position are identical to before in all 74 cases, except the one bubble now left out.
+
+**Landscape phones (667 × 375) readability:** unchanged and checked.
+- Sizes: names 14 px bold, star counts 12.5 px, level lights 14 × 4 px, locks 13 px (line 1.3 px).
+- Contrast on the sign: names 14.4:1, counts and locks 7.8:1, open-level outline 4.8:1.
+- At 125% and 150% the text grows to 17.5 and 21 px names.
+
+**Regression after the change:**
+- Hit areas 576/576, every empty spot opens nothing, no overlaps; keyboard 8/8; real navigation 12/12; text scaling 32/32.
+- Mascot and bubble 36/36, with 0 layout measurements during hover and focus; runtime re-fit 2/2; locks 24/24.
+- Phase 1 Hub suite 10/11 (the same stale developer-tool step as above).
+- Unit tests 149/149; backend 31/31; worker 2/2; `typecheck:config` passes; `npm run build` passes (Arcade 73.17 KB JS and 12.48 KB CSS gzipped).

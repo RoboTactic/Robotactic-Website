@@ -14,3 +14,7 @@ export const GAME_ART = Object.freeze({
   'robo-pairs': Object.freeze({ src: roboPairs, width: 400, height: 170, status: 'style-frame' }),
   'face-lab': Object.freeze({ src: faceLab, width: 400, height: 170, status: 'style-frame' }),
 });
+
+/* The World Map on the Hub (components/ArcadeWorld/WorldArt.jsx): buildings, landscape and path from the
+   approved World Map proposal. Style frames until final art is approved; the Hub shows a visible label. */
+export const WORLD_ART_STATUS = 'style-frame';

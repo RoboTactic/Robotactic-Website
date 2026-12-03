@@ -1,0 +1,158 @@
+/* ─────────────────────────────────────────────────────────────────────────────
+   Arcade World Map (the Hub). The art is an SVG picture in layout units (worldGeometry.js);
+   everything here is the live layer over it: heading, mascot, bubble, building links and signs.
+   Positions on the picture (building areas, sign anchors, the bubble's tail) are physical on
+   purpose: the world is never mirrored. Text and its order follow the language.
+   Text is sized in rem so it follows the browser's font size; level lights and icons are in em so
+   they grow with the text.
+   ───────────────────────────────────────────────────────────────────────────── */
+
+.arc-world { position: relative; }
+/* 1 rem: when the browser's text size changes, this changes size and the world re-fits. */
+.arc-world__probe { position: absolute; inline-size: 1rem; block-size: 1rem; visibility: hidden; pointer-events: none; }
+.arc-world__frame { display: flex; justify-content: center; }
+.arc-world__stage { position: relative; container-type: inline-size; max-inline-size: 100%; }
+.arc-world__art { display: block; inline-size: 100%; block-size: auto; max-inline-size: none; }
+.arc-world__ui { position: absolute; inset: 0; pointer-events: none; }
+.arc-world__list { margin: 0; padding: 0; list-style: none; }
+
+/* ── Building links: the tap area is the building's painted shape; the sign is part of the link ── */
+.arc-world__spot {
+  position: absolute; display: block; border-radius: var(--arc-radius-card); pointer-events: auto;
+  color: inherit; text-decoration: none; -webkit-tap-highlight-color: transparent;
+  /* Keyboard focus brings the whole building and its sign into view, clear of the sticky site menu. */
+  scroll-margin-block: 88px 76px;
+}
+.arc-world__spot:focus-visible { outline: none; }
+
+.arc-world__art .arc-world__bld { transform-box: fill-box; transform-origin: 50% 100%; }
+.arc-world__art .arc-world__route { opacity: 0; }
+.arcade[data-motion='full'] .arc-world__art .arc-world__bld { transition: transform var(--arc-base) var(--arc-ease-out), filter var(--arc-base) var(--arc-ease-out); }
+.arcade[data-motion='full'] .arc-world__art .arc-world__route { transition: opacity var(--arc-base) var(--arc-ease-out); }
+
+/* Keyboard focus: the building glows and its route from the mascot lights up (lifted with full motion). */
+.arc-world__stage:has(.arc-world__spot[data-game='robo-factory']:focus-visible) .arc-world__bld[data-game='robo-factory'],
+.arc-world__stage:has(.arc-world__spot[data-game='robo-pairs']:focus-visible) .arc-world__bld[data-game='robo-pairs'],
+.arc-world__stage:has(.arc-world__spot[data-game='face-lab']:focus-visible) .arc-world__bld[data-game='face-lab'] {
+  filter: brightness(1.1) drop-shadow(0 0 8px rgb(182 242 58 / .5));
+}
+.arcade[data-motion='full'] .arc-world__stage:has(.arc-world__spot[data-game='robo-factory']:focus-visible) .arc-world__bld[data-game='robo-factory'],
+.arcade[data-motion='full'] .arc-world__stage:has(.arc-world__spot[data-game='robo-pairs']:focus-visible) .arc-world__bld[data-game='robo-pairs'],
+.arcade[data-motion='full'] .arc-world__stage:has(.arc-world__spot[data-game='face-lab']:focus-visible) .arc-world__bld[data-game='face-lab'] { transform: translateY(-1.3%); }
+.arc-world__stage:has(.arc-world__spot[data-game='robo-factory']:focus-visible) .arc-world__route--robo-factory,
+.arc-world__stage:has(.arc-world__spot[data-game='robo-pairs']:focus-visible) .arc-world__route--robo-pairs,
+.arc-world__stage:has(.arc-world__spot[data-game='face-lab']:focus-visible) .arc-world__route--face-lab { opacity: 1; }
+
+@media (hover: hover) and (pointer: fine) {
+  .arc-world__stage:has(.arc-world__spot[data-game='robo-factory']:hover) .arc-world__bld[data-game='robo-factory'],
+  .arc-world__stage:has(.arc-world__spot[data-game='robo-pairs']:hover) .arc-world__bld[data-game='robo-pairs'],
+  .arc-world__stage:has(.arc-world__spot[data-game='face-lab']:hover) .arc-world__bld[data-game='face-lab'] {
+    filter: brightness(1.1) drop-shadow(0 0 8px rgb(182 242 58 / .5));
+  }
+  .arcade[data-motion='full'] .arc-world__stage:has(.arc-world__spot[data-game='robo-factory']:hover) .arc-world__bld[data-game='robo-factory'],
+  .arcade[data-motion='full'] .arc-world__stage:has(.arc-world__spot[data-game='robo-pairs']:hover) .arc-world__bld[data-game='robo-pairs'],
+  .arcade[data-motion='full'] .arc-world__stage:has(.arc-world__spot[data-game='face-lab']:hover) .arc-world__bld[data-game='face-lab'] { transform: translateY(-1.3%); }
+  .arc-world__stage:has(.arc-world__spot[data-game='robo-factory']:hover) .arc-world__route--robo-factory,
+  .arc-world__stage:has(.arc-world__spot[data-game='robo-pairs']:hover) .arc-world__route--robo-pairs,
+  .arc-world__stage:has(.arc-world__spot[data-game='face-lab']:hover) .arc-world__route--face-lab { opacity: 1; }
+  .arc-world__spot:hover .arc-world__sign { background: var(--arc-world-sign-lit); box-shadow: inset 0 1px 0 rgb(182 242 58 / .45), var(--arc-world-sign-shadow); }
+}
+.arcade[data-motion='full'] .arc-world__stage:has(.arc-world__spot[data-game='robo-factory']:active) .arc-world__bld[data-game='robo-factory'],
+.arcade[data-motion='full'] .arc-world__stage:has(.arc-world__spot[data-game='robo-pairs']:active) .arc-world__bld[data-game='robo-pairs'],
+.arcade[data-motion='full'] .arc-world__stage:has(.arc-world__spot[data-game='face-lab']:active) .arc-world__bld[data-game='face-lab'] { transform: translateY(.3%) scale(.985); }
+
+/* ── Signs: a nameplate hanging under the door (pill and pointer, no border box) ── */
+.arc-world {
+  --arc-world-sign: linear-gradient(180deg, rgb(19 44 63 / .94), rgb(7 17 27 / .94));
+  --arc-world-sign-lit: linear-gradient(180deg, rgb(25 58 82 / .97), rgb(11 24 36 / .97));
+  --arc-world-sign-shadow: 0 8px 18px -8px rgb(0 0 0 / .85);
+  --arc-world-bubble: #F3F8F5; /* Robo Factory's mascot bubble */
+}
+.arc-world__sign {
+  position: absolute; left: var(--sign-x, 50%); top: var(--sign-y, 100%); translate: -50% -10%;
+  /* Always its natural width: a sign is often wider than its building's tap area on small screens. */
+  inline-size: max-content;
+  display: grid; justify-items: center; gap: 3px; min-block-size: var(--arc-target); padding: 7px 16px 8px;
+  border-radius: var(--arc-radius-pill); white-space: nowrap; color: var(--arc-text);
+  background: var(--arc-world-sign);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / .1), var(--arc-world-sign-shadow);
+}
+.arcade[data-motion='full'] .arc-world__sign { transition: background-color var(--arc-fast), box-shadow var(--arc-fast), scale var(--arc-fast); }
+.arc-world__sign::before {
+  content: ''; position: absolute; inset-block-start: -6px; left: 50%; translate: -50% 0;
+  border: 7px solid transparent; border-block-start: 0; border-block-end-color: rgb(19 44 63 / .94);
+}
+.arc-world__spot:focus-visible .arc-world__sign { outline: 3px solid var(--color-border-focus); outline-offset: 3px; background: var(--arc-world-sign-lit); }
+.arc-world__spot:active .arc-world__sign { scale: .97; }
+.arc-world__sign[data-development] { border: 1.5px dashed var(--arc-dev); }
+.arc-world__development { color: var(--arc-dev); font-size: .75rem; font-weight: 700; line-height: 1.2; }
+
+.arc-world__levels { display: inline-flex; align-items: center; gap: .31em; block-size: .62em; font-size: .8125rem; }
+.arc-world__light { display: block; flex: none; inline-size: 1.08em; block-size: .31em; border-radius: .15em; }
+.arc-world__light[data-status='completed'] { background: var(--arc-lime); box-shadow: 0 0 6px rgb(182 242 58 / .75); }
+.arc-world__light[data-status='open'] { box-shadow: inset 0 0 0 1.5px var(--arc-text-3); }
+.arc-world__lock { flex: none; inline-size: 1em; block-size: 1em; margin-inline: .04em; color: var(--arc-text-2); stroke-width: 2.4; } /* a heavier line than the 20 px icon, so the lock reads at sign size */
+.arc-world__sign-row { display: inline-flex; align-items: center; gap: 9px; }
+.arc-world__name { font-size: .9375rem; font-weight: 700; line-height: 1.334; }
+.arc-world__count { display: inline-flex; align-items: center; gap: .23em; color: var(--arc-text-2); font: 600 .8125rem/1.385 var(--font-latin); }
+.arc-world__count .arc-stars { gap: 0; }
+.arc-world__count .arc-star { inline-size: 1em; block-size: 1em; }
+
+/* Compact signs when the wide world is narrow (phones held sideways): the name on its own line. */
+@container (max-width: 759.98px) {
+  .arc-world__stage[data-kind='wide'] .arc-world__sign { grid-template-columns: auto auto; grid-template-areas: 'name name' 'levels count'; column-gap: 8px; row-gap: 1px; padding: 5px 13px 6px; }
+  .arc-world__stage[data-kind='wide'] .arc-world__sign-row { display: contents; }
+  .arc-world__stage[data-kind='wide'] .arc-world__name { grid-area: name; font-size: .875rem; line-height: 1.357; }
+  .arc-world__stage[data-kind='wide'] .arc-world__levels { grid-area: levels; justify-self: end; }
+  .arc-world__stage[data-kind='wide'] .arc-world__count { grid-area: count; justify-self: start; font-size: .78125rem; line-height: 1.28; }
+}
+
+/* Small worlds (phones): a sign is large next to its building, so it hangs from the doorstep line
+   instead of rising over it. It still overlaps the building's base and its pointer still reaches into
+   the doorway, but the doors and Robo Factory's belt stay in view. */
+.arc-world__stage:is([data-kind='trail'], [data-short='true']) .arc-world__sign { translate: -50% 0; }
+@container (max-width: 759.98px) { .arc-world__stage[data-kind='wide'] .arc-world__sign { translate: -50% 0; } }
+@container (max-width: 599.98px) { .arc-world__stage[data-kind='tall'] .arc-world__sign { translate: -50% 0; } }
+
+/* ── Mascot and its bubble ── */
+.arc-world__mascot { position: absolute; pointer-events: none; }
+.arc-world__bubble {
+  position: absolute; margin: 0; padding: 8px 12px; border-radius: 13px; pointer-events: none;
+  background: var(--arc-world-bubble); color: var(--arc-navy); font-size: .8125rem; font-weight: 600; line-height: 1.4;
+  box-shadow: 0 10px 24px -12px rgb(0 0 0 / .8);
+}
+.arcade[lang='ar'] .arc-world__bubble { font-size: .84375rem; }
+/* All the bubble's texts share one cell; only the active one shows, so the bubble keeps the size of the longest. */
+.arc-world__bubble { display: grid; }
+.arc-world__bubble-text { grid-area: 1 / 1; visibility: hidden; }
+.arc-world__bubble-text[data-active] { visibility: visible; }
+/* The tail points at the mascot, which sits on the picture's left in both languages. */
+.arc-world__bubble::before { content: ''; position: absolute; left: -7px; top: 18px; border: 7px solid transparent; border-left: 0; border-right-color: var(--arc-world-bubble); }
+.arc-world__stage[data-kind='wide'] .arc-world__bubble { font-size: max(.78125rem, 1cqi); padding: .7cqi 1cqi; }
+
+/* ── Heading: over the sky (wide), above the world (tall, trail), or for screen readers only (short landscape) ── */
+.arc-world__heading { display: grid; gap: 4px; }
+.arc-world__overline { margin: 0; color: var(--arc-text-accent); font: 700 .75rem/1.3 var(--font-latin); letter-spacing: .08em; text-transform: uppercase; }
+.arcade[lang='ar'] .arc-world__overline { font-family: var(--font-arabic); letter-spacing: 0; }
+.arc-world__title { margin: 0; font-size: 1.375rem; font-weight: 700; line-height: 1.3; }
+.arc-world__total { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-8); margin: 2px 0 0; color: var(--arc-text-2); font-size: .875rem; font-weight: 600; }
+.arc-world__total strong { color: var(--arc-text-accent); font-family: var(--font-latin); }
+.arc-world__total .arc-star { inline-size: 1.15em; block-size: 1.15em; }
+.arc-world__meter { display: block; inline-size: 160px; max-inline-size: 100%; block-size: 7px; border-radius: var(--arc-radius-pill); background: var(--arc-surface-chip); box-shadow: inset 0 1px 2px rgb(0 0 0 / .5); overflow: hidden; }
+.arc-world__meter span { display: block; block-size: 100%; border-radius: inherit; background: linear-gradient(90deg, var(--arc-green), var(--arc-lime)); }
+.arcade[dir='rtl'] .arc-world__meter span { background: linear-gradient(270deg, var(--arc-green), var(--arc-lime)); }
+
+.arc-world__heading--page { inline-size: min(1200px, 100% - 40px); margin-inline: auto; padding-block: 14px 12px; }
+@media (min-width: 600px) { .arc-world__heading--page .arc-world__title { font-size: 1.75rem; } }
+@media (max-width: 359.98px) { .arc-world__heading--page .arc-world__title { font-size: 1.25rem; } }
+/* Phones: the Arcade bar already names the Arcade, so the heading drops the repeat; stars and meter share a line. */
+.arc-world[data-kind='trail'] .arc-world__heading--page { grid-template-columns: auto minmax(0, 1fr); align-items: center; column-gap: var(--space-12); row-gap: 2px; padding-block: 10px 8px; }
+.arc-world[data-kind='trail'] .arc-world__heading--page .arc-world__overline { display: none; }
+.arc-world[data-kind='trail'] .arc-world__heading--page .arc-world__title { grid-column: 1 / -1; }
+.arc-world[data-kind='trail'] .arc-world__heading--page .arc-world__meter { inline-size: auto; max-inline-size: 140px; }
+
+.arc-world__heading--sky { position: absolute; inset-block-start: 3.6%; inset-inline-start: 3%; max-inline-size: 40%; pointer-events: none; }
+.arc-world__heading--sky .arc-world__overline { font-size: max(.6875rem, .85cqi); }
+.arc-world__heading--sky .arc-world__title { font-size: calc(.5rem + 1.75cqi); line-height: 1.25; text-shadow: 0 2px 12px rgb(0 0 0 / .6); }
+.arc-world__heading--sky .arc-world__total { font-size: max(.8125rem, 1cqi); }
+.arc-world__heading--sky .arc-world__meter { inline-size: min(220px, 16cqi); min-inline-size: 120px; }

@@ -1,51 +1,5 @@
-/* Hero: copy at the inline start, the mascot at the inline end (left in Arabic, right in English).
-   The mascot is never cropped: its column is sized and the image keeps its own ratio. */
-.arc-hub__hero {
-  position: relative; overflow: hidden;
-  padding-block: var(--space-24) var(--space-20);
-  background:
-    radial-gradient(70% 90% at 50% 0%, rgb(22 166 106 / .12) 0%, rgb(22 166 106 / 0) 70%),
-    var(--color-surface-page);
-}
-.arc-hub__pattern {
-  position: absolute; inset-block-start: 0; inset-inline-start: 0; inline-size: 375px; block-size: 240px;
-  object-fit: contain; opacity: .28; pointer-events: none;
-}
-.arc-hub__hero-inner {
-  position: relative; display: grid; grid-template-columns: minmax(0, 1fr) 112px;
-  align-items: center; gap: var(--space-12);
-}
-.arc-hub__intro { display: grid; gap: var(--space-8); }
-.arc-hub__title { font: 700 26px/38px var(--font-arabic); }
-.arc-hub__lead { color: var(--arc-text-2); font-size: 15px; line-height: 26px; }
-.arcade[lang='en'] .arc-hub__title { font-family: var(--font-latin); letter-spacing: -0.01em; }
-
-.arc-hub__progress { display: grid; gap: var(--space-8); max-inline-size: 360px; margin-block-start: var(--space-8); }
-.arc-hub__progress-label { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-8); color: var(--arc-text-2); font-weight: 600; }
-.arc-hub__progress-label strong { color: var(--arc-text-accent); font: 700 16px/24px var(--font-latin); }
-.arc-hub__meter { display: block; block-size: 8px; border-radius: var(--arc-radius-pill); background: var(--arc-surface-chip); box-shadow: inset 0 1px 2px rgb(0 0 0 / .5); overflow: hidden; }
-.arc-hub__meter span { display: block; block-size: 100%; border-radius: inherit; background: linear-gradient(90deg, var(--arc-green), var(--arc-lime)); transition: inline-size var(--arc-base) var(--arc-ease-out); }
-.arcade[dir='rtl'] .arc-hub__meter span { background: linear-gradient(270deg, var(--arc-green), var(--arc-lime)); }
-
-.arc-hub__mascot { align-self: end; }
-
-.arc-hub__body { display: grid; gap: var(--space-24); }
-.arc-hub__section-title { font: 700 20px/30px var(--font-arabic); }
-.arcade[lang='en'] .arc-hub__section-title { font-family: var(--font-latin); }
-.arc-hub__games { display: grid; gap: var(--space-16); margin-block-start: var(--space-12); }
+/* Under the World Map: the development notice (when a game is not playable yet), the art status and the concept credit. */
+.arc-hub__body { display: grid; gap: var(--space-16); padding-block-start: var(--space-16); }
+.arc-hub__footnotes { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-8) var(--space-16); }
 .arc-hub__credit { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-8) var(--space-12); color: var(--arc-text-3); font-size: 13.5px; line-height: 22px; }
-
-@media (min-width: 640px) {
-  .arc-hub__hero { padding-block: var(--space-40) var(--space-24); }
-  .arc-hub__hero-inner { grid-template-columns: minmax(0, 1fr) 176px; gap: var(--space-24); }
-  .arc-hub__title { font-size: 34px; line-height: 48px; }
-  .arc-hub__lead { font-size: 17px; line-height: 30px; }
-}
-@media (min-width: 1024px) {
-  .arc-hub__hero { padding-block: var(--space-40) var(--space-32); }
-  .arc-hub__hero-inner { grid-template-columns: minmax(0, 1fr) 280px; gap: var(--space-56); }
-  .arc-hub__title { font-size: 46px; line-height: 62px; }
-  .arc-hub__pattern { inline-size: 560px; block-size: 360px; }
-  .arc-hub__games { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-24); }
-  .arc-hub__body { gap: var(--space-32); }
-}
+.arc-hub__credit p { margin: 0; }

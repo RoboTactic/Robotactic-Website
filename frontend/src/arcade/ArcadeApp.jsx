@@ -64,8 +64,8 @@ function ArcadeLayout() {
 
   return (
     <ArcadeShellContext.Provider value={shell}>
-      <div className="arcade" lang={language} dir={dir} data-motion={reduceMotion ? 'reduce' : 'full'} data-screen={playing ? 'play' : 'page'}>
-        {!playing && <ArcadeBar ref={settingsButtonRef} crumbs={crumbs} onOpenSettings={(event) => openSettings(event?.currentTarget)} />}
+      <div className="arcade" lang={language} dir={dir} data-motion={reduceMotion ? 'reduce' : 'full'} data-screen={playing ? 'play' : 'page'} data-hub={game ? undefined : 'true'}>
+        {!playing && <ArcadeBar ref={settingsButtonRef} crumbs={crumbs} showStars={!game} onOpenSettings={(event) => openSettings(event?.currentTarget)} />}
         <div className="container arcade__notices"><PersistenceNotice /></div>
         <Outlet />
         <SettingsDialog open={settingsOpen} onClose={closeSettings} />

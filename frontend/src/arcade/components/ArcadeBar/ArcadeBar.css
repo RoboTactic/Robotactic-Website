@@ -29,3 +29,10 @@ a.arc-bar__crumb { text-decoration: underline; text-decoration-color: rgb(175 19
   .arc-bar__control { padding-inline: 0; }
   .arc-bar__control-text { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 }
+/* Hub on short landscape screens (phones held sideways): a slim bar that also carries the total stars,
+   as Robo Factory's Slim bars do. Controls keep their 48 px targets. */
+.arc-bar__stars { display: none; align-items: center; gap: 5px; margin-inline-end: auto; color: var(--arc-text-accent); font: 700 .875rem/1 var(--font-latin); }
+@media (orientation: landscape) and (max-height: 599.98px) {
+  .arcade[data-hub='true'] .arc-bar__inner { min-block-size: var(--arc-target); }
+  .arcade[data-hub='true'] .arc-bar__stars { display: inline-flex; }
+}

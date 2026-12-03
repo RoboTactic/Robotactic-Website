@@ -16,7 +16,7 @@ the visitor's progress in their own browser.
 
 | Path | Screen |
 | --- | --- |
-| `/arcade` | Hub: mascot, total stars, the three games, settings |
+| `/arcade` | Hub: the World Map. One path from the mascot past the three game buildings. Each building (its picture and its sign) links to that game's sheet. Also shows the total stars, sound and settings. |
 | `/arcade/robo-pairs` | Robo Pairs sheet: how to play, the three levels, stars and bests |
 | `/arcade/robo-pairs/trainee` (`engineer`, `expert`) | A round. A locked level explains how to unlock it. |
 | `/arcade/face-lab` | Face Lab sheet: how to play, the three levels, stars and bests |
@@ -35,6 +35,8 @@ services/               storage adapter, seeded rng, stopwatch, plurals, Web Aud
 state/                  the single store (useSyncExternalStore) and its React hooks
 hooks/                  game-screen hooks: clock, sound, media queries, settings shell
 components/             visual system: buttons, badges, stars, levels, dialog, mascot, cards
+components/ArcadeWorld/ the Hub's World Map: geometry of the three compositions (+ tests), the fitted world, signs
+components/ArcadeWorld/WorldArt.jsx  generated World Map art (do not edit by hand; see the file header)
 games/pairs/*.jsx       Robo Pairs screens (sheet, round, board, card, coach, dialogs)
 games/facelab/rules.js  Face Lab rules and the sealed scanner (+ tests: no leaks, indistinguishable answers, simulated players)
 games/facelab/*.jsx     Face Lab screens (sheet, round, scanner, part rows, history, coach, dialogs)
@@ -50,6 +52,34 @@ games/factory/DESIGN.md design notes and the product owner's decisions
 pages/                  Hub and the development placeholder page (unused since Phase 4: every game is playable)
 dev/                    the developer test tool (explicit developer mode only)
 ```
+
+## World Map (Hub)
+
+The Hub is a small world, approved as a design (revision 2) and QA-checked as a prototype on 2 December 2026.
+`components/ArcadeWorld/worldGeometry.js` holds the three compositions; the art is never mirrored, while text follows the language.
+
+| Layout | Screens | Size and fit |
+| --- | --- | --- |
+| **Wide** | Landscape screens | 1440 × 810. Up to 120 units of sky are cropped to fit the height, keeping the heading over the sky clear of the buildings. |
+| **Wide, short band** | Landscape screens under 600 px tall | Only the band from Robo Pairs' crown to the signs. The Hub's Arcade bar slims to 48 px and shows the stars. |
+| **Tall** | Portrait screens 600 px wide and over | 800 × 880, fitted under the heading, at most 960 px wide. |
+| **Trail** | Portrait phones | 390 × 1170, full width. Scrolling walks the path. |
+
+Fitting rules:
+- `ArcadeWorld.jsx` measures the real page before paint and sizes the world to the space under the site menu, Arcade bar and notices.
+- If the heading would reach a building, more sky is shown, or the heading moves above the world.
+- If signs would collide (very large text on a small screen), the next layout is used.
+- The mascot's bubble only repeats the links' text. It is left out if it would cover a building, a sign or a tap area, or hang below the mascot's dock.
+
+Signs hang under each building's door and overlap its base. On phones (the trail, the short band and narrow worlds) a sign is large next to its building, so it hangs from the doorstep line: doors and Robo Factory's belt stay in view.
+
+Accessibility:
+- Each building is one link (its painted shape plus its sign) named with the game, its stars, each level's state and the game's summary.
+- The keyboard order follows the path: Robo Factory, then Robo Pairs, then Face Lab.
+- Text is sized in rem, so it follows the browser's font size; level lights and icons are in em, so they grow with the text.
+- The mascot is the approved `Mascot` component, unchanged, resting on the art's dock.
+
+Progress, levels, routes and settings are read exactly as before.
 
 ## Saved progress
 
