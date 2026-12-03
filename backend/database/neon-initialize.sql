@@ -58,7 +58,7 @@ CREATE TABLE admin_users (
 ALTER TABLE admin_users ADD CONSTRAINT admin_users_login_name_check CHECK (login_name ~ '^[a-zA-Z0-9._-]{3,40}$');
 CREATE TABLE admin_user_permissions (
     user_id INTEGER NOT NULL REFERENCES admin_users(id) ON DELETE CASCADE,
-    scope VARCHAR(30) NOT NULL CHECK (scope IN ('competitions', 'teams', 'workshops', 'speakers', 'projects', 'announcements')),
+    scope VARCHAR(30) NOT NULL CHECK (scope IN ('competitions', 'teams', 'workshops', 'speakers', 'projects', 'announcements', 'visitor-analytics')),
     PRIMARY KEY (user_id, scope)
 );
 ALTER TABLE admin_users ENABLE ROW LEVEL SECURITY;
@@ -1293,6 +1293,62 @@ $seed$;
 
 INSERT INTO public.schema_migrations(name) VALUES ('010_team_structure.sql');
 
+-- Migration: 011_visitor_analytics.sql
+CREATE TABLE IF NOT EXISTS public.analytics_dedup (
+    page_key text NOT NULL CHECK (page_key IN ('/', '/contact', '/about', '/competitions', '/workshops', '/projects', '/team', '/timeline')),
+    page_browser_key text NOT NULL CHECK (page_browser_key ~ '^[0-9a-f]{64}$'),
+    last_counted_at timestamptz NOT NULL,
+    PRIMARY KEY (page_key, page_browser_key)
+);
+CREATE INDEX IF NOT EXISTS analytics_dedup_expiry_idx ON public.analytics_dedup (last_counted_at);
+
+CREATE TABLE IF NOT EXISTS public.analytics_visits (
+    bucket_start timestamptz NOT NULL,
+    page_key text NOT NULL CHECK (page_key IN ('/', '/contact', '/about', '/competitions', '/workshops', '/projects', '/team', '/timeline')),
+    source text NOT NULL CHECK (source IN ('tracked', 'search', 'referral', 'direct')),
+    device text NOT NULL CHECK (device IN ('mobile', 'tablet', 'desktop', 'unknown')),
+    browser text NOT NULL CHECK (browser IN ('chrome', 'safari', 'edge', 'firefox', 'samsung', 'opera', 'other')),
+    visits bigint NOT NULL CHECK (visits > 0),
+    PRIMARY KEY (bucket_start, page_key, source, device, browser)
+);
+CREATE INDEX IF NOT EXISTS analytics_visits_page_time_idx ON public.analytics_visits (page_key, bucket_start);
+
+CREATE TABLE IF NOT EXISTS public.analytics_coverage (
+    singleton boolean PRIMARY KEY CHECK (singleton),
+    started_at timestamptz,
+    started_bucket timestamptz,
+    pruned_through timestamptz,
+    CHECK ((started_at IS NULL) = (started_bucket IS NULL))
+);
+INSERT INTO public.analytics_coverage(singleton) VALUES (true) ON CONFLICT DO NOTHING;
+
+DO $analytics_privacy$
+DECLARE
+    table_name text;
+    restricted_role text;
+BEGIN
+    FOREACH table_name IN ARRAY ARRAY['analytics_dedup', 'analytics_visits', 'analytics_coverage'] LOOP
+        EXECUTE format('ALTER TABLE public.%I ENABLE ROW LEVEL SECURITY', table_name);
+        EXECUTE format('REVOKE ALL ON public.%I FROM PUBLIC', table_name);
+        FOREACH restricted_role IN ARRAY ARRAY['anon', 'authenticated'] LOOP
+            IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = restricted_role) THEN
+                EXECUTE format('REVOKE ALL ON public.%I FROM %I', table_name, restricted_role);
+            END IF;
+        END LOOP;
+    END LOOP;
+END
+$analytics_privacy$;
+
+INSERT INTO public.schema_migrations(name) VALUES ('011_visitor_analytics.sql');
+
+-- Migration: 012_visitor_analytics_permission.sql
+ALTER TABLE public.admin_user_permissions
+    DROP CONSTRAINT IF EXISTS admin_user_permissions_scope_check,
+    ADD CONSTRAINT admin_user_permissions_scope_check
+        CHECK (scope IN ('competitions', 'teams', 'workshops', 'speakers', 'projects', 'announcements', 'visitor-analytics'));
+
+INSERT INTO public.schema_migrations(name) VALUES ('012_visitor_analytics_permission.sql');
+
 -- Runtime login remains disabled until reviewed and a password is set privately.
 -- REVIEWED PROPOSAL ONLY. Run manually as the database administrator AFTER approval.
 -- No password, data changes, administrative role grants, or automatic migration hook.
@@ -1462,6 +1518,13 @@ GRANT SELECT ON TABLE public."sponsors" TO robotactic_app;
 
 GRANT SELECT ON TABLE public."faqs" TO robotactic_app;
 
+GRANT SELECT, DELETE ON TABLE public.analytics_dedup TO robotactic_app;
+GRANT INSERT (page_key, page_browser_key, last_counted_at), UPDATE (last_counted_at) ON TABLE public.analytics_dedup TO robotactic_app;
+GRANT SELECT, DELETE ON TABLE public.analytics_visits TO robotactic_app;
+GRANT INSERT (bucket_start, page_key, source, device, browser, visits), UPDATE (visits) ON TABLE public.analytics_visits TO robotactic_app;
+GRANT SELECT ON TABLE public.analytics_coverage TO robotactic_app;
+GRANT UPDATE (started_at, started_bucket, pruned_through) ON TABLE public.analytics_coverage TO robotactic_app;
+
 -- Identity columns do not need standalone sequence access for INSERT.
 -- For legacy SERIAL columns, grant USAGE only on their associated sequences.
 -- Never grant UPDATE (setval), SELECT, or privileges on every sequence.
@@ -1500,7 +1563,10 @@ BEGIN
         {"table":"project_categories","commands":["SELECT"],"insert":[]},
         {"table":"timeline_events","commands":["SELECT"],"insert":[]},
         {"table":"sponsors","commands":["SELECT"],"insert":[]},
-        {"table":"faqs","commands":["SELECT"],"insert":[]}
+        {"table":"faqs","commands":["SELECT"],"insert":[]},
+        {"table":"analytics_dedup","commands":["SELECT","INSERT","UPDATE","DELETE"],"insert":["page_key","page_browser_key","last_counted_at"]},
+        {"table":"analytics_visits","commands":["SELECT","INSERT","UPDATE","DELETE"],"insert":["bucket_start","page_key","source","device","browser","visits"]},
+        {"table":"analytics_coverage","commands":["SELECT","UPDATE"],"insert":[]}
     ]$matrix$::jsonb)
         AS m("table" text, commands text[], "insert" text[])
     LOOP

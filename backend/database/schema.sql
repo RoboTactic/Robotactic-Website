@@ -34,7 +34,7 @@ CREATE TABLE admin_users (
 ALTER TABLE admin_users ADD CONSTRAINT admin_users_login_name_check CHECK (login_name ~ '^[a-zA-Z0-9._-]{3,40}$');
 CREATE TABLE admin_user_permissions (
     user_id INTEGER NOT NULL REFERENCES admin_users(id) ON DELETE CASCADE,
-    scope VARCHAR(30) NOT NULL CHECK (scope IN ('competitions', 'teams', 'workshops', 'speakers', 'projects', 'announcements')),
+    scope VARCHAR(30) NOT NULL CHECK (scope IN ('competitions', 'teams', 'workshops', 'speakers', 'projects', 'announcements', 'visitor-analytics')),
     PRIMARY KEY (user_id, scope)
 );
 ALTER TABLE admin_users ENABLE ROW LEVEL SECURITY;

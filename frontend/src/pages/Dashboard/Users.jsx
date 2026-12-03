@@ -11,6 +11,7 @@ const labels = {
   speakers: ['المتحدثون', 'Speakers'],
   projects: ['المشاريع', 'Projects'],
   announcements: ['الإعلانات', 'Announcements'],
+  'visitor-analytics': ['مشاهدة تحليلات الزوار', 'View visitor analytics'],
 };
 const defaults = {
   super_admin: [],
@@ -78,7 +79,7 @@ export function UserEditor({ language, admin, notify, onSessionExpired }) {
   if (loading) return <p role="status">{tr('جارٍ تحميل المستخدم…', 'Loading user…', language)}</p>;
   if (id && !record) return <div className="dash-empty" role="alert"><p>{loadError || error || tr('تعذر تحميل المستخدم.', 'Could not load user.', language)}</p><Link className="dash-action" to="/dashboard/users">{tr('العودة إلى المستخدمين', 'Back to users', language)}</Link></div>;
   return <>
-    <header className="dash-heading"><div><h1>{tr(id ? 'تعديل المستخدم' : 'إضافة مستخدم', id ? 'Edit user' : 'Add user', language)}</h1><p>{tr('اختر الأقسام التي يستطيع هذا الحساب إدارتها.', 'Choose the sections this account can manage.', language)}</p></div></header>
+    <header className="dash-heading"><div><h1>{tr(id ? 'تعديل المستخدم' : 'إضافة مستخدم', id ? 'Edit user' : 'Add user', language)}</h1><p>{tr('اختر الصلاحيات المتاحة لهذا الحساب.', 'Choose the permissions for this account.', language)}</p></div></header>
     <Link className="dash-back" to="/dashboard/users">{tr('العودة إلى المستخدمين', 'Back to users', language)}</Link>
     <form className="dash-form" onSubmit={submit}>
       <div className="dash-form-grid">

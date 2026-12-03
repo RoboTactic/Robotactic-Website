@@ -6,7 +6,7 @@ const path = require("node:path");
 const net = require("node:net");
 const { randomBytes } = require("node:crypto");
 const { execFileSync } = require("node:child_process");
-const { Client } = require("../backend/node_modules/pg");
+const { Client, Pool } = require("../backend/node_modules/pg");
 const { auditRuntimeRole } = require("../backend/scripts/auditRuntimeRole");
 const { buildNeonInitialization } = require("../backend/scripts/prepareNeonDatabase");
 
@@ -15,6 +15,8 @@ const bin = process.env.PG_TEST_BIN || (process.platform === "win32" ? "C:/Progr
 const executable = name => path.join(bin, name + (process.platform === "win32" ? ".exe" : ""));
 const root = path.resolve(__dirname, "..");
 const readSql = name => fs.readFileSync(path.join(root, "backend/database", name), "utf8");
+const migrations = fs.readdirSync(path.join(root, "backend/database/migrations"))
+  .filter(name => /^\d+_[\w-]+\.sql$/.test(name)).sort();
 
 async function freePort() {
   const server = net.createServer();
@@ -46,6 +48,7 @@ test("runtime role grants are enforced by a disposable PostgreSQL database", { t
       CREATE TABLE auth.private_fixture(id integer);
       CREATE VIEW public.unapproved_fixture_view AS SELECT id FROM auth.private_fixture`);
     await client.query(readSql("schema.sql"));
+    for (const name of migrations) await client.query(readSql(`migrations/${name}`));
     await client.query(readSql("inspectRuntimeRole.sql"));
     const before = await snapshot(client);
     const missing = await auditRuntimeRole(client);
@@ -96,6 +99,15 @@ test("runtime role grants are enforced by a disposable PostgreSQL database", { t
       await client.query("REVOKE fixture_owner FROM robotactic_app");
     });
 
+    await t.test("analytics collection, reporting and retention use real PostgreSQL with the runtime role", async () => {
+      const { verifyAnalytics } = require("./visitor-analytics-fixture.cjs");
+      const pool = new Pool({ host: "127.0.0.1", port, user: "fixture_owner", password, database: "postgres",
+        options: "-c role=robotactic_app", max: 8 });
+      await pool.query("UPDATE public.public_section_visibility SET is_visible = (section_key = 'about') WHERE section_key IN ('about', 'workshops')");
+      try { await verifyAnalytics(pool, client); }
+      finally { await pool.end(); }
+    });
+
     await t.test("legacy SERIAL receives USAGE only while identity sequences stay private", async () => {
       await client.query(`ALTER TABLE public.event_team_members ALTER COLUMN id DROP IDENTITY;
         CREATE SEQUENCE public.event_team_members_serial_seq OWNED BY public.event_team_members.id;
@@ -142,7 +154,7 @@ test("runtime role grants are enforced by a disposable PostgreSQL database", { t
         assert.ok(report.memberships.some(m => m.parent === "robotactic_app" && m.member === "fixture_admin"));
         assert.ok(report.memberships.every(m => m.member !== "robotactic_app"));
         assert.equal((await neon.query("SELECT count(*)::int AS count FROM public.competitions")).rows[0].count, 3);
-        assert.equal((await neon.query("SELECT count(*)::int AS count FROM public.schema_migrations")).rows[0].count, 7);
+        assert.equal((await neon.query("SELECT count(*)::int AS count FROM public.schema_migrations")).rows[0].count, migrations.length);
         const beforeRetry = await snapshot(neon);
         await assert.rejects(neon.query(sql), { code: "P0001" });
         await neon.query("ROLLBACK");

@@ -1,5 +1,5 @@
-import { useEffect, useId, useRef, useState } from 'react';
-import { Link, Route, Routes, useNavigate, useParams } from 'react-router-dom';
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
+import { Link, Route, Routes, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { apiRequest } from '../../services/api/client';
 import { useDashboardData } from '../../services/api/useDashboardData';
 import Icon from '../../components/Icon/Icon';
@@ -33,6 +33,31 @@ const PLAIN = 'member';
 const peopleCount = (n, language) => tr([n === 1 ? 'عضو واحد' : n === 2 ? 'عضوان' : n <= 10 ? `${n} أعضاء` : `${n} عضوًا`, `${n} ${n === 1 ? 'person' : 'people'}`], language);
 const committeeCount = (n, language) => tr([n === 1 ? 'لجنة واحدة' : n === 2 ? 'لجنتان' : n <= 10 ? `${n} لجان` : `${n} لجنة`, `${n} ${n === 1 ? 'committee' : 'committees'}`], language);
 const headcount = (department) => department.committees.reduce((n, c) => n + c.members.length, 0);
+
+/* Name search across the whole team. Matching ignores case, Arabic diacritics and tatweel, and
+   common letter variants (أ/إ/آ → ا, ة → ه, ى → ي) so «احمد» finds «أحمد». */
+const normalize = (text) => String(text || '').toLocaleLowerCase()
+  .replace(/[ً-ْٰـ]/g, '')
+  .replace(/[أإآٱ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي')
+  .replace(/\s+/g, ' ').trim();
+function findPeople(tree, query) {
+  const needle = normalize(query);
+  if (!needle) return [];
+  const matches = (person) => normalize(`${person.name_ar} ${person.name_en}`).includes(needle);
+  const results = [];
+  for (const department of tree) {
+    for (const leader of department.leaders) {
+      if (matches(leader)) results.push({ key: `leader-${leader.id}`, person: leader, lead: true, department, committee: null, path: `${BASE}/${department.id}` });
+    }
+    for (const committee of department.committees) {
+      for (const member of committee.members) {
+        if (matches(member)) results.push({ key: `member-${member.id}`, person: member, lead: member.is_lead, department, committee, path: `${BASE}/${department.id}/committees/${committee.id}` });
+      }
+    }
+  }
+  return results;
+}
+const resultCount = (n, language) => tr([n === 0 ? 'لا نتائج' : n === 1 ? 'نتيجة واحدة' : n === 2 ? 'نتيجتان' : n <= 10 ? `${n} نتائج` : `${n} نتيجة`, `${n} ${n === 1 ? 'result' : 'results'}`], language);
 
 /* Shared write helper: one request at a time, the returned structure replaces the view. */
 function useTeamWriter({ language, notify, onSessionExpired, setData }) {
@@ -93,7 +118,7 @@ const presetOf = (record, presets, allowPlain) => {
 };
 
 /* Add or edit a person: a department leader (always titled) or a committee member. */
-function PersonForm({ language, kind, initial, busy, onSubmit, onCancel, submitLabel, keepOpen }) {
+function PersonForm({ language, kind, initial, busy, onSubmit, onCancel, submitLabel, keepOpen, autoFocus = false }) {
   const member = kind === 'member';
   const presets = member ? MEMBER_ROLES : LEADER_ROLES;
   const start = () => ({
@@ -104,6 +129,16 @@ function PersonForm({ language, kind, initial, busy, onSubmit, onCancel, submitL
   const [state, setState] = useState(start);
   const first = useRef(null);
   const set = (key) => (value) => setState((current) => ({ ...current, [key]: value }));
+  // Opened from the team search: bring the form into view and start on the name. Deferred one frame
+  // so it runs after the dashboard moves focus to the page heading on navigation.
+  useEffect(() => {
+    if (!autoFocus) return undefined;
+    const frame = requestAnimationFrame(() => {
+      first.current?.scrollIntoView({ block: 'center' });
+      first.current?.focus({ preventScroll: true });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [autoFocus]);
   async function submit(event) {
     event.preventDefault();
     const titled = !member || state.preset !== PLAIN;
@@ -188,7 +223,7 @@ function RowTools({ language, label, index, total, busy, onMove, onEdit, onDelet
 }
 
 /* One person row: role (when titled), name in the interface language, the other language beneath. */
-function PersonRow({ language, person, highlighted, children }) {
+function PersonRow({ language, person, highlighted, place, children }) {
   const name = pairOf(person, 'name');
   const role = person.role_ar ? pairOf(person, 'role') : null;
   const other = language === 'ar' ? 'en' : 'ar';
@@ -197,6 +232,7 @@ function PersonRow({ language, person, highlighted, children }) {
       {role && <span className="dash-team-person__role">{tr(role, language)}</span>}
       <strong className="dash-team-person__name">{tr(name, language)}</strong>
       <span className="dash-team-person__alt" lang={other} dir={other === 'ar' ? 'rtl' : 'ltr'}>{tr(name, other)}</span>
+      {place && <span className="dash-team-person__place">{place}</span>}
     </div>
     {children}
   </div>;
@@ -219,10 +255,49 @@ function Status({ error, busy, language }) {
   </>;
 }
 
+/* ── Team-wide name search ────────────────────────────────────────────── */
+function PeopleSearch({ language, query, setQuery }) {
+  const input = useRef(null);
+  return <div className="dash-search dash-team-search">
+    <label htmlFor="dash-team-search">{tr(['ابحث عن شخص في الفريق', 'Find a person on the team'], language)}</label>
+    <div className="dash-search-input">
+      <Icon name="search" size={20} />
+      <input ref={input} id="dash-team-search" type="search" value={query} onChange={(event) => setQuery(event.target.value)} maxLength="100" autoComplete="off"
+        placeholder={tr(['اكتب الاسم بالعربية أو الإنجليزية…', 'Type a name in Arabic or English…'], language)} />
+      {query && <button type="button" aria-label={tr(['مسح البحث', 'Clear search'], language)} onClick={() => { setQuery(''); input.current?.focus(); }}><Icon name="close" size={18} /></button>}
+    </div>
+  </div>;
+}
+
+/* Each result names where the person sits (department › committee) and opens their edit form there. */
+function PeopleResults({ language, results }) {
+  if (!results.length) return <div className="dash-empty dash-empty--records"><Icon name="search" size={32} /><h2>{tr(['لا يوجد شخص بهذا الاسم.', 'No one on the team matches that name.'], language)}</h2><p>{tr(['جرّب جزءًا من الاسم أو اكتبه باللغة الأخرى.', 'Try part of the name, or type it in the other language.'], language)}</p></div>;
+  return <ol className="dash-team-list dash-team-results">{results.map(({ key, person, lead, department, committee, path }) => {
+    const label = tr(pairOf(person, 'name'), language);
+    const place = <>
+      <Icon name={department.icon} size={16} />
+      <Link className="dash-team-link" to={`${BASE}/${department.id}`}>{tr(pairOf(department, 'name'), language)}</Link>
+      <span className="dash-team-person__sep" aria-hidden="true">›</span>
+      {committee
+        ? <Link className="dash-team-link" to={path}>{tr(pairOf(committee, 'name'), language)}</Link>
+        : <span>{tr(['قادة القسم', 'Department leaders'], language)}</span>}
+    </>;
+    return <li key={key}>
+      <PersonRow language={language} person={person} highlighted={lead} place={place}>
+        <div className="dash-team-tools">
+          <Link className="dash-action dash-action--edit" to={path} state={{ focus: key }}>{tr(['تعديل', 'Edit'], language)}<span className="dash-visually-hidden">: {label}</span></Link>
+        </div>
+      </PersonRow>
+    </li>;
+  })}</ol>;
+}
+
 /* ── Departments overview ─────────────────────────────────────────────── */
-function DepartmentsView({ language, tree, writer }) {
+function DepartmentsView({ language, tree, writer, query, setQuery }) {
   const [adding, setAdding] = useState(false);
   const { busy, error, write } = writer;
+  const searching = Boolean(normalize(query));
+  const results = useMemo(() => findPeople(tree, query), [tree, query]);
   async function remove(department) {
     const name = tr(pairOf(department, 'name'), language);
     const people = headcount(department) + department.leaders.length;
@@ -230,6 +305,12 @@ function DepartmentsView({ language, tree, writer }) {
     await write('DELETE', `/departments/${department.id}`, null, ['تم حذف القسم.', 'Department deleted.']);
   }
   return <>
+    {tree.length > 0 && <PeopleSearch {...{ language, query, setQuery }} />}
+    <p className="dash-visually-hidden" role="status">{searching ? resultCount(results.length, language) : ''}</p>
+    {searching ? <>
+      <p className="dash-result-count" aria-hidden="true">{resultCount(results.length, language)}</p>
+      <PeopleResults language={language} results={results} />
+    </> : <>
     <div className="dash-team-toolbar">
       <p className="dash-result-count">{committeeCount(tree.reduce((n, d) => n + d.committees.filter((c) => !c.is_general).length, 0), language)} · {peopleCount(tree.reduce((n, d) => n + headcount(d) + d.leaders.length, 0), language)}</p>
       {!adding && <button type="button" className="dash-action dash-action--primary" onClick={() => setAdding(true)}><span aria-hidden="true">+</span> {tr(['إضافة قسم', 'Add department'], language)}</button>}
@@ -260,6 +341,7 @@ function DepartmentsView({ language, tree, writer }) {
           </div>
         </li>;
       })}</ol>}
+    </>}
   </>;
 }
 
@@ -267,11 +349,13 @@ function DepartmentsView({ language, tree, writer }) {
 function DepartmentView({ language, tree, writer }) {
   const { departmentId } = useParams();
   const navigate = useNavigate();
+  const focus = useLocation().state?.focus ?? null;
   const department = tree.find((item) => String(item.id) === departmentId);
-  const [editing, setEditing] = useState(null);
+  const [editing, setEditing] = useState(focus);
   const [adding, setAdding] = useState(null);
   const { busy, error, write } = writer;
-  useEffect(() => { setEditing(null); setAdding(null); }, [departmentId]);
+  // A search result opens this page with that leader's edit form already open.
+  useEffect(() => { setEditing(focus); setAdding(null); }, [departmentId, focus]);
   if (!department) return <NotFound language={language} />;
   const name = tr(pairOf(department, 'name'), language);
   const toggle = (key) => setEditing((current) => (current === key ? null : key));
@@ -311,7 +395,7 @@ function DepartmentView({ language, tree, writer }) {
                 onMove={(direction) => write('POST', `/leaders/${leader.id}/move`, { direction })}
                 onDelete={() => { if (window.confirm(tr([`حذف «${label}» من قادة القسم؟`, `Remove “${label}” from the department leaders?`], language))) write('DELETE', `/leaders/${leader.id}`, null, ['تم حذف القائد.', 'Leader removed.']); }} />
             </PersonRow>
-            {editing === key && <div className="dash-team-inline"><PersonForm language={language} kind="leader" initial={leader} busy={busy} submitLabel={tr(['حفظ', 'Save'], language)} onCancel={() => setEditing(null)}
+            {editing === key && <div className="dash-team-inline"><PersonForm language={language} kind="leader" initial={leader} busy={busy} autoFocus={key === focus} submitLabel={tr(['حفظ', 'Save'], language)} onCancel={() => setEditing(null)}
               onSubmit={async (payload) => { const saved = await write('PATCH', `/leaders/${leader.id}`, payload, ['تم حفظ القائد.', 'Leader saved.']); if (saved) setEditing(null); return saved; }} /></div>}
           </li>;
         })}</ol> : <p className="dash-secondary">{tr(['لم يُضف قادة بعد.', 'No leaders added yet.'], language)}</p>}
@@ -355,10 +439,12 @@ function CommitteeView({ language, tree, writer }) {
   const navigate = useNavigate();
   const department = tree.find((item) => String(item.id) === departmentId);
   const committee = department?.committees.find((item) => String(item.id) === committeeId);
-  const [editing, setEditing] = useState(null);
+  const focus = useLocation().state?.focus ?? null;
+  const [editing, setEditing] = useState(focus);
   const [query, setQuery] = useState('');
   const { busy, error, write } = writer;
-  useEffect(() => { setEditing(null); setQuery(''); }, [committeeId]);
+  // A search result opens this page with that member's edit form already open.
+  useEffect(() => { setEditing(focus); setQuery(''); }, [committeeId, focus]);
   if (!committee) return <NotFound language={language} back={department ? `${BASE}/${department.id}` : BASE} />;
   const name = tr(pairOf(committee, 'name'), language);
   const departmentPath = `${BASE}/${department.id}`;
@@ -391,7 +477,7 @@ function CommitteeView({ language, tree, writer }) {
                 onMove={(direction) => write('POST', `/members/${member.id}/move`, { direction })}
                 onDelete={() => { if (window.confirm(tr([`حذف «${label}» من ${name}؟`, `Remove “${label}” from ${name}?`], language))) write('DELETE', `/members/${member.id}`, null, ['تم حذف العضو.', 'Member removed.']); }} />
             </PersonRow>
-            {editing === key && <div className="dash-team-inline"><PersonForm language={language} kind="member" initial={member} busy={busy} submitLabel={tr(['حفظ', 'Save'], language)} onCancel={() => setEditing(null)}
+            {editing === key && <div className="dash-team-inline"><PersonForm language={language} kind="member" initial={member} busy={busy} autoFocus={key === focus} submitLabel={tr(['حفظ', 'Save'], language)} onCancel={() => setEditing(null)}
               onSubmit={async (payload) => { const saved = await write('PATCH', `/members/${member.id}`, payload, ['تم حفظ العضو.', 'Member saved.']); if (saved) setEditing(null); return saved; }} /></div>}
           </li>;
         })}</ol> : <p className="dash-secondary" role="status">{tr(['لا توجد نتائج مطابقة.', 'No matching members.'], language)}</p>)
@@ -417,12 +503,14 @@ function NotFound({ language, back = BASE }) {
 export default function TeamManager({ language, admin, notify, onSessionExpired }) {
   const { data: tree, failure, reload, setData } = useDashboardData(admin.role_code === 'super_admin' ? API : null, onSessionExpired);
   const writer = useTeamWriter({ language, notify, onSessionExpired, setData });
+  // Kept here, not in the URL, so the search survives opening a result and coming back.
+  const [query, setQuery] = useState('');
   const loadError = failure ? messageForError(failure, language) : '';
   const body = !tree
     ? (loadError ? <div className="dash-empty" role="alert"><p>{loadError}</p><button type="button" className="dash-action" onClick={reload}>{tr(['إعادة المحاولة', 'Retry'], language)}</button></div>
       : <p role="status">{tr(['جارٍ تحميل الفريق…', 'Loading the team…'], language)}</p>)
     : <Routes>
-      <Route index element={<DepartmentsView {...{ language, tree, writer }} />} />
+      <Route index element={<DepartmentsView {...{ language, tree, writer, query, setQuery }} />} />
       <Route path=":departmentId" element={<DepartmentView {...{ language, tree, writer }} />} />
       <Route path=":departmentId/committees/:committeeId" element={<CommitteeView {...{ language, tree, writer }} />} />
       <Route path="*" element={<NotFound language={language} />} />

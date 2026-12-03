@@ -132,6 +132,13 @@ GRANT SELECT ON TABLE public."sponsors" TO robotactic_app;
 
 GRANT SELECT ON TABLE public."faqs" TO robotactic_app;
 
+GRANT SELECT, DELETE ON TABLE public.analytics_dedup TO robotactic_app;
+GRANT INSERT (page_key, page_browser_key, last_counted_at), UPDATE (last_counted_at) ON TABLE public.analytics_dedup TO robotactic_app;
+GRANT SELECT, DELETE ON TABLE public.analytics_visits TO robotactic_app;
+GRANT INSERT (bucket_start, page_key, source, device, browser, visits), UPDATE (visits) ON TABLE public.analytics_visits TO robotactic_app;
+GRANT SELECT ON TABLE public.analytics_coverage TO robotactic_app;
+GRANT UPDATE (started_at, started_bucket, pruned_through) ON TABLE public.analytics_coverage TO robotactic_app;
+
 -- Identity columns do not need standalone sequence access for INSERT.
 -- For legacy SERIAL columns, grant USAGE only on their associated sequences.
 -- Never grant UPDATE (setval), SELECT, or privileges on every sequence.
@@ -170,7 +177,10 @@ BEGIN
         {"table":"project_categories","commands":["SELECT"],"insert":[]},
         {"table":"timeline_events","commands":["SELECT"],"insert":[]},
         {"table":"sponsors","commands":["SELECT"],"insert":[]},
-        {"table":"faqs","commands":["SELECT"],"insert":[]}
+        {"table":"faqs","commands":["SELECT"],"insert":[]},
+        {"table":"analytics_dedup","commands":["SELECT","INSERT","UPDATE","DELETE"],"insert":["page_key","page_browser_key","last_counted_at"]},
+        {"table":"analytics_visits","commands":["SELECT","INSERT","UPDATE","DELETE"],"insert":["bucket_start","page_key","source","device","browser","visits"]},
+        {"table":"analytics_coverage","commands":["SELECT","UPDATE"],"insert":[]}
     ]$matrix$::jsonb)
         AS m("table" text, commands text[], "insert" text[])
     LOOP

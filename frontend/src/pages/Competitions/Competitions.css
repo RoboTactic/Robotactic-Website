@@ -33,6 +33,16 @@
   font-size: 17px; font-weight: 500; line-height: 32px;
 }
 .competitions-hero p + p { margin-block-start: 12px; }
+.competitions-hero__telegram {
+  display: inline-flex; align-items: center; gap: 8px; min-block-size: 44px; max-inline-size: 100%;
+  margin-block-start: 16px; margin-block-end: 6px; padding-block: 8px; padding-inline: 14px;
+  border: 1px solid var(--color-border-brand); border-radius: var(--radius-md);
+  background: var(--color-surface-card); color: var(--color-text-accent); font-size: 15px; font-weight: 600;
+  line-height: 1.5; overflow-wrap: anywhere;
+}
+.competitions-hero__telegram svg { flex: none; }
+.competitions-hero__telegram:hover { background: var(--color-surface-brand-band); }
+.competitions-hero__telegram:focus-visible { outline: 2px solid var(--color-border-focus); outline-offset: 3px; }
 
 .competitions-tracks { padding-block: 32px 72px; }
 .competitions-grid { display: grid; grid-template-columns: 1fr; gap: 16px; align-items: stretch; }

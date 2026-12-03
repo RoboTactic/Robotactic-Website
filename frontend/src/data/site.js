@@ -42,6 +42,7 @@ export const contact = {
     { key: 'linkedin', icon: 'linkedin', label: ['LinkedIn', 'LinkedIn'], href: 'https://www.linkedin.com/company/robotactic-sa/' },
     { key: 'x', icon: 'x', label: ['X', 'X'], href: 'https://x.com/RoboTactic_SA' },
     { key: 'whatsapp', icon: 'whatsapp', label: ['قناة واتساب', 'WhatsApp Channel'], href: 'https://whatsapp.com/channel/0029Vb8eYZ947XeGs7abwJ3B' },
+    { key: 'telegram', icon: 'telegram', label: ['قناة أخبار RoboTactic على تيليجرام', 'RoboTactic News on Telegram'], href: 'https://t.me/Robotactic' },
     { key: 'tiktok', icon: 'tiktok', label: ['TikTok', 'TikTok'], href: 'https://www.tiktok.com/@robotactic_sa' },
   ],
 };

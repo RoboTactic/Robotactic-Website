@@ -1,4 +1,5 @@
 require("dotenv").config();
+const { loadAnalyticsConfig } = require("./visitorAnalytics");
 
 const port = Number(process.env.PORT || 3000);
 
@@ -25,4 +26,5 @@ module.exports = {
   authTokenSecret,
   supabaseUrl: process.env.SUPABASE_URL,
   supabaseSecretKey: process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY,
+  analytics: loadAnalyticsConfig(process.env),
 };

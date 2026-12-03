@@ -19,13 +19,14 @@ const { createSectionVisibilityController } = require("../controllers/sectionVis
 const { requirePublicSection } = require("../middleware/requirePublicSection");
 const { createEventSettingsController } = require("../controllers/eventSettingsController");
 const { createTeamStructureController } = require("../controllers/teamStructureController");
+const { createVisitorAnalyticsController } = require("../controllers/visitorAnalyticsController");
 
 const CONTENT_SCOPES = {
   competitions: "competitions", teams: "teams", workshops: "workshops",
   projects: "projects", announcements: "announcements", "team-members": "team-members",
 };
 
-function createApiRoutes({ pool, authTokenSecret, corsOrigins, isProduction, storage }) {
+function createApiRoutes({ pool, authTokenSecret, corsOrigins, isProduction, storage, analytics }) {
   const router = express.Router();
   const publicRouter = express.Router();
   const adminRouter = express.Router();
@@ -44,6 +45,7 @@ function createApiRoutes({ pool, authTokenSecret, corsOrigins, isProduction, sto
   const authController = createAuthController({ pool, tokenSecret: authTokenSecret, isProduction });
   const requireAuth = authenticate({ pool, tokenSecret: authTokenSecret, isProduction });
   const checkOrigin = requireTrustedOrigin(corsOrigins);
+  const visitorAnalytics = createVisitorAnalyticsController(pool, analytics, authTokenSecret);
 
   router.use("/health", healthRoutes);
 
@@ -59,6 +61,7 @@ function createApiRoutes({ pool, authTokenSecret, corsOrigins, isProduction, sto
   publicRouter.get("/timeline-events", requirePublicSection(pool, "timeline"), publicController.timelineEvents);
   publicRouter.get("/sponsors", publicController.sponsors);
   publicRouter.get("/faqs", publicController.faqs);
+  publicRouter.post("/analytics/visits", checkOrigin, visitorAnalytics.visit);
   router.use("/public", publicRouter);
 
   authRouter.get("/login-options", authController.loginOptions);
@@ -73,6 +76,7 @@ function createApiRoutes({ pool, authTokenSecret, corsOrigins, isProduction, sto
   adminRouter.use(invalidatePublicContent(pool));
 
   adminRouter.get("/stats", authorize("dashboard"), statsController.get);
+  adminRouter.get("/visitor-analytics", authorize("visitor-analytics"), visitorAnalytics.report);
   adminRouter.get("/section-visibility", authorize("dashboard"), visibilityController.get);
   adminRouter.patch("/section-visibility/:section", authorize("dashboard"), visibilityController.update);
   adminRouter.get("/site-settings", authorize("site-visibility"), eventSettingsController.getStart);

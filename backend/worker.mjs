@@ -2,9 +2,27 @@ import { AsyncLocalStorage } from "node:async_hooks";
 import { httpServerHandler } from "cloudflare:node";
 import pg from "pg";
 import appModule from "./app.js";
+import analyticsModule from "./config/visitorAnalytics.js";
+import analyticsRepository from "./database/visitorAnalyticsRepository.js";
+
+const { loadAnalyticsConfig, collectionPath, networkKey, isPath } = analyticsModule;
 
 const scope = new AsyncLocalStorage();
 let handler;
+let analyticsSettings;
+
+function settingsForAnalytics(env) {
+  if (analyticsSettings === undefined) analyticsSettings = loadAnalyticsConfig(env);
+  return analyticsSettings;
+}
+
+function createPool(env) {
+  const pool = new pg.Pool({ connectionString: env.HYPERDRIVE.connectionString, max: 5,
+    connectionTimeoutMillis: 5000, idleTimeoutMillis: 1000 });
+  pool.on("error", error => console.error(JSON.stringify({ event: "database_connection_error",
+    code: typeof error?.code === "string" ? error.code.slice(0, 40) : undefined })));
+  return pool;
+}
 
 function apiHandler(env) {
   if (handler) return handler;
@@ -18,6 +36,8 @@ function apiHandler(env) {
   const app = appModule.createApp({
     getPool: () => scope.getStore().pool,
     getClientIp: () => scope.getStore().clientIp,
+    analytics: settingsForAnalytics(env),
+    analyticsEdgeLimited: true,
     authTokenSecret: env.AUTH_TOKEN_SECRET,
     corsOrigins: origins,
     nodeEnv: "production",
@@ -44,12 +64,25 @@ function apiError(status, message) {
 export default {
   async fetch(request, env, ctx) {
     const { pathname } = new URL(request.url);
-    if (pathname !== "/api" && !pathname.startsWith("/api/")) return env.ASSETS.fetch(request);
+    const analyticsVisit = request.method === "POST" && isPath(pathname, collectionPath);
     let pool;
     try {
+      if (pathname !== "/api" && !pathname.startsWith("/api/")) {
+        return await env.ASSETS.fetch(request);
+      }
       if (!env.HYPERDRIVE?.connectionString) return apiError(503, "Service temporarily unavailable.");
       const handle = apiHandler(env);
       const clientIp = request.headers.get("CF-Connecting-IP") || "unknown";
+      if (analyticsVisit) {
+        if (!env.ANALYTICS_NETWORK_LIMITER || !env.ANALYTICS_GLOBAL_LIMITER) {
+          return apiError(503, "Service temporarily unavailable.");
+        }
+        const key = networkKey(clientIp, env.AUTH_TOKEN_SECRET);
+        if (!(await env.ANALYTICS_NETWORK_LIMITER.limit({ key })).success
+          || !(await env.ANALYTICS_GLOBAL_LIMITER.limit({ key: "visits" })).success) {
+          return apiError(429, "Too many requests. Try again later.");
+        }
+      }
       const limiter = request.method === "POST" && /^\/api\/auth\/login\/?$/i.test(pathname)
         ? env.LOGIN_RATE_LIMITER
         : /^\/api\/admin(?:\/|$)/i.test(pathname) && ["POST", "PUT", "PATCH", "DELETE"].includes(request.method)
@@ -60,10 +93,7 @@ export default {
         if (!(await limiter.limit({ key })).success) return apiError(429, "Too many requests. Try again later.");
       }
       // Hyperdrive maintains the remote connection pool; JS sockets remain request-local.
-      pool = new pg.Pool({ connectionString: env.HYPERDRIVE.connectionString, max: 5,
-        connectionTimeoutMillis: 5000, idleTimeoutMillis: 1000 });
-      pool.on("error", error => console.error(JSON.stringify({ event: "database_connection_error",
-        code: typeof error?.code === "string" ? error.code.slice(0, 40) : undefined })));
+      pool = createPool(env);
       return await scope.run({ pool, clientIp }, () => handle.fetch(request, env, ctx));
     } catch {
       console.error(JSON.stringify({ event: "api_request_failed" }));
@@ -73,5 +103,12 @@ export default {
         console.error(JSON.stringify({ event: "database_cleanup_failed" }));
       }));
     }
+  },
+  async scheduled(_controller, env) {
+    const settings = settingsForAnalytics(env);
+    if (!settings) return;
+    const pool = createPool(env);
+    try { await analyticsRepository.cleanup(pool, settings); }
+    finally { await pool.end(); }
   },
 };
