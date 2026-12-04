@@ -83,6 +83,7 @@ function createApiRoutes({ pool, authTokenSecret, corsOrigins, isProduction, sto
   adminRouter.patch("/site-settings/event-start", authorize("site-visibility"), eventSettingsController.updateStart);
   adminRouter.get("/lookups/workshops", authorize("speakers"), lookupController.workshops);
   adminRouter.get("/lookups/competitions", authorize("teams"), lookupController.competitions);
+  adminRouter.get("/lookups/project-categories", authorize("projects"), lookupController.projectCategories);
 
   adminRouter.post("/images/:resource", (request, _response, next) => {
     if (!["competitions", "workshops", "projects", "announcements", "about", "team-members"].includes(request.params.resource)) {
