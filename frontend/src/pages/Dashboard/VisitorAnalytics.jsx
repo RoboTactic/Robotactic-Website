@@ -1,6 +1,7 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import LoadingScreen from '../../components/LoadingScreen/LoadingScreen';
 import { getAdmin } from '../../services/api/client';
+import TrackedShareLinks from './TrackedShareLinks';
 import './VisitorAnalytics.css';
 
 const labels = {
@@ -21,7 +22,7 @@ const names = {
   browser: { chrome: ['كروم', 'Chrome'], safari: ['سفاري', 'Safari'], edge: ['إيدج', 'Edge'],
     firefox: ['فايرفوكس', 'Firefox'], samsung: ['سامسونج إنترنت', 'Samsung Internet'], opera: ['أوبرا', 'Opera'],
     other: ['أخرى', 'Other'] },
-  page: { '/': ['الرئيسية', 'Home'], '/about': ['من نحن', 'About us'], '/contact': ['التواصل والأسئلة الشائعة', 'Contact & FAQ'],
+  page: { '/': ['الرئيسية', 'Home'], '/about': ['من نحن', 'About us'], '/contact': ['تواصل معنا', 'Contact Us'],
     '/competitions': ['المسابقات', 'Competitions'], '/workshops': ['ورش العمل', 'Workshops'],
     '/projects': ['معرض المشاريع', 'Project showcase'], '/team': ['الفريق', 'Team'], '/timeline': ['الجدول الزمني', 'Timeline'] },
 };
@@ -271,5 +272,7 @@ export default function VisitorAnalytics({ language, onSessionExpired }) {
       </div>
       <PrintedDaily points={report.daily} f={f} />
     </>}
+    {/* Dashboard-only: the tracked share link generator (not shown to accounts refused by the server). */}
+    {failure !== 403 && <TrackedShareLinks t={f.t} pageNames={names.page} />}
   </div>;
 }

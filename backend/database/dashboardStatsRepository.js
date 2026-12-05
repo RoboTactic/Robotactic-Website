@@ -4,10 +4,10 @@ const TABLES = Object.freeze({
   projects: "projects",
   announcements: "announcements",
   teams: "competition_teams",
-  speakers: "speakers",
   users: "admin_users",
   about: "about_page",
   team: "team_committee_members",
+  sponsors: "sponsors",
 });
 
 async function counts(pool, resources) {

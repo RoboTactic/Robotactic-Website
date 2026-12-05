@@ -29,9 +29,9 @@ async function getWorkshops(pool) {
            w.is_featured, w.featured_order, COALESCE(public_speakers.names, '[]'::json) AS speakers
     FROM workshops w
     LEFT JOIN LATERAL (
-      SELECT json_agg(s.full_name ORDER BY s.full_name, s.id) AS names
-      FROM workshop_speakers ws JOIN speakers s ON s.id = ws.speaker_id
-      WHERE ws.workshop_id = w.id AND ws.is_public = TRUE
+      SELECT json_agg(p.name ORDER BY p.display_order, p.id) AS names
+      FROM workshop_presenters p
+      WHERE p.workshop_id = w.id AND p.is_public = TRUE
     ) public_speakers ON TRUE
     WHERE w.status = 'published' ORDER BY w.start_at ASC, w.id ASC
   `);
@@ -81,8 +81,9 @@ async function getTimelineEvents(pool, currentOnly = false) {
 
 async function getSponsors(pool) {
   const { rows } = await pool.query(`
-    SELECT id, name, description_ar, description_en, logo_url, sponsor_type, level, website_url, display_order
-    FROM sponsors WHERE is_active = TRUE ORDER BY display_order ASC NULLS LAST, id ASC
+    SELECT id, name_ar, name_en, description_ar, description_en, logo_url, website_url, category,
+      sponsorship_tier_ar, sponsorship_tier_en, display_order, is_featured, is_demo
+    FROM sponsors WHERE is_published = TRUE ORDER BY display_order ASC NULLS LAST, id ASC
   `);
   return rows;
 }

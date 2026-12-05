@@ -1,63 +1,45 @@
+/* Footer: quick contact icons, one prominent button (Website Committee) and the copyright. Logical properties, so it mirrors between Arabic (RTL) and English (LTR). */
 .footer { background: var(--color-surface-footer); border-block-start: 1px solid var(--color-border-subtle); }
-.footer__inner { display: grid; justify-items: center; gap: 16px; padding-block: 24px; text-align: center; }
-.footer__contact-link { display: inline-flex; align-items: center; justify-content: center; min-block-size: 44px; padding: 10px 18px; border: 1px solid var(--color-border-brand); border-radius: var(--radius-md); color: var(--color-text-accent); }
-.footer__contact-link:hover { background: var(--color-surface-card); }
-.footer__contact-link:focus-visible { outline: 2px solid var(--color-border-focus); outline-offset: 3px; }
-.footer__links, .footer__share { display: grid; justify-items: start; gap: 8px; min-inline-size: 0; }
-.footer__share button { background: transparent; font: inherit; cursor: pointer; }
-.footer__share label { display: grid; gap: 4px; max-inline-size: 100%; }
-.footer__share input { min-inline-size: 0; inline-size: 100%; min-block-size: 44px; }
-.footer__bottom { display: flex; flex-direction: column-reverse; align-items: center; gap: 12px; }
+.footer__inner { display: grid; justify-items: center; gap: 12px; padding-block: 24px 20px; text-align: center; }
+
+/* Get in Touch: a small title and one row of icon links (44px targets, never wraps: 5 x 44 + gaps). */
+.footer__touch { display: grid; justify-items: center; gap: 10px; min-inline-size: 0; }
+.footer__touch-title { margin: 0; font: 600 14px/20px var(--font-arabic); color: var(--color-text-primary); }
+.footer__touch-title:lang(en) { font-family: var(--font-latin); }
+.footer__channels { display: flex; align-items: center; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.footer__channel {
+  display: grid; place-items: center; inline-size: 44px; block-size: 44px; border-radius: var(--radius-md);
+  background: rgb(255 255 255 / .04); color: var(--color-text-secondary);
+  transition: color 160ms ease, background-color 160ms ease, transform 160ms cubic-bezier(.23, 1, .32, 1);
+}
+.footer__channel:active { transform: scale(.96); }
+.footer__channel:focus-visible { outline: 2px solid var(--color-border-focus); outline-offset: 2px; color: var(--color-text-accent); }
+
 .footer__copyright { color: var(--color-text-muted); }
-.footer__credits {
-  position: relative; display: inline-flex; align-items: center; justify-content: center; gap: 12px;
-  max-inline-size: 100%; min-block-size: 54px; padding-block: 8px;
-  padding-inline: 10px 16px; border: 1px solid var(--color-brand-primary); border-radius: 14px;
-  background: linear-gradient(135deg, rgb(22 166 106 / .18), rgb(22 166 106 / .04)), var(--color-surface-sunken);
-  color: var(--color-text-primary); cursor: pointer;
-  box-shadow: inset 0 1px 0 rgb(182 242 58 / .1), 0 4px 18px rgb(0 0 0 / .12);
-  transition: border-color 180ms ease, box-shadow 180ms ease;
+
+/* Website Committee: the footer's one button, outlined in brand green with its icon. */
+.footer__committee {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-block-size: 44px; padding: 10px 18px;
+  border: 1px solid var(--color-border-brand); border-radius: var(--radius-md); background: transparent;
+  color: var(--color-text-accent); font: inherit; cursor: pointer;
 }
-.footer__credits::before {
-  content: ''; position: absolute; inset-block-start: -1px; inset-inline: 22px; block-size: 1px;
-  background: linear-gradient(90deg, transparent, var(--color-brand-accent), transparent); pointer-events: none;
-}
-.footer__credits-chip {
-  display: inline-grid; place-items: center; flex: none; inline-size: 36px; block-size: 36px;
-  border: 1px solid rgb(22 166 106 / .4); border-radius: 8px;
-  background: rgb(22 166 106 / .12); color: var(--color-text-accent);
-}
-.footer__credits-label { min-inline-size: 0; font-weight: 600; overflow-wrap: anywhere; }
-.footer__credits-trace {
-  position: relative; flex: none; inline-size: 26px; block-size: 20px; color: var(--color-brand-primary);
-  background:
-    linear-gradient(currentColor, currentColor) 0 4px / 18px 1px no-repeat,
-    linear-gradient(currentColor, currentColor) 0 10px / 26px 1px no-repeat,
-    linear-gradient(currentColor, currentColor) 0 16px / 12px 1px no-repeat;
-}
-.footer__credits-trace::before, .footer__credits-trace::after {
-  content: ''; position: absolute; inline-size: 5px; block-size: 5px;
-  border: 1px solid currentColor; border-radius: 50%; background: var(--color-surface-sunken);
-}
-.footer__credits-trace::before { inset-block-start: 2px; inset-inline-start: 16px; }
-.footer__credits-trace::after { inset-block-end: 1px; inset-inline-start: 10px; }
-.footer__credits:dir(rtl) .footer__credits-trace { transform: scaleX(-1); direction: ltr; }
-.footer__credits:focus-visible { outline: 2px solid var(--color-brand-accent); outline-offset: 3px; }
-.footer__credits:active { border-color: var(--color-brand-accent); }
-@media (hover: hover) {
-  .footer__credits:hover {
-    border-color: var(--color-brand-accent);
-    box-shadow: inset 0 1px 0 rgb(182 242 58 / .18), 0 0 22px rgb(22 166 106 / .18);
-  }
+.footer__committee svg { flex: none; }
+.footer__committee:focus-visible { outline: 2px solid var(--color-border-focus); outline-offset: 3px; }
+
+@media (hover: hover) and (pointer: fine) {
+  .footer__channel:hover { background: rgb(182 242 58 / .1); color: var(--color-text-accent); }
+  .footer__committee:hover { background: var(--color-surface-card); }
 }
 @media (prefers-reduced-motion: reduce) {
-  .footer__credits { transition: none; }
+  .footer__channel { transition: none; }
+  .footer__channel:active { transform: none; }
 }
 
+/* Wide: one row. Get in Touch at the inline start, the copyright in the true centre, the Website
+   Committee button at the inline end. (Phones: stacked and centred, with the copyright last.) */
 @media (min-width: 768px) {
-  .footer__inner { grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 24px; text-align: start; }
-  .footer__contact-link { justify-self: start; }
-  .footer__bottom { display: contents; }
-  .footer__copyright { white-space: nowrap; }
-  .footer__credits { justify-self: end; }
+  .footer__inner { grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 24px; padding-block: 18px; text-align: start; }
+  .footer__touch { grid-column: 1; grid-row: 1; justify-self: start; display: flex; align-items: center; gap: 16px; }
+  .footer__copyright { grid-column: 2; grid-row: 1; white-space: nowrap; }
+  .footer__committee { grid-column: 3; grid-row: 1; justify-self: end; }
 }

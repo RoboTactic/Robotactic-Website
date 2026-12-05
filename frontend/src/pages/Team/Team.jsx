@@ -4,6 +4,7 @@ import Icon from '../../components/Icon/Icon';
 import circuitPattern from '../Workshops/assets/circuit-pattern.svg';
 import TeamCircuit from './TeamCircuit';
 import DepartmentMembers from './DepartmentMembers';
+import WebsiteCommittee from './WebsiteCommittee';
 import ApiState from '../../components/ApiState/ApiState';
 import { ROLES, committeeCount, isPrimaryLeader, leadershipTiers, presentTeam } from '../../data/team';
 import { useLanguage } from '../../services/api/publicContentLanguage';
@@ -16,6 +17,8 @@ import './Team.css';
   (Director → Co-Directors → General Management) that feeds seven department nodes.
   Leadership comes from data/team.js; departments and committees from the dashboard via
   GET /api/public/team. TeamCircuit draws the connectors from the real layout.
+  The Website Committee (data/team.js) follows as an independent block with its own small chart
+  (General Manager → two co-leads → shared members group); the trunk does not reach it.
 */
 const AR_COUNTS = ['', '', '', 'ثلاثة', 'أربعة', 'خمسة', 'ستة', 'سبعة', 'ثمانية', 'تسعة', 'عشرة'];
 const EN_COUNTS = ['', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten'];
@@ -113,6 +116,8 @@ export default function Team() {
       </section>
 
       <DepartmentMembers dept={openDept} onClose={() => setOpenDept(null)} />
+
+      <WebsiteCommittee />
 
       <section className="container team-section team-section--closing" aria-labelledby="team-closing-title">
         <div className="team-closing">

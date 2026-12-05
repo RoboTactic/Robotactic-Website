@@ -75,12 +75,54 @@ test('visibility changes require authentication, trusted Origin and section perm
   assert.equal((await patch('projects', { visible: false }, { Origin: '' })).status, 403);
   setAdmin({ role_code: 'workshop_manager', permissions: ['workshops'] });
   assert.equal((await patch('workshops', { visible: false })).status, 200);
-  for (const section of ['competitions', 'projects', 'about', 'team', 'timeline']) assert.equal((await patch(section, { visible: false })).status, 403);
+  for (const section of ['competitions', 'projects', 'about', 'team', 'timeline', 'sponsors']) assert.equal((await patch(section, { visible: false })).status, 403);
   setAdmin({ role_code: 'competition_manager', permissions: ['competitions'] });
   assert.equal((await patch('competitions', { visible: false })).status, 200);
   assert.equal((await patch('workshops', { visible: true })).status, 403);
-  setAdmin({ role_code: 'team_member', permissions: ['about', 'team-members', 'site-visibility'] });
-  for (const section of ['about', 'team', 'timeline']) assert.equal((await patch(section, { visible: false })).status, 403);
+  setAdmin({ role_code: 'team_member', permissions: ['about', 'team-members', 'site-visibility', 'sponsors'] });
+  for (const section of ['about', 'team', 'timeline', 'sponsors']) assert.equal((await patch(section, { visible: false })).status, 403);
+  assert.equal(counts().writes, 2);
+}));
+
+test('the Sponsors page stays off until a Super Admin turns it on, and its dashboard manager stays reachable', async () => fixture(async ({ visibility, request, patch, headers, setAdmin, counts }) => {
+  const flag = async () => (await (await request('/public/section-visibility')).json()).data.sponsors;
+  // A database without the setting (before migration 015) and one where it is off both keep the page hidden.
+  for (const prepare of [() => visibility.delete('sponsors'), () => visibility.set('sponsors', false)]) {
+    prepare();
+    assert.equal(await flag(), false);
+    const reads = counts().contentReads;
+    const hidden = await request('/public/sponsors');
+    assert.equal(hidden.status, 404);
+    assert.equal(hidden.headers.get('cache-control'), 'no-store');
+    assert.equal(counts().contentReads, reads, 'Sponsor records must not be read while the page is off');
+  }
+  // Only a Super Admin may change it: other roles (even with a "sponsors" permission), signed-out
+  // visitors and untrusted origins are refused, and nothing is written.
+  for (const role of [
+    { role_code: 'competition_manager', permissions: ['competitions', 'sponsors'] },
+    { role_code: 'workshop_manager', permissions: ['workshops', 'site-visibility'] },
+    { role_code: 'team_member', permissions: ['sponsors'] },
+  ]) {
+    setAdmin(role);
+    assert.equal((await patch('sponsors', { visible: true })).status, 403);
+  }
+  setAdmin({ role_code: 'super_admin', permissions: [] });
+  assert.equal((await request('/admin/section-visibility/sponsors', { method: 'PATCH', headers: { Origin: headers.Origin, 'Content-Type': 'application/json' }, body: JSON.stringify({ visible: true }) })).status, 401);
+  assert.equal((await request('/public/section-visibility/sponsors', { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ visible: true }) })).status, 404);
+  assert.equal((await patch('sponsors', { visible: true }, { Origin: 'https://untrusted.invalid' })).status, 403);
+  assert.equal(counts().writes, 0);
+  assert.equal(await flag(), false);
+  // While the page is off the dashboard manager still answers.
+  assert.equal((await request('/admin/sponsors', { headers })).status, 200);
+  // Super Admin turns it on: the public route opens. Turning it off closes it again.
+  const on = await patch('sponsors', { visible: true });
+  assert.equal(on.status, 200);
+  assert.deepEqual((await on.json()).data, { section: 'sponsors', visible: true });
+  assert.equal(await flag(), true);
+  assert.equal((await request('/public/sponsors')).status, 200);
+  assert.equal((await patch('sponsors', { visible: false })).status, 200);
+  assert.equal((await request('/public/sponsors')).status, 404);
+  assert.equal((await request('/admin/sponsors', { headers })).status, 200);
   assert.equal(counts().writes, 2);
 }));
 

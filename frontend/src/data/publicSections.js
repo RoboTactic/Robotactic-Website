@@ -6,6 +6,17 @@ export const publicSections = [
   { key: 'about', resource: 'about', path: '/about', label: ['من نحن', 'About Us'] },
   { key: 'team', resource: 'team-members', path: '/team', label: ['الفريق', 'Team'] },
   { key: 'timeline', resource: 'site-visibility', path: '/timeline', label: ['الجدول الزمني', 'Timeline'] },
+  // The whole Sponsors & Success Partners page (Super Admin only; off until enabled). Separate from
+  // each sponsor record's own published/draft state. `switchLabel` gives it an ON/OFF switch in the
+  // dashboard, and `note` is shown beside it.
+  {
+    key: 'sponsors', resource: 'sponsors', path: '/sponsors', label: ['الرعاة وشركاء النجاح', 'Sponsors & Success Partners'],
+    switchLabel: ['عرض الرعاة وشركاء النجاح', 'Show Sponsors & Success Partners'],
+    note: [
+      'يتحكم هذا الخيار في ظهور الصفحة كاملة للزوار وفي رابطها بالقائمة. حالة «منشور / مسودة» خاصة بكل جهة على حدة ولا تتغير هنا.',
+      'This controls whether the whole page, and its menu link, is available to visitors. Published / Draft belongs to each record and is not changed here.',
+    ],
+  },
 ];
 
 export function isSectionVisible(visibility, section) {
@@ -23,5 +34,5 @@ export function isPublicPathVisible(visibility, path) {
 export function canManageVisibility(admin, section) {
   if (!admin) return false;
   if (admin.role_code === 'super_admin') return true;
-  return !['about', 'team-members', 'site-visibility'].includes(section.resource) && admin.permissions?.includes(section.resource) === true;
+  return !['about', 'team-members', 'site-visibility', 'sponsors'].includes(section.resource) && admin.permissions?.includes(section.resource) === true;
 }

@@ -10,7 +10,7 @@ import { navLinks } from '../../data/site';
 */
 const englishLabels = {
   '/': 'Home', '/about': 'About', '/competitions': 'Competitions', '/workshops': 'Workshops',
-  '/projects': 'Projects', '/team': 'Team', '/timeline': 'Timeline', '/dashboard': 'Dashboard',
+  '/projects': 'Projects', '/sponsors': 'Sponsors & Partners', '/team': 'Team', '/timeline': 'Timeline', '/dashboard': 'Dashboard',
 };
 export const destinations = [
   ...navLinks.map(({ label, path }) => ({ path, label: [label, englishLabels[path]] })),
@@ -25,6 +25,7 @@ const aliases = {
   competitions: '/competitions', competition: '/competitions', contests: '/competitions', contest: '/competitions', challenges: '/competitions', register: '/competitions', registration: '/competitions', 'المسابقات': '/competitions', 'مسابقات': '/competitions',
   workshops: '/workshops', workshop: '/workshops', sessions: '/workshops', 'ورش-العمل': '/workshops', 'الورش': '/workshops', 'ورش': '/workshops',
   projects: '/projects', project: '/projects', showroom: '/projects', showcase: '/projects', exhibition: '/projects', 'المشاريع': '/projects', 'معرض-المشاريع': '/projects',
+  sponsors: '/sponsors', sponsor: '/sponsors', partners: '/sponsors', 'الرعاة': '/sponsors', 'الشركاء': '/sponsors',
   team: '/team', 'team-members': '/team', members: '/team', organizers: '/team', organisers: '/team', 'الفريق': '/team', 'فريق-الملتقى': '/team',
   timeline: '/timeline', schedule: '/timeline', agenda: '/timeline', program: '/timeline', programme: '/timeline', 'الجدول-الزمني': '/timeline', 'الجدول': '/timeline',
   dashboard: '/dashboard', admin: '/dashboard', login: '/dashboard', 'sign-in': '/dashboard', 'لوحة-التحكم': '/dashboard',

@@ -1,0 +1,17 @@
+/* Tracked share links (dashboard, Visitor Analytics). Screen only: left out of the printed summary. */
+.visitor-share { display: grid; gap: 12px; }
+.visitor-share h2 { margin: 0; font-size: 1.05rem; }
+.visitor-share > p { margin: 0; max-inline-size: 72ch; }
+.visitor-share__list { display: grid; gap: 0; margin: 0; padding: 0; list-style: none; }
+.visitor-share__row { display: grid; gap: 8px 16px; align-items: center; padding-block: 12px; border-block-start: 1px solid var(--color-border-subtle); }
+.visitor-share__page { display: grid; gap: 2px; min-inline-size: 0; }
+.visitor-share__url { color: var(--color-text-secondary); font-size: .875rem; overflow-wrap: anywhere; text-align: start; }
+.visitor-share__row .dash-action { justify-self: start; min-block-size: 44px; }
+.visitor-share__status { color: var(--color-text-accent); font-size: .875rem; }
+.visitor-share__manual { display: grid; gap: 6px; color: var(--color-text-secondary); font-size: .875rem; grid-column: 1 / -1; }
+@media (min-width: 700px) {
+  .visitor-share__row { grid-template-columns: minmax(0, 1fr) auto; }
+  .visitor-share__row .dash-action { justify-self: end; }
+  .visitor-share__status { grid-column: 1 / -1; justify-self: end; }
+}
+@media print { .visitor-analytics .visitor-share { display: none !important; } }

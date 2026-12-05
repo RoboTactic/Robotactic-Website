@@ -1,0 +1,74 @@
+/* FAQ accordion (About page): grouped questions, one open at a time.
+   Each group is one quiet panel with hairline-separated rows instead of a stack of separate boxes.
+   Logical properties throughout, so it mirrors between Arabic (RTL) and English (LTR). */
+.faq { --faq-ease: cubic-bezier(.23, 1, .32, 1); --faq-pad: 16px; display: grid; gap: 28px; margin-block-start: 24px; }
+.faq__group { display: grid; gap: 12px; min-inline-size: 0; }
+
+/* Group label: a connection-point dot, the name, and a rule running to the edge. */
+.faq__group-title { display: flex; align-items: center; gap: 10px; margin: 0; font: 600 14px/22px var(--font-arabic); color: var(--color-text-muted); }
+.faq__group-title::before { content: ""; flex: none; inline-size: 6px; block-size: 6px; border-radius: 50%; background: var(--color-brand-accent); }
+.faq__group-title::after { content: ""; flex: 1; min-inline-size: 16px; block-size: 1px; background: var(--color-border-subtle); }
+.faq__group-title:lang(en) { font-size: 12px; letter-spacing: .08em; text-transform: uppercase; }
+
+.faq__list { overflow: hidden; border: 1px solid var(--color-border-subtle); border-radius: var(--radius-lg); background: var(--color-surface-card); }
+.faq__item { position: relative; scroll-margin-block-start: 96px; transition: background-color 200ms ease; }
+.faq__item + .faq__item { border-block-start: 1px solid var(--color-border-subtle); }
+/* The open question: a faint lime wash and a thin lime edge at the inline start. */
+.faq__item::before {
+  content: ""; position: absolute; inset-block: 0; inset-inline-start: 0; inline-size: 2px;
+  background: var(--color-brand-accent); opacity: 0; transition: opacity 200ms ease; pointer-events: none;
+}
+.faq__item--open { background: rgb(182 242 58 / .04); }
+.faq__item--open::before { opacity: 1; }
+
+.faq__question { margin: 0; font: inherit; }
+.faq__trigger {
+  display: flex; align-items: center; justify-content: space-between; gap: 16px; inline-size: 100%; min-block-size: 60px;
+  padding: 14px var(--faq-pad); color: var(--color-text-primary); font-size: 16px; font-weight: 600; line-height: 1.7;
+  text-align: start; overflow-wrap: anywhere;
+}
+.faq__trigger:focus-visible { outline: 2px solid var(--color-border-focus); outline-offset: -4px; border-radius: 12px; }
+
+/* Plus that folds into a minus: the upright bar turns to lie on the level one. */
+.faq__icon {
+  position: relative; flex: none; inline-size: 28px; block-size: 28px; border: 1px solid var(--color-border-outline); border-radius: 50%;
+  color: var(--color-text-accent);
+  transition: background-color 200ms ease, border-color 200ms ease, color 200ms ease, transform 160ms var(--faq-ease);
+}
+.faq__icon::before, .faq__icon::after {
+  content: ""; position: absolute; inset: 0; margin: auto; inline-size: 10px; block-size: 1.5px; border-radius: 1px; background: currentColor;
+}
+.faq__icon::after { transform: rotate(90deg); transition: transform 240ms var(--faq-ease); }
+.faq__item--open .faq__icon { border-color: var(--color-brand-accent); background: var(--color-brand-accent); color: var(--color-text-on-accent); }
+.faq__item--open .faq__icon::after { transform: rotate(0deg); }
+.faq__trigger:active .faq__icon { transform: scale(.94); }
+
+/* Answer: the row grows from 0fr to 1fr (a real height transition without measuring), and the text
+   fades in. While closed it is hidden from assistive technology; the delay lets it finish closing. */
+.faq__panel {
+  display: grid; grid-template-rows: 0fr; visibility: hidden;
+  transition: grid-template-rows 280ms var(--faq-ease), visibility 0s linear 280ms;
+}
+.faq__item--open .faq__panel { grid-template-rows: 1fr; visibility: visible; transition-delay: 0s; }
+.faq__panel-inner { min-block-size: 0; overflow: hidden; }
+.faq__answer {
+  max-inline-size: 68ch; margin: 0; padding-block: 2px 20px; padding-inline: var(--faq-pad) calc(var(--faq-pad) + 44px);
+  color: var(--color-text-secondary); line-height: 1.9; white-space: pre-line; overflow-wrap: anywhere;
+  opacity: 0; transition: opacity 160ms ease;
+}
+.faq__answer:lang(en) { line-height: 1.75; }
+.faq__item--open .faq__answer { opacity: 1; transition: opacity 240ms ease 60ms; }
+
+@media (hover: hover) and (pointer: fine) {
+  .faq__item:not(.faq__item--open):hover { background: rgb(255 255 255 / .025); }
+  .faq__trigger:hover .faq__icon { border-color: var(--color-brand-accent); }
+}
+@media (min-width: 768px) {
+  .faq { --faq-pad: 24px; gap: 32px; }
+  .faq__trigger { min-block-size: 64px; padding-block: 16px; }
+  .faq__answer { padding-block-end: 24px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .faq__item, .faq__item::before, .faq__icon, .faq__icon::after, .faq__panel, .faq__answer, .faq__item--open .faq__answer { transition: none; }
+  .faq__trigger:active .faq__icon { transform: none; }
+}

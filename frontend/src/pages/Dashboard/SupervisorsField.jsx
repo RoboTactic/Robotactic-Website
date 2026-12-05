@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { RequiredMarker } from './FormGuidance';
 
 // Repeatable list of a competition's supervisors. The list order is the public display
 // order; the whole list is sent as `supervisors` and replaces the saved one on save.
@@ -59,7 +60,7 @@ export default function SupervisorsField({ language, initial = [] }) {
           </div>
           <div className="dash-supervisors__grid" role="group" aria-labelledby={`supervisor-${row.key}`}>
             {inputs.map(([name, labelAr, labelEn, dir, type, required]) => <label key={name} className={name === 'linkedin_url' ? 'dash-supervisors__wide' : undefined}>
-              {t(labelAr, labelEn)}{required && <span aria-hidden="true"> *</span>}
+              {t(labelAr, labelEn)} <RequiredMarker required={required}/>
               <input type={type} dir={dir} value={row[name]} required={required} maxLength={name === 'linkedin_url' ? 4000 : 120}
                 autoComplete="off" placeholder={name === 'linkedin_url' ? 'https://www.linkedin.com/in/…' : undefined}
                 onChange={(event) => edit(row.key, name, event.target.value)} />

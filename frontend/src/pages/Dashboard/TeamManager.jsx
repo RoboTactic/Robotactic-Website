@@ -5,6 +5,7 @@ import { useDashboardData } from '../../services/api/useDashboardData';
 import Icon from '../../components/Icon/Icon';
 import SectionVisibilityPanel from './SectionVisibilityPanel';
 import { messageForError } from './errorMessages';
+import { RequiredMarker, RequiredNote } from './FormGuidance';
 
 /*
   Team management («الفريق») — Super Admin only (the server enforces the same rule).
@@ -82,7 +83,7 @@ function useTeamWriter({ language, notify, onSessionExpired, setData }) {
 function TextField({ label, name, value, onChange, lang, required = true, maxLength = 200, inputRef }) {
   const id = useId();
   return <div className="dash-field">
-    <label htmlFor={id}>{label}{required && <span aria-hidden="true"> *</span>}</label>
+    <label htmlFor={id}>{label} <RequiredMarker required={required}/></label>
     <input ref={inputRef} id={id} name={name} value={value} onChange={(event) => onChange(event.target.value)} lang={lang} dir={lang === 'ar' ? 'rtl' : 'ltr'} required={required} maxLength={maxLength} autoComplete="off" />
   </div>;
 }
@@ -92,7 +93,7 @@ function RoleField({ language, presets, allowPlain, state, setState }) {
   const id = useId();
   return <>
     <div className="dash-field dash-field--full">
-      <label htmlFor={id}>{tr(['الدور', 'Role'], language)}</label>
+      <label htmlFor={id}>{tr(['الدور', 'Role'], language)} <RequiredMarker required={!allowPlain}/></label>
       <select id={id} value={state.preset} onChange={(event) => {
         const preset = event.target.value;
         const chosen = presets[Number(preset)];
@@ -150,6 +151,7 @@ function PersonForm({ language, kind, initial, busy, onSubmit, onCancel, submitL
     if (saved && keepOpen) { setState((current) => ({ ...current, name_ar: '', name_en: '' })); first.current?.focus(); }
   }
   return <form className="dash-team-form" onSubmit={submit} aria-busy={busy}>
+    <RequiredNote language={language} />
     <div className="dash-form-grid">
       <TextField inputRef={first} label={tr(['الاسم بالعربية', 'Arabic name'], language)} value={state.name_ar} onChange={set('name_ar')} lang="ar" />
       <TextField label={tr(['الاسم بالإنجليزية', 'English name'], language)} value={state.name_en} onChange={set('name_en')} lang="en" />
@@ -178,6 +180,7 @@ function DepartmentForm({ language, initial, busy, onSubmit, onCancel, submitLab
   const [state, setState] = useState(() => ({ name_ar: initial?.name_ar || '', name_en: initial?.name_en || '', icon: initial?.icon || 'users' }));
   const set = (key) => (value) => setState((current) => ({ ...current, [key]: value }));
   return <form className="dash-team-form" onSubmit={(event) => { event.preventDefault(); onSubmit({ name_ar: state.name_ar.trim(), name_en: state.name_en.trim(), icon: state.icon }); }} aria-busy={busy}>
+    <RequiredNote language={language} />
     <div className="dash-form-grid">
       <TextField label={tr(['اسم القسم بالعربية', 'Arabic department name'], language)} value={state.name_ar} onChange={set('name_ar')} lang="ar" />
       <TextField label={tr(['اسم القسم بالإنجليزية', 'English department name'], language)} value={state.name_en} onChange={set('name_en')} lang="en" />
@@ -195,6 +198,7 @@ function CommitteeForm({ language, initial, busy, onSubmit, onCancel, submitLabe
   const set = (key) => (value) => setState((current) => ({ ...current, [key]: value }));
   const generalId = useId();
   return <form className="dash-team-form" onSubmit={(event) => { event.preventDefault(); onSubmit({ name_ar: state.name_ar.trim(), name_en: state.name_en.trim(), is_general: state.is_general }); }} aria-busy={busy}>
+    <RequiredNote language={language} />
     <div className="dash-form-grid">
       <TextField label={tr(['اسم اللجنة بالعربية', 'Arabic committee name'], language)} value={state.name_ar} onChange={set('name_ar')} lang="ar" />
       <TextField label={tr(['اسم اللجنة بالإنجليزية', 'English committee name'], language)} value={state.name_en} onChange={set('name_en')} lang="en" />

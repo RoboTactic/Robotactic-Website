@@ -1,11 +1,13 @@
 /* Site-wide content shared by the Navbar, mobile menu and Footer.
-   The approved public scope is exactly these seven pages. */
+   The main navigation: the public pages and Sponsors & Partners (/sponsors, shown only while its
+   page is switched on from the dashboard). */
 
 export const navLinks = [
   { label: 'الرئيسية', path: '/', labelEn: 'Home' },
   { label: 'المسابقات', path: '/competitions', labelEn: 'Competitions' },
   { label: 'ورش العمل', path: '/workshops', labelEn: 'Workshops' },
   { label: 'المشاريع', path: '/projects', labelEn: 'Projects' },
+  { label: 'الرعاة وشركاء النجاح', path: '/sponsors', labelEn: 'Sponsors & Partners' },
   { label: 'الفريق', path: '/team', labelEn: 'Team' },
   { label: 'الجدول الزمني', path: '/timeline', labelEn: 'Timeline' },
   { label: 'من نحن', path: '/about', labelEn: 'About Us' },
@@ -22,10 +24,11 @@ export const brand = {
 };
 
 /* Contact Us — official public channels (RoboTactic Web Content Collection).
-   Used by the Contact & FAQ page.
+   Used by the Contact page, the About page's contact section and the footer icons.
    `icon` names come from components/Icon/icons.js. */
 export const contact = {
   title: ['تواصل معنا', 'Contact Us'],
+  channelsTitle: ['قنواتنا الرسمية', 'Our Official Channels'],
   tagline: ['تواصل يصنع فرصًا، وأفكار تستحق أن تصل.', 'Connections Create Opportunities, and Ideas Deserve to Be Heard.'],
   intro: [
     [

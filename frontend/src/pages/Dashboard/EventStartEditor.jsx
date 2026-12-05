@@ -3,6 +3,7 @@ import { apiRequest } from '../../services/api/client';
 import { useDashboardData } from '../../services/api/useDashboardData';
 import DateTimeField from './DateTimeField';
 import { messageForError } from './errorMessages';
+import { RequiredMarker, RequiredNote } from './FormGuidance';
 
 const text = (pair, language) => pair[language === 'ar' ? 0 : 1];
 
@@ -51,8 +52,9 @@ export default function EventStartEditor({ language, notify, onSessionExpired })
     {loading && <p role="status">{text(['جارٍ تحميل موعد الانطلاق…', 'Loading the start time…'], language)}</p>}
     {failure && <div className="dash-form-error" role="alert"><p>{messageForError(failure, language)}</p><button type="button" className="dash-action" onClick={reload}>{text(['إعادة المحاولة', 'Try again'], language)}</button></div>}
     {!loading && !failure && <form className="dash-event-start__form" onSubmit={submit} aria-busy={busy}>
+      <RequiredNote language={language}/>
       <div className="dash-field">
-        <label htmlFor="dash-date-event_start_at">{text(['بداية الملتقى', 'Event starts'], language)}</label>
+        <label htmlFor="dash-date-event_start_at">{text(['بداية الملتقى', 'Event starts'], language)} <RequiredMarker required/></label>
         <DateTimeField name="event_start_at" defaultValue={formatInput(start)} required language={language} />
       </div>
       {!start && <p role="status">{text(['لم يُحدد موعد بعد. اختر الموعد ثم احفظه لتشغيل العدّاد.', 'No start time is set yet. Choose and save a time to start the countdown.'], language)}</p>}

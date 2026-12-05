@@ -27,12 +27,33 @@ test('loading and unavailable settings never expose optional public sections', (
   }
 });
 
-test('visibility controls respect the editor permissions and reserve About, Team and Timeline for Super Admin', () => {
+test('visibility controls respect the editor permissions and reserve About, Team, Timeline and Sponsors for Super Admin', () => {
   for (const section of publicSections) {
     assert.equal(canManageVisibility({ role_code: 'super_admin' }, section), true);
     assert.equal(canManageVisibility(null, section), false);
     assert.equal(canManageVisibility({ role_code: 'team_member', permissions: [] }, section), false);
   }
-  const manager = { role_code: 'workshop_manager', permissions: ['workshops', 'about', 'team-members', 'site-visibility'] };
+  const manager = { role_code: 'workshop_manager', permissions: ['workshops', 'about', 'team-members', 'site-visibility', 'sponsors'] };
   assert.deepEqual(publicSections.filter(section => canManageVisibility(manager, section)).map(item => item.key), ['workshops']);
+});
+
+test('the Sponsors page is hidden unless its setting is exactly true, and its menu link follows it', () => {
+  const others = Object.fromEntries(publicSections.filter(item => item.key !== 'sponsors').map(item => [item.key, true]));
+  const sponsorsLink = flags => navLinks.filter(link => isPublicPathVisible(flags, link.path)).some(link => link.path === '/sponsors');
+  // Off, missing (a server that has not been migrated yet) or malformed: no page and no link.
+  for (const flags of [{ ...others, sponsors: false }, others, { ...others, sponsors: 'true' }, { ...others, sponsors: 1 }, null]) {
+    assert.equal(isPublicPathVisible(flags, '/sponsors'), false);
+    assert.equal(isPublicPathVisible(flags, '/Sponsors/'), false);
+    assert.equal(sponsorsLink(flags), false);
+  }
+  const on = { ...others, sponsors: true };
+  assert.equal(isPublicPathVisible(on, '/sponsors'), true);
+  assert.equal(sponsorsLink(on), true);
+  // The dashboard's Sponsors manager is not a public path and stays reachable either way.
+  assert.equal(isPublicPathVisible({ ...others, sponsors: false }, '/dashboard/sponsors'), true);
+  // Turning Sponsors off leaves every other page and link alone.
+  const off = { ...others, sponsors: false };
+  assert.deepEqual(navLinks.filter(link => isPublicPathVisible(off, link.path)).map(link => link.path), navLinks.map(link => link.path).filter(path => path !== '/sponsors'));
+  const section = publicSections.find(item => item.key === 'sponsors');
+  assert.ok(section.switchLabel.every(Boolean) && section.note.every(Boolean));
 });

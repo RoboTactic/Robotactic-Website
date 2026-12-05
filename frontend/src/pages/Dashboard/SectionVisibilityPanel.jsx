@@ -32,6 +32,23 @@ function Controls({ sections, language, notify, onSessionExpired }) {
     {(failure || error) && <div className="dash-form-error" role="alert"><p>{error || messageForError(failure, language)}</p><button type="button" className="dash-action" onClick={() => { setError(''); reload(); }}>{text(['إعادة المحاولة', 'Try again'], language)}</button></div>}
     <div className="dash-visibility__list">{sections.map(section => {
       const visible = data?.[section.key];
+      // A section with a `switchLabel` (the Sponsors page) is shown as a labelled ON/OFF switch.
+      // The state is written out beside it, so it never depends on colour alone.
+      if (section.switchLabel) {
+        const titleId = `dash-visibility-${section.key}`;
+        return <div className="dash-visibility__row dash-visibility__row--switch" key={section.key}>
+          <div>
+            <h2 id={titleId}>{text(section.switchLabel, language)}</h2>
+            <p role="status">{typeof visible === 'boolean' ? text(visible ? ['الصفحة ظاهرة للزوار', 'The page is visible to visitors'] : ['الصفحة مخفية عن الزوار', 'The page is hidden from visitors'], language) : text(['الحالة غير متاحة', 'Status unavailable'], language)}</p>
+            {section.note && <p className="dash-visibility__note">{text(section.note, language)}</p>}
+          </div>
+          <button type="button" role="switch" className="dash-switch" aria-checked={visible === true} aria-labelledby={titleId}
+            disabled={Boolean(busy) || Boolean(failure) || typeof visible !== 'boolean'} onClick={() => toggle(section.key)}>
+            <span className="dash-switch__track" aria-hidden="true"><span className="dash-switch__thumb" /></span>
+            <span className="dash-switch__state">{busy === section.key ? text(['جارٍ الحفظ…', 'Saving…'], language) : text(visible === true ? ['مفعّل', 'ON'] : ['متوقف', 'OFF'], language)}</span>
+          </button>
+        </div>;
+      }
       return <div className="dash-visibility__row" key={section.key}>
         <div><h2>{text(section.label, language)}</h2><p role="status">{typeof visible === 'boolean' ? text(visible ? ['ظاهر في الموقع', 'Visible on website'] : ['مخفي من الموقع', 'Hidden from website'], language) : text(['الحالة غير متاحة', 'Status unavailable'], language)}</p></div>
         <button type="button" className="dash-action" disabled={Boolean(busy) || Boolean(failure) || typeof visible !== 'boolean'} onClick={() => toggle(section.key)} aria-label={`${text(visible ? ['إخفاء هذه الخانة', 'Hide this section'] : ['إظهار هذه الخانة', 'Show this section'], language)}: ${text(section.label, language)}`}>

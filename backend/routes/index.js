@@ -3,7 +3,6 @@ const healthRoutes = require("./healthRoutes");
 const { createPublicContentController } = require("../controllers/publicContentController");
 const { createAdminContentController } = require("../controllers/adminContentController");
 const { createAdminUserController } = require("../controllers/adminUserController");
-const { createSpeakerController } = require("../controllers/speakerController");
 const { createImageController } = require("../controllers/imageController");
 const { createDashboardStatsController } = require("../controllers/dashboardStatsController");
 const { createDashboardLookupController } = require("../controllers/dashboardLookupController");
@@ -20,10 +19,12 @@ const { requirePublicSection } = require("../middleware/requirePublicSection");
 const { createEventSettingsController } = require("../controllers/eventSettingsController");
 const { createTeamStructureController } = require("../controllers/teamStructureController");
 const { createVisitorAnalyticsController } = require("../controllers/visitorAnalyticsController");
+const { createSponsorController } = require("../controllers/sponsorController");
 
 const CONTENT_SCOPES = {
   competitions: "competitions", teams: "teams", workshops: "workshops",
   projects: "projects", announcements: "announcements", "team-members": "team-members",
+  sponsors: "sponsors",
 };
 
 function createApiRoutes({ pool, authTokenSecret, corsOrigins, isProduction, storage, analytics }) {
@@ -38,10 +39,10 @@ function createApiRoutes({ pool, authTokenSecret, corsOrigins, isProduction, sto
   const publicController = createPublicContentController(pool);
   const contentController = createAdminContentController(pool);
   const userController = createAdminUserController(pool);
-  const speakerController = createSpeakerController(pool);
   const imageController = createImageController(storage);
   const statsController = createDashboardStatsController(pool);
   const lookupController = createDashboardLookupController(pool);
+  const sponsorController = createSponsorController(pool);
   const authController = createAuthController({ pool, tokenSecret: authTokenSecret, isProduction });
   const requireAuth = authenticate({ pool, tokenSecret: authTokenSecret, isProduction });
   const checkOrigin = requireTrustedOrigin(corsOrigins);
@@ -59,7 +60,7 @@ function createApiRoutes({ pool, authTokenSecret, corsOrigins, isProduction, sto
   publicRouter.get("/projects", requirePublicSection(pool, "projects"), publicController.projects);
   publicRouter.get("/announcements", requirePublicSection(pool, "announcements"), publicController.announcements);
   publicRouter.get("/timeline-events", requirePublicSection(pool, "timeline"), publicController.timelineEvents);
-  publicRouter.get("/sponsors", publicController.sponsors);
+  publicRouter.get("/sponsors", requirePublicSection(pool, "sponsors"), publicController.sponsors);
   publicRouter.get("/faqs", publicController.faqs);
   publicRouter.post("/analytics/visits", checkOrigin, visitorAnalytics.visit);
   router.use("/public", publicRouter);
@@ -81,11 +82,11 @@ function createApiRoutes({ pool, authTokenSecret, corsOrigins, isProduction, sto
   adminRouter.patch("/section-visibility/:section", authorize("dashboard"), visibilityController.update);
   adminRouter.get("/site-settings", authorize("site-visibility"), eventSettingsController.getStart);
   adminRouter.patch("/site-settings/event-start", authorize("site-visibility"), eventSettingsController.updateStart);
-  adminRouter.get("/lookups/workshops", authorize("speakers"), lookupController.workshops);
   adminRouter.get("/lookups/competitions", authorize("teams"), lookupController.competitions);
+  adminRouter.get("/lookups/project-categories", authorize("projects"), lookupController.projectCategories);
 
   adminRouter.post("/images/:resource", (request, _response, next) => {
-    if (!["competitions", "workshops", "projects", "announcements", "about", "team-members"].includes(request.params.resource)) {
+    if (!["competitions", "workshops", "projects", "announcements", "about", "team-members", "sponsors"].includes(request.params.resource)) {
       return next(require("../utils/httpError").httpError(404, "Route not found."));
     }
     return authorize(request.params.resource)(request, _response, next);
@@ -115,20 +116,10 @@ function createApiRoutes({ pool, authTokenSecret, corsOrigins, isProduction, sto
     resourceRouter.get("/:id", contentController.get(resource));
     resourceRouter.patch("/:id", contentController.update(resource));
     resourceRouter.delete("/:id", contentController.remove(resource));
+    // Sponsors: move one record up or down within its category (display order).
+    if (resource === "sponsors") resourceRouter.post("/:id/move", sponsorController.move);
     adminRouter.use(`/${resource}`, resourceRouter);
   }
-
-  const speakerRouter = express.Router();
-  speakerRouter.use(authorize("speakers"));
-  speakerRouter.get("/", speakerController.list);
-  speakerRouter.post("/", speakerController.create);
-  speakerRouter.get("/:id", speakerController.get);
-  speakerRouter.patch("/:id", speakerController.update);
-  speakerRouter.delete("/:id", speakerController.remove);
-  speakerRouter.post("/:id/workshops", speakerController.addWorkshop);
-  speakerRouter.patch("/:id/workshops/:workshopId", speakerController.updateWorkshop);
-  speakerRouter.delete("/:id/workshops/:workshopId", speakerController.removeWorkshop);
-  adminRouter.use("/speakers", speakerRouter);
 
   const adminUsers = express.Router();
   adminUsers.use(authorize("users"));
