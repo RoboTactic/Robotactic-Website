@@ -125,6 +125,9 @@ GRANT SELECT ON TABLE public."project_categories" TO robotactic_app;
 GRANT SELECT ON TABLE public."timeline_events" TO robotactic_app;
 
 GRANT SELECT ON TABLE public."sponsors" TO robotactic_app;
+GRANT INSERT ("name_ar", "name_en", "description_ar", "description_en", "logo_url", "website_url", "category", "sponsorship_tier_ar", "sponsorship_tier_en", "display_order", "is_published", "is_featured", "is_demo") ON TABLE public."sponsors" TO robotactic_app;
+GRANT UPDATE ("name_ar", "name_en", "description_ar", "description_en", "logo_url", "website_url", "category", "sponsorship_tier_ar", "sponsorship_tier_en", "display_order", "is_published", "is_featured", "is_demo", "updated_at") ON TABLE public."sponsors" TO robotactic_app;
+GRANT DELETE ON TABLE public."sponsors" TO robotactic_app;
 
 GRANT SELECT ON TABLE public."faqs" TO robotactic_app;
 
@@ -171,7 +174,7 @@ BEGIN
         {"table":"public_section_visibility","commands":["SELECT","INSERT","UPDATE"],"insert":["section_key","is_visible"]},
         {"table":"project_categories","commands":["SELECT"],"insert":[]},
         {"table":"timeline_events","commands":["SELECT"],"insert":[]},
-        {"table":"sponsors","commands":["SELECT"],"insert":[]},
+        {"table":"sponsors","commands":["SELECT","INSERT","UPDATE","DELETE"],"insert":["name_ar","name_en","description_ar","description_en","logo_url","website_url","category","sponsorship_tier_ar","sponsorship_tier_en","display_order","is_published","is_featured","is_demo"]},
         {"table":"faqs","commands":["SELECT"],"insert":[]},
         {"table":"analytics_dedup","commands":["SELECT","INSERT","UPDATE","DELETE"],"insert":["page_key","page_browser_key","last_counted_at"]},
         {"table":"analytics_visits","commands":["SELECT","INSERT","UPDATE","DELETE"],"insert":["bucket_start","page_key","source","device","browser","visits"]},

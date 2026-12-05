@@ -121,6 +121,27 @@
 .dash-visibility__row h2 { font-size: 16px; margin: 0; overflow-wrap: anywhere; }
 .dash-visibility__row p { margin-block: 4px 0; color: var(--color-text-secondary); }
 .dash-visibility__row .dash-action { min-block-size: 44px; white-space: normal; }
+/* ON/OFF switch (Sponsors page visibility). The state is also written beside the switch. */
+.dash-visibility__note { font-size: 14px; line-height: 1.7; color: var(--color-text-muted); max-inline-size: 68ch; }
+.dash-switch {
+  display: inline-flex; align-items: center; align-self: flex-start; gap: 10px; flex-shrink: 0; min-block-size: 44px; padding-block: 6px; padding-inline: 8px 14px;
+  border: 1px solid var(--color-border-outline); border-radius: 999px; background: transparent; color: var(--color-text-primary); font-weight: 700; cursor: pointer;
+}
+.dash-switch__track {
+  position: relative; flex: none; inline-size: 46px; block-size: 26px; border: 1px solid var(--color-border-outline); border-radius: 999px;
+  background: var(--color-surface-raised); transition: background-color 160ms ease, border-color 160ms ease;
+}
+.dash-switch__thumb {
+  position: absolute; inset-block-start: 2px; inset-inline-start: 2px; inline-size: 20px; block-size: 20px; border-radius: 50%;
+  background: var(--color-text-secondary); transition: inset-inline-start 160ms ease, background-color 160ms ease;
+}
+.dash-switch[aria-checked="true"] { border-color: var(--color-border-brand); color: var(--color-text-accent); }
+.dash-switch[aria-checked="true"] .dash-switch__track { border-color: var(--color-brand-accent); background: var(--color-brand-accent); }
+.dash-switch[aria-checked="true"] .dash-switch__thumb { inset-inline-start: 22px; background: var(--color-text-on-accent); }
+.dash-switch__state { min-inline-size: 3.5em; text-align: start; }
+.dash-switch:focus-visible { outline: 2px solid var(--color-border-focus); outline-offset: 3px; }
+.dash-switch:disabled { opacity: .6; cursor: not-allowed; }
+@media (prefers-reduced-motion: reduce) { .dash-switch__track, .dash-switch__thumb { transition: none; } }
 @media (min-width: 700px) {
   .dash-visibility__row { flex-direction: row; justify-content: space-between; align-items: center; }
   .dash-visibility__row > div { min-inline-size: 0; }

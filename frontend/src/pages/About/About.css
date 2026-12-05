@@ -1,0 +1,84 @@
+/* About page: the sections that follow the introduction (Team, FAQ, Contact).
+   The hero, the idea panel and the explore links keep the shared styles in InfoPages.css. */
+.about-page .info-page__body { padding-block-end: 0; }
+/* Above the circuit layer, like the hero and body. The top padding is the gap between sections, so
+   a link to #team, #faq or #contact lands with the heading just below the sticky header. */
+.about-section { position: relative; z-index: 2; padding-block-start: 56px; scroll-margin-block-start: 32px; }
+.about-section .section-heading { max-inline-size: 640px; margin-block-end: 24px; }
+.about-contact { padding-block-end: 72px; }
+
+/* Team: the structure at a glance. Three leadership tiers joined by short connectors, then the
+   departments as a row of nodes. The full chart lives on /team. */
+.about-org {
+  display: grid; justify-items: center; padding: 24px 16px; border: 1px solid var(--color-border-subtle);
+  border-radius: var(--radius-lg); background: var(--color-surface-card);
+}
+.about-org__tiers { display: grid; justify-items: center; inline-size: 100%; margin: 0; padding: 0; list-style: none; }
+.about-org__tier, .about-org__departments { display: grid; justify-items: center; inline-size: 100%; }
+.about-org__tier + .about-org__tier::before, .about-org__departments::before {
+  content: ""; inline-size: 1px; block-size: 20px; background: var(--color-border-brand); opacity: .7;
+}
+.about-org__members { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; inline-size: 100%; margin: 0; padding: 0; list-style: none; }
+/* Phones: a tier's two people share the row (half each); wider screens use a fixed card width. */
+.about-org__person {
+  display: grid; align-content: center; gap: 2px; flex: 1 1 calc(50% - 5px); max-inline-size: 220px; min-inline-size: 0; padding: 12px 10px;
+  border: 1px solid var(--color-border-outline); border-radius: var(--radius-md); background: var(--color-surface-sunken); text-align: center;
+}
+.about-org__tier--director .about-org__person { border-color: rgb(182 242 58 / .5); }
+.about-org__role { font: 600 12px/18px var(--font-arabic); color: var(--color-text-brand); }
+.about-org__tier--director .about-org__role { color: var(--color-text-accent); }
+.about-org__role:lang(en) { font-size: 11px; letter-spacing: .08em; text-transform: uppercase; }
+.about-org__name { font: 700 15px/24px var(--font-arabic); color: var(--color-text-primary); overflow-wrap: anywhere; }
+.about-org__label { margin: 12px 0; font: 600 14px/22px var(--font-arabic); color: var(--color-text-muted); }
+.about-org__label:lang(en) { font-size: 12px; letter-spacing: .08em; text-transform: uppercase; }
+.about-org__chips { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.about-org__chips li {
+  display: inline-flex; align-items: center; gap: 8px; min-block-size: 36px; padding: 6px 12px; border: 1px solid var(--color-border-subtle);
+  border-radius: var(--radius-full); color: var(--color-text-secondary); font-size: 14px; line-height: 1.5; overflow-wrap: anywhere;
+}
+.about-org__chips svg { flex: none; color: var(--color-text-accent); }
+.about-org__action { margin-block-start: 24px; }
+
+/* FAQ: the heading beside the accordion on wide screens, above it otherwise. */
+.about-faq .faq { margin-block-start: 0; }
+
+/* Contact: one compact panel of channel links. */
+.about-contact__panel {
+  display: grid; gap: 20px; padding: 24px 16px; border: 1px solid var(--color-border-subtle);
+  border-radius: var(--radius-lg); background: var(--color-surface-card);
+}
+.about-contact__text { display: grid; gap: 6px; min-inline-size: 0; }
+.about-contact__text h2 { color: var(--color-text-primary); }
+.about-contact__text p { color: var(--color-text-secondary); line-height: 1.8; }
+.about-contact__channels { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.about-contact__channel {
+  display: flex; align-items: center; gap: 10px; min-block-size: 48px; block-size: 100%; padding: 8px 12px; border-radius: var(--radius-md);
+  background: rgb(255 255 255 / .04); color: var(--color-text-primary); font-size: 14px; line-height: 1.5;
+  transition: background-color 160ms ease;
+}
+.about-contact__channel svg { flex: none; color: var(--color-text-accent); }
+.about-contact__channel-text { display: grid; min-inline-size: 0; overflow-wrap: anywhere; }
+.about-contact__value { color: var(--color-text-secondary); font-size: 13px; }
+.about-contact__channel:focus-visible { outline: 2px solid var(--color-border-focus); outline-offset: 2px; }
+
+@media (hover: hover) and (pointer: fine) {
+  .about-contact__channel:hover { background: rgb(182 242 58 / .1); }
+}
+@media (min-width: 480px) {
+  .about-contact__channels { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (min-width: 768px) {
+  .about-section { padding-block-start: 72px; scroll-margin-block-start: 24px; }
+  .about-section .section-heading { margin-block-end: 32px; }
+  .about-contact { padding-block-end: 96px; }
+  .about-org, .about-contact__panel { padding: 32px; }
+  .about-org__person { flex: 0 1 220px; padding: 14px 20px; }
+  .about-org__name { font-size: 17px; }
+}
+@media (min-width: 1024px) {
+  .about-faq { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); align-items: start; gap: 48px; }
+  .about-faq .section-heading { position: sticky; inset-block-start: 104px; margin-block-end: 0; }
+  .about-contact__panel { grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); align-items: center; gap: 40px; }
+  .about-contact__channels { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@media (prefers-reduced-motion: reduce) { .about-contact__channel { transition: none; } }

@@ -122,3 +122,34 @@ export const faqs = [
     ]
   }
 ];
+
+/*
+  Display grouping for the FAQ accordion. Only the grouping and its labels live here: the approved
+  questions and answers above are not edited, and every one of them is shown. Each group lists the
+  ids it holds, in the order they are shown.
+*/
+export const faqGroups = [
+  { id: 'registration', title: ['التسجيل والمشاركة', 'Registration & Participation'], items: ['faq-1', 'faq-8', 'faq-10', 'faq-11'] },
+  { id: 'teams', title: ['تكوين الفريق', 'Team Formation'], items: ['faq-2', 'faq-3', 'faq-4'] },
+  { id: 'technical', title: ['الروبوت والمتطلبات التقنية', 'Robot & Technical Requirements'], items: ['faq-5', 'faq-6', 'faq-9'] },
+  { id: 'training', title: ['التدريب', 'Training'], items: ['faq-7'] },
+];
+const OTHER_GROUP = { id: 'other', title: ['أسئلة أخرى', 'Other Questions'] };
+
+/*
+  The questions arranged into their groups. Nothing is ever dropped: a question no group lists
+  (one added to the workbook later, say) lands in a final "Other Questions" group, a question listed
+  twice is shown once (in the first group that names it), and a group with no questions is left out.
+*/
+export function groupFaqs(items = faqs, groups = faqGroups) {
+  const byId = new Map(items.map((faq) => [faq.id, faq]));
+  const placed = new Set();
+  const grouped = groups.map((group) => ({
+    id: group.id,
+    title: group.title,
+    faqs: group.items.filter((id) => byId.has(id) && !placed.has(id) && placed.add(id)).map((id) => byId.get(id)),
+  }));
+  const rest = items.filter((faq) => !placed.has(faq.id));
+  if (rest.length) grouped.push({ ...OTHER_GROUP, faqs: rest });
+  return grouped.filter((group) => group.faqs.length);
+}

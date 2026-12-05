@@ -1,5 +1,15 @@
 const { httpError } = require("../utils/httpError");
 const repository = require("../database/adminContentRepository");
+const sponsorRepository = require("../database/sponsorRepository");
+
+// Sponsors & Success Partners: the eight public groups, in page order.
+const SPONSOR_CATEGORIES = Object.freeze([
+  "strategic_partner", "main_sponsor", "platinum_sponsor", "gold_sponsor",
+  "silver_sponsor", "bronze_sponsor", "community_partner", "supporting_entity",
+]);
+const SPONSOR_TEXT_LIMITS = Object.freeze({
+  name_ar: 200, name_en: 200, description_ar: 1000, description_en: 1000, sponsorship_tier_ar: 80, sponsorship_tier_en: 80,
+});
 
 const shared = {
   status: { type: "enum", values: ["draft", "published", "hidden"] },
@@ -79,6 +89,20 @@ const resources = {
       status: { type: "enum", values: ["draft", "published", "in_review", "expired"] },
     },
     required: ["title_ar", "title_en"], order: "start_at DESC NULLS LAST, id DESC",
+  },
+  sponsors: {
+    table: "sponsors",
+    fields: {
+      name_ar: { type: "string", required: true }, name_en: { type: "string", required: true },
+      description_ar: { type: "string", nullable: true }, description_en: { type: "string", nullable: true },
+      logo_url: { type: "url", nullable: true }, website_url: { type: "url", nullable: true },
+      category: { type: "enum", values: SPONSOR_CATEGORIES },
+      sponsorship_tier_ar: { type: "string", nullable: true }, sponsorship_tier_en: { type: "string", nullable: true },
+      display_order: { type: "positiveInteger", nullable: true },
+      is_published: { type: "boolean" }, is_featured: { type: "boolean" }, is_demo: { type: "boolean" },
+    },
+    required: ["name_ar", "name_en", "category"],
+    order: "display_order ASC NULLS LAST, id ASC",
   },
   teams: {
     table: "competition_teams",
@@ -176,6 +200,19 @@ function validatePresenters(value) {
   });
 }
 
+// Sponsor-specific limits on top of the shared validators: short names and labels, HTTPS logos
+// (shown on the public HTTPS site) and URLs of a sensible length.
+function validateSponsor(values) {
+  for (const [key, max] of Object.entries(SPONSOR_TEXT_LIMITS)) {
+    if (typeof values[key] === "string" && values[key].length > max) throw httpError(400, `${key} must be ${max} characters or fewer.`);
+  }
+  for (const key of ["logo_url", "website_url"]) {
+    if (typeof values[key] === "string" && values[key].length > 2048) throw httpError(400, `${key} must be 2048 characters or fewer.`);
+  }
+  if (typeof values.logo_url === "string" && new URL(values.logo_url).protocol !== "https:") throw httpError(400, "logo_url must be an HTTPS URL.");
+  if (values.display_order != null && values.display_order > 100000) throw httpError(400, "display_order must be 100000 or lower.");
+}
+
 function validate(resource, body, partial = false) {
   const definition = resources[resource];
   if (!body || typeof body !== "object" || Array.isArray(body)) throw httpError(400, "A JSON object is required.");
@@ -223,6 +260,7 @@ function validate(resource, body, partial = false) {
   const minSize = normalized.team_size_min;
   const maxSize = normalized.team_size_max;
   if (minSize != null && maxSize != null && maxSize < minSize) throw httpError(400, "team_size_max must be greater than or equal to team_size_min.");
+  if (resource === "sponsors") validateSponsor(normalized);
   const capacity = normalized.capacity;
   const availableSeats = normalized.available_seats;
   if (capacity != null && availableSeats != null && availableSeats > capacity) throw httpError(400, "available_seats cannot exceed capacity.");
@@ -238,7 +276,10 @@ async function get(pool, resource, id) {
 }
 
 async function create(pool, resource, body) {
-  return repository.create(pool, resource, resources[resource], validate(resource, body));
+  const values = validate(resource, body);
+  // A new sponsor without an explicit position goes last in its category.
+  if (resource === "sponsors" && values.display_order == null) values.display_order = await sponsorRepository.nextOrder(pool, values.category);
+  return repository.create(pool, resource, resources[resource], values);
 }
 
 async function update(pool, resource, id, body) {
@@ -249,4 +290,4 @@ async function remove(pool, resource, id) {
   return repository.remove(pool, resource, resources[resource], id);
 }
 
-module.exports = { resources, list, get, create, update, remove };
+module.exports = { resources, SPONSOR_CATEGORIES, list, get, create, update, remove };

@@ -1,12 +1,6 @@
 import { useEffect, useRef } from 'react';
 import Icon from '../../components/Icon/Icon';
-import { committeeCount, committeeHeadcount, committeeSize } from '../../data/team';
-
-/* Arabic number agreement: 2 → عضوان, 3–10 → أعضاء, otherwise عضوًا. */
-const peopleCount = (n) => [
-  n === 1 ? 'عضو واحد' : n === 2 ? 'عضوان' : n <= 10 ? `${n} أعضاء` : `${n} عضوًا`,
-  `${n} ${n === 1 ? 'person' : 'people'}`,
-];
+import { committeeCount, committeeHeadcount, committeeSize, peopleCount } from '../../data/team';
 
 /* Two-column masonry: each committee goes to the column with less content so far (estimated
    as header + one row per person), so neither side is left with a large empty area.

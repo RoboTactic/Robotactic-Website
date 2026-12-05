@@ -24,7 +24,6 @@ Object.assign(tables, {
   public_section_visibility: { insert: ["section_key", "is_visible"], update: ["is_visible", "updated_at"], delete: false },
   project_categories: { insert: [], update: [], delete: false },
   timeline_events: { insert: [], update: [], delete: false },
-  sponsors: { insert: [], update: [], delete: false },
   faqs: { insert: [], update: [], delete: false },
   analytics_dedup: { insert: ["page_key", "page_browser_key", "last_counted_at"], update: ["last_counted_at"], delete: true },
   analytics_visits: { insert: ["bucket_start", "page_key", "source", "device", "browser", "visits"], update: ["visits"], delete: true },

@@ -4,13 +4,16 @@
   border-block-end: 1px solid var(--color-border-subtle);
 }
 .navbar__inner { display: flex; align-items: center; justify-content: space-between; gap: 24px; min-block-size: 63px; }
-.navbar__brand-links { display: flex; align-items: center; gap: 40px; }
+.navbar__brand-links { display: flex; align-items: center; gap: 32px; }
 .navbar__logo { display: inline-flex; }
 
-/* Desktop links + actions: hidden until there is room for all seven links */
+/* Desktop links + actions: hidden until there is room for every link on one line. Sized for up to
+   nine links (1280px: the 1200px container, logo and actions leave about 776px for them). */
 .navbar__links, .navbar__actions { display: none; }
-.navbar__links { gap: 30px; }
-.navbar__link { position: relative; color: var(--color-text-secondary); padding-block: 4px 10px; }
+.navbar__links { gap: 22px; }
+.navbar__link { position: relative; color: var(--color-text-secondary); padding-block: 4px 10px; white-space: nowrap; }
+/* English labels run wider than the Arabic ones; one size down keeps them on one line. */
+html[lang="en"] .navbar__link { font-size: 14px; }
 .navbar__link.active { color: var(--color-text-accent); }
 .navbar__link.active::after {
   content: ''; position: absolute; inset-block-end: 0; inset-inline-start: 50%; translate: 50% 0;
@@ -25,7 +28,7 @@
   border: 1.25px solid var(--color-border-outline); color: var(--color-text-primary);
 }
 
-@media (min-width: 1200px) {
+@media (min-width: 1280px) {
   .navbar__inner { min-block-size: 75px; }
   .navbar__links, .navbar__actions { display: flex; }
   .navbar__menu-button:not(.navbar__menu-button--visible) { display: none; }
@@ -63,7 +66,7 @@
      would be refused. Instant state changes here keep focus management working. */
   .mobile-menu-layer, .mobile-menu-layer * { transition: none !important; }
 }
-@media (min-width: 1200px) { .mobile-menu-layer { display: none; } }
+@media (min-width: 1280px) { .mobile-menu-layer { display: none; } }
 .mobile-menu__top { display: flex; align-items: center; justify-content: space-between; min-block-size: 64px; flex: none; }
 .mobile-menu__list { display: flex; flex-direction: column; padding-block-start: 8px; }
 .mobile-menu__item {

@@ -28,6 +28,7 @@ const publicationFields = {
   announcements: { status: "published" },
   timeline_events: { status: "published" },
   faqs: { is_active: true },
+  sponsors: { is_published: true },
 };
 
 async function insertOrPublish(table, keyColumn, record) {
@@ -153,7 +154,7 @@ async function seedFullData(counts) {
   }
 
   for (const record of seedData.sponsors) {
-    const result = await insertOrPublish("sponsors", "name", record);
+    const result = await insertOrPublish("sponsors", "name_en", record);
     count("sponsors", result.inserted);
   }
 

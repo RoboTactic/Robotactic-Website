@@ -175,6 +175,10 @@
 .team-members[lang="en"] :is(.team-members__title, .team-members__meta, .team-members__committee-head h3, .team-members__count, .team-members__name) { font-family: var(--font-latin); }
 .team-members[lang="en"] .team-members__role { font-family: var(--font-latin); letter-spacing: .08em; text-transform: uppercase; font-size: 11px; }
 
+/* ── Website Committee: an independent block; its chart is components/WebsiteCommittee ── */
+.team-section--website .team-section__head { margin-block-end: 20px; }
+@media (min-width: 768px) { .team-section--website .team-section__head { margin-block-end: 32px; } }
+
 /* ── Closing ────────────────────────────────────────────────────────────── */
 .team-section--closing { padding-block: 56px 96px; }
 .team-closing {

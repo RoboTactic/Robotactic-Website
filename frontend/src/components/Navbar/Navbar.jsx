@@ -22,8 +22,8 @@ export default function Navbar() {
   const links = navLinks.filter(({ path }) => isPathVisible(path));
 
   useEffect(() => setMenuOpen(false), [pathname]);                 // close on navigation
-  useEffect(() => {                                                // desktop nav takes over at 1200px
-    const desktop = window.matchMedia('(min-width: 1200px)');
+  useEffect(() => {                                                // desktop nav takes over at 1280px
+    const desktop = window.matchMedia('(min-width: 1280px)');
     const onChange = (e) => e.matches && setMenuOpen(false);
     desktop.addEventListener('change', onChange);
     return () => desktop.removeEventListener('change', onChange);

@@ -1,0 +1,107 @@
+/* Website Committee chart (WebsiteCommitteeChart.jsx), used on the Team page and in the footer's
+   dialog. The General Manager's card on top, one line branching to the two co-leads side by side at
+   one level (never stacked, equal size), both joined to one shared members group. Connectors are
+   drawn here and are symmetric, so the chart reads the same in RTL and LTR. Self-contained: it does
+   not depend on the Team page's styles. */
+.committee-chart {
+  --chart-port: 10px; --chart-gap: 12px; --chart-line: rgb(22 166 106 / .7);
+  display: grid; justify-items: center; padding: 20px 14px;
+  border: 1px solid rgb(22 166 106 / .24); border-radius: 24px;
+  background: radial-gradient(70% 80% at 50% 0%, rgb(22 166 106 / .12), transparent 70%), var(--rt-panel, var(--color-surface-card));
+}
+/* General Manager: one centred card above the leaders. */
+.committee-chart__manager {
+  position: relative; display: grid; gap: 4px; justify-items: center; inline-size: min(78%, 300px); padding: 16px 14px 20px; text-align: center;
+  border: 1px solid rgb(182 242 58 / .36); border-radius: 18px;
+  background: radial-gradient(90% 120% at 50% 0%, rgb(182 242 58 / .08), transparent 60%), var(--rt-card, var(--color-surface-card));
+}
+/* Leaders: one row of two equal cards; role and name rows line up across both (subgrid). */
+.committee-chart__leaders {
+  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: auto auto; column-gap: var(--chart-gap);
+  inline-size: min(100%, 672px); margin: 0; padding: 0; list-style: none;
+}
+.committee-chart__lead {
+  position: relative; display: grid; grid-row: span 2; grid-template-rows: subgrid; row-gap: 4px; justify-items: center; align-items: start;
+  padding: 16px 10px 20px; text-align: center; border: 1px solid rgb(182 242 58 / .36); border-radius: 18px;
+  background: radial-gradient(90% 120% at 50% 0%, rgb(182 242 58 / .08), transparent 60%), var(--rt-card, var(--color-surface-card));
+}
+/* Lime top line, as on the leadership cards. */
+.committee-chart__manager::before, .committee-chart__lead::before {
+  content: ''; position: absolute; inset-inline: 20px; inset-block-start: -1px; block-size: 2px; border-radius: 2px;
+  background: linear-gradient(90deg, transparent, var(--color-brand-accent), transparent); opacity: .6;
+}
+/* Port on the bottom edge, where the connector leaves. */
+.committee-chart__manager::after, .committee-chart__lead::after, .committee-chart__group::before {
+  content: ''; position: absolute; z-index: 1; inset-inline-start: calc(50% - var(--chart-port) / 2);
+  inline-size: var(--chart-port); block-size: var(--chart-port); border-radius: 50%;
+  border: 1.5px solid var(--color-brand-accent); background: var(--color-surface-page);
+}
+.committee-chart__manager::after, .committee-chart__lead::after { inset-block-end: calc(var(--chart-port) / -2); }
+.committee-chart__group::before { inset-block-start: calc(var(--chart-port) / -2); }
+.committee-chart__role { font: 600 13px/20px var(--font-arabic); color: var(--color-text-brand); }
+.committee-chart__lead-name { font: 700 17px/26px var(--font-arabic); color: var(--color-text-primary); overflow-wrap: anywhere; }
+.committee-chart__role:lang(en) { font-family: var(--font-latin); letter-spacing: .06em; text-transform: uppercase; font-size: 11px; line-height: 16px; }
+
+/* Branch: one stem from the General Manager, a junction, one bus, a drop onto each leader's port. */
+.committee-chart__fork { position: relative; inline-size: min(100%, 672px); block-size: 56px; }
+.committee-chart__fork::before {
+  content: ''; position: absolute; inset-block: 5px 28px; inset-inline-start: calc(50% - .625px); border-inline-start: 1.25px solid var(--chart-line);
+}
+.committee-chart__fork::after {
+  content: ''; position: absolute; inset-block: 28px 5px; inset-inline: calc(25% - var(--chart-gap) / 4);
+  border: solid var(--chart-line); border-width: 1.25px 1.25px 0; border-radius: 14px 14px 0 0;
+}
+/* Junctions: where the General Manager's line branches, and where the leaders' lines meet. */
+.committee-chart__fork i, .committee-chart__join i {
+  position: absolute; z-index: 1; inset-block-start: 23px; inset-inline-start: calc(50% - 5px); inline-size: 10px; block-size: 10px; border-radius: 50%;
+  background: var(--color-brand-accent); box-shadow: 0 0 0 4px rgb(182 242 58 / .16), 0 0 14px rgb(182 242 58 / .4);
+}
+/* The leaders' ports on their top edges (the cards' own pseudo-elements are taken). */
+.committee-chart__fork b {
+  position: absolute; z-index: 2; inset-block-end: calc(var(--chart-port) / -2); inline-size: var(--chart-port); block-size: var(--chart-port); border-radius: 50%;
+  border: 1.5px solid var(--color-brand-accent); background: var(--color-surface-page);
+}
+.committee-chart__fork b:first-of-type { inset-inline-start: calc(25% - var(--chart-gap) / 4 - var(--chart-port) / 2); }
+.committee-chart__fork b:last-of-type { inset-inline-end: calc(25% - var(--chart-gap) / 4 - var(--chart-port) / 2); }
+
+/* Connector: a drop from each leader, one bus, a junction, one stem into the members group. */
+.committee-chart__join { position: relative; inline-size: min(100%, 672px); block-size: 56px; }
+.committee-chart__join::before {
+  content: ''; position: absolute; inset-block-start: 5px; block-size: 23px; inset-inline: calc(25% - var(--chart-gap) / 4);
+  border: solid var(--chart-line); border-width: 0 1.25px 1.25px; border-radius: 0 0 14px 14px;
+}
+.committee-chart__join::after {
+  content: ''; position: absolute; inset-block: 28px 5px; inset-inline-start: calc(50% - .625px); border-inline-start: 1.25px solid var(--chart-line);
+}
+
+/* The shared members group. */
+.committee-chart__group {
+  position: relative; inline-size: min(100%, 880px); padding: 16px 14px 14px; border: 1px solid rgb(22 166 106 / .3); border-radius: 18px;
+  background: var(--rt-card, var(--color-surface-card));
+}
+.committee-chart__group-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: center; gap: 4px 10px; margin-block-end: 12px; text-align: center; }
+.committee-chart__group-title { font: 700 16px/26px var(--font-arabic); color: var(--color-text-primary); }
+.committee-chart__count { font: 500 13px/20px var(--font-arabic); color: var(--color-text-muted); }
+.committee-chart__list { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.committee-chart__member {
+  display: grid; gap: 2px; justify-items: center; padding: 12px 14px; text-align: center; border-radius: 12px;
+  border: 1px solid rgb(22 166 106 / .16); background: var(--color-surface-sunken);
+}
+.committee-chart__member-name { font: 600 16px/26px var(--font-arabic); color: var(--color-text-primary); overflow-wrap: anywhere; }
+.committee-chart__member-alt { font: 500 13px/20px var(--font-latin); color: var(--color-text-muted); }
+.committee-chart__member-alt[lang="ar"] { font-family: var(--font-arabic-base); font-size: 14px; }
+:is(.committee-chart__lead-name, .committee-chart__group-title, .committee-chart__member-name, .committee-chart__count):lang(en) { font-family: var(--font-latin); }
+@media (min-width: 560px) {
+  .committee-chart { --chart-gap: 32px; padding: 28px 24px 24px; }
+  .committee-chart__manager, .committee-chart__lead { padding: 20px 20px 24px; }
+  .committee-chart__lead-name { font-size: 20px; line-height: 30px; }
+  .committee-chart__role:lang(en) { font-size: 12px; letter-spacing: .08em; line-height: 20px; }
+  .committee-chart__group { padding: 20px; }
+  .committee-chart__list { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+}
+@media (min-width: 768px) {
+  .committee-chart { --chart-gap: 72px; padding: 40px 32px 32px; }
+  .committee-chart__manager, .committee-chart__lead { padding: 22px 24px 26px; }
+}
+/* Inside the footer dialog the panel is the dialog itself. */
+.committee-chart--bare { padding: 0; border: 0; border-radius: 0; background: none; }

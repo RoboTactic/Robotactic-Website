@@ -12,6 +12,16 @@ Open `/dashboard` after starting the frontend with `npm run dev`. The current da
 
 Sign-in uses a dropdown of active team account login names and a password. A Super Admin can create and edit accounts under Users and permissions, assign one or more dashboard sections, and disable accounts. Email is optional. The server checks permissions on every request.
 
+### Sponsors & Success Partners page switch
+
+The whole public Sponsors page has its own switch, **عرض الرعاة وشركاء النجاح / Show Sponsors & Success Partners**, shown on the dashboard home (with the other sections) and at the top of the Sponsors manager. It is **off by default** and only a Super Admin can change it (the server refuses every other role). Apply migration `015_sponsors_page_visibility.sql` (`npm run db:migrate` from `backend`) first; until then the page simply stays hidden.
+
+- Off: no Sponsors link in the desktop or mobile menu, `/sponsors` shows the 404 page, and `GET /api/public/sponsors` answers 404. The Sponsors manager and every record stay available in the dashboard.
+- On: the menu link appears and `/sponsors` opens.
+- It is separate from each record's **Published / Draft** state: the switch decides whether the page exists for visitors; Published / Draft decides which records appear on it.
+
+The choice is stored in the database (`public_section_visibility`, key `sponsors`), not in the browser.
+
 ## Admin UI fixes
 
 - A compact dashboard header contains the official shared Logo and the language switch. The desktop sidebar starts directly beneath it, without an extra language toolbar row.
@@ -46,7 +56,9 @@ Super Admin can edit About content shown on `/about` and the Home page. See [set
 
 ### Team (`/dashboard/team`)
 
-Super Admin manages the organizing team's departments here; the public `/team` page reads the same data from `GET /api/public/team`. Executive leadership (Director, Co-Directors, General Management) stays fixed in `src/data/team.js`, and the footer's website credit stays fixed in `components/Footer/websiteCredit.js`.
+Super Admin manages the organizing team's departments here; the public `/team` page reads the same data from `GET /api/public/team`. Executive leadership (Director, Co-Directors, General Management) stays fixed in `src/data/team.js`, and so does the Website Committee («لجنة الموقع»): the General Manager above it, its two co-leads (same title, same level) and its three members are defined there (`websiteCommittee`). It is drawn by `components/WebsiteCommittee/WebsiteCommitteeChart.jsx`, on the public Team page as an independent block and in the dialog opened by the footer's «لجنة الموقع» button, so it does not appear in this dashboard.
+
+**Not listed under a department:** because the Website Committee has its own block, the public page leaves out the copy of it stored under the Technical Department, matched by name in `src/data/team.js` (`UNLISTED_COMMITTEES`). That record still appears here and can be edited or deleted; renaming it makes it show under the Technical Department on the public page again. `components/Footer/WebsiteCredits.jsx` and `websiteCredit.js` (the older footer dialog) are unused.
 
 - **Departments:** add, rename, choose an icon, reorder (↑/↓) and delete (deleting removes its leaders, committees and members).
 - **Department leaders:** each has a role and a name in Arabic and English. Role presets (القائد، نائب القائد، قائد) or any custom title.

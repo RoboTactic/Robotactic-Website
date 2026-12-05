@@ -81,8 +81,9 @@ async function getTimelineEvents(pool, currentOnly = false) {
 
 async function getSponsors(pool) {
   const { rows } = await pool.query(`
-    SELECT id, name, description_ar, description_en, logo_url, sponsor_type, level, website_url, display_order
-    FROM sponsors WHERE is_active = TRUE ORDER BY display_order ASC NULLS LAST, id ASC
+    SELECT id, name_ar, name_en, description_ar, description_en, logo_url, website_url, category,
+      sponsorship_tier_ar, sponsorship_tier_en, display_order, is_featured, is_demo
+    FROM sponsors WHERE is_published = TRUE ORDER BY display_order ASC NULLS LAST, id ASC
   `);
   return rows;
 }

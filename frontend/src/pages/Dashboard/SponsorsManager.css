@@ -1,0 +1,142 @@
+/* Sponsors & Partners management (dashboard). Reuses the dashboard's dash-* controls; adds the
+   overview, the records table (cards on narrow screens), the delete dialog and the editor with
+   its live preview. Logical properties throughout (Arabic RTL / English LTR). */
+.sp-heading-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+
+/* Overview */
+.sp-overview { display: grid; gap: 16px; margin-block-end: 24px; }
+.sp-stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin: 0; }
+.sp-stat { display: grid; gap: 4px; padding: 14px 16px; border: 1px solid var(--color-border-default); border-radius: var(--radius-lg); background: var(--color-surface-card); }
+.sp-stat dt { color: var(--color-text-secondary); font-size: 13px; }
+.sp-stat dd { margin: 0; color: var(--color-text-primary); font: 700 26px/1.2 var(--font-latin); font-variant-numeric: tabular-nums; }
+.sp-stat--published dd { color: var(--color-brand-accent); }
+.sp-stat--demo dd { color: #F5D88C; }
+.sp-categories { padding: 14px 16px; border: 1px solid var(--color-border-default); border-radius: var(--radius-lg); background: var(--color-surface-card); }
+.sp-categories h2 { margin: 0 0 10px; font-size: 14px; color: var(--color-text-secondary); }
+.sp-categories ul { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 136px), 1fr)); gap: 8px; margin: 0; padding: 0; list-style: none; }
+@media (min-width: 700px) { .sp-categories ul { grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); } }
+.sp-category-filter {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px; inline-size: 100%; min-block-size: 44px; padding: 6px 12px;
+  border: 1px solid var(--color-border-subtle); border-radius: 12px; background: var(--color-surface-sunken); color: var(--color-text-primary); cursor: pointer; text-align: start;
+}
+.sp-category-filter strong { font-family: var(--font-latin); color: var(--color-text-secondary); }
+.sp-category-filter.is-active { border-color: var(--color-brand-accent); background: rgb(182 242 58 / .08); }
+.sp-category-filter.is-active strong { color: var(--color-brand-accent); }
+.sp-category-filter:focus-visible, .sp-order-button:focus-visible, .sp-preview-language button:focus-visible { outline: 2px solid var(--color-brand-accent); outline-offset: 2px; }
+.sp-filters { margin-block-end: 16px; }
+
+/* Records: cards (two per row from 700px of room), a full table from 1080px of room. Measured on the
+   list's own width, since the dashboard sidebar takes part of the screen. */
+.sp-table-wrap { margin-block-start: 8px; container: sp-records / inline-size; }
+.sp-table { inline-size: 100%; border-collapse: separate; border-spacing: 0; }
+.sp-table thead { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); }
+.sp-table tbody { display: grid; gap: 12px; }
+.sp-table tr { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 6px 14px; padding: 14px; border: 1px solid var(--color-border-default); border-radius: var(--radius-lg); background: var(--color-surface-card); }
+.sp-table td { display: grid; grid-template-columns: minmax(96px, auto) minmax(0, 1fr); gap: 8px; align-items: center; grid-column: 1 / -1; min-inline-size: 0; font-size: 14px; }
+.sp-table td::before { content: attr(data-label); color: var(--color-text-secondary); font-size: 12.5px; }
+.sp-table td:first-child { grid-column: 1; grid-row: 1 / span 2; display: block; }
+.sp-table td:first-child::before, .sp-table td:last-child::before { content: none; }
+.sp-table td:nth-child(2), .sp-table td:nth-child(3) { grid-column: 2; display: block; }
+.sp-table td:nth-child(2)::before, .sp-table td:nth-child(3)::before { content: none; }
+.sp-table td:last-child { display: block; }
+.sp-table td > .dash-status, .sp-table td > .sp-order { justify-self: start; }
+.sp-name { display: inline; font-weight: 700; }
+.sp-flags { display: inline-flex; flex-wrap: wrap; gap: 4px; margin-inline-start: 8px; vertical-align: middle; }
+.sp-flag { padding: 1px 8px; border-radius: var(--radius-full); font-size: 11.5px; font-weight: 600; }
+.sp-flag--featured { color: var(--color-brand-accent); border: 1px solid rgb(182 242 58 / .5); }
+.sp-flag--demo { color: #F5D88C; border: 1px dashed rgb(245 216 140 / .7); }
+.sp-thumb { display: grid; place-items: center; inline-size: 88px; aspect-ratio: 2 / 1; overflow: hidden; border-radius: 10px; background: var(--color-surface-sunken); border: 1px solid var(--color-border-subtle); }
+.sp-thumb img { max-inline-size: 76%; max-block-size: 70%; object-fit: contain; }
+.sp-thumb:has(img) { background: #F4F7F5; }
+.sp-thumb--large { inline-size: 160px; }
+.sp-order { display: inline-flex; align-items: center; gap: 6px; }
+.sp-order-value { min-inline-size: 2ch; font-family: var(--font-latin); font-variant-numeric: tabular-nums; }
+.sp-order-button {
+  display: inline-grid; place-items: center; inline-size: 44px; block-size: 44px; border-radius: 12px;
+  border: 1px solid var(--color-border-outline); background: transparent; color: var(--color-text-primary); cursor: pointer;
+}
+.sp-order-button[aria-disabled='true'] { opacity: .35; cursor: default; }
+.sp-order-button:not([aria-disabled='true']):hover { background: var(--color-surface-raised); }
+.sp-up { transform: rotate(90deg); }
+.sp-down { transform: rotate(-90deg); }
+.sp-row-actions { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-block-start: 6px; }
+.sp-row-actions > * { min-inline-size: 0; padding-inline: 8px; font-size: 13.5px; white-space: nowrap; }
+.sp-row-actions button:disabled { opacity: .5; cursor: default; }
+@media (min-width: 700px) { .sp-stats { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+@container sp-records (min-width: 700px) and (max-width: 1079.98px) { .sp-table tbody { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@container sp-records (min-width: 1080px) {
+  .sp-table thead { position: static; inline-size: auto; block-size: auto; overflow: visible; clip-path: none; }
+  .sp-table, .sp-table tbody { display: table; }
+  .sp-table tbody { display: table-row-group; }
+  .sp-table tr { display: table-row; padding: 0; border: 0; background: none; }
+  .sp-table th { padding: 10px 12px; color: var(--color-text-secondary); font-size: 13px; font-weight: 600; text-align: start; border-block-end: 1px solid var(--color-border-default); }
+  .sp-table td, .sp-table td:first-child, .sp-table td:nth-child(2), .sp-table td:nth-child(3), .sp-table td:last-child { display: table-cell; padding: 10px 12px; vertical-align: middle; border-block-end: 1px solid var(--color-border-subtle); }
+  .sp-table td::before { content: none; }
+  .sp-table tbody tr:hover td { background: rgb(19 37 54 / .5); }
+  .sp-row-actions { display: flex; margin: 0; }
+  .sp-row-actions > * { padding-inline: 12px; }
+  .sp-thumb { inline-size: 72px; }
+}
+
+/* Delete dialog */
+.sp-dialog {
+  inline-size: min(520px, calc(100vw - 32px)); padding: 24px; border: 1px solid var(--color-border-default); border-radius: var(--radius-lg);
+  background: var(--color-surface-card); color: var(--color-text-primary);
+}
+.sp-dialog::backdrop { background: rgb(3 9 15 / .72); }
+.sp-dialog h2 { margin: 0 0 8px; font-size: 20px; }
+.sp-dialog p { margin: 0 0 12px; line-height: 1.8; }
+.sp-confirm { display: flex; align-items: center; gap: 10px; min-block-size: 44px; margin-block-end: 8px; cursor: pointer; }
+.sp-confirm input { accent-color: var(--color-status-live); }
+.sp-dialog-actions { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; }
+.sp-dialog-actions .dash-action--danger:disabled { opacity: .45; cursor: not-allowed; }
+
+/* Editor and preview */
+.sp-editor { display: grid; gap: 20px; align-items: start; }
+.sp-form { display: grid; gap: 20px; }
+.sp-group { display: grid; gap: 14px; margin: 0; padding: 16px; border: 1px solid var(--color-border-subtle); border-radius: var(--radius-lg); }
+.sp-group legend { padding-inline: 6px; color: var(--color-brand-accent); font-weight: 700; font-size: 14px; }
+.sp-field { display: flex; flex-direction: column; gap: 8px; min-inline-size: 0; }
+.sp-field label, .sp-label { color: var(--color-text-secondary); font-size: 14px; }
+.sp-required { color: var(--color-status-live); }
+.sp-field [aria-invalid='true'] { border-color: var(--color-status-live); }
+.sp-field-error { margin: 0; color: var(--color-status-live); font-size: 13px; }
+.sp-field .dash-secondary { margin: 0; }
+.sp-logo-row { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+.sp-logo-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.sp-logo-row .sp-logo-failed { flex-basis: 100%; order: 3; margin: 0; }
+/* Visually hidden but focusable; .dashboard input would otherwise stretch it to full width and overflow the page. */
+.dashboard .sp-file-input { position: absolute; inline-size: 1px; block-size: 1px; min-block-size: 0; padding: 0; border: 0; opacity: 0; overflow: hidden; clip-path: inset(50%); }
+.sp-file-input:focus-visible + * , .sp-logo-actions:focus-within .sp-file-trigger { outline: 2px solid var(--color-brand-accent); outline-offset: 2px; }
+.sp-file-trigger { cursor: pointer; }
+.sp-choice { display: grid; gap: 8px; }
+.sp-radio, .sp-check { display: flex; align-items: center; gap: 10px; min-block-size: 44px; color: var(--color-text-primary); cursor: pointer; }
+.sp-radio input, .sp-check input { accent-color: var(--color-brand-primary); }
+/* The dashboard sizes every input as a full-width 44px field; radios and checkboxes stay native size
+   (the whole 44px label row is the touch target). */
+.dashboard .sp-radio input, .dashboard .sp-check input, .dashboard .sp-confirm input { flex: none; inline-size: 20px; block-size: 20px; min-block-size: 0; margin: 0; }
+/* The shared form styles (Dashboard.css, loaded after this file) turn every label in .dash-form into a
+   block and push its control down 8px. These two selectors outrank them so a choice stays on one
+   line: control first, text beside it. */
+.dashboard form.sp-form label.sp-radio > input, .dashboard form.sp-form label.sp-check > input { display: inline-block; margin: 0; }
+/* .dash-form stacks every label as a column; field labels keep the asterisk inline and choices sit beside their control. */
+.sp-form .sp-field > label:not(.sp-radio) { display: block; }
+.sp-form label.sp-radio, .sp-form label.sp-check, .dashboard form.sp-form label.sp-radio, .dashboard form.sp-form label.sp-check { display: flex; flex-direction: row; color: var(--color-text-primary); font-size: inherit; }
+.sp-preview { display: grid; gap: 12px; padding: 16px; border: 1px solid var(--color-border-default); border-radius: var(--radius-lg); background: var(--color-surface-sunken); }
+.sp-preview-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+.sp-preview-head h2 { margin: 0; font-size: 16px; }
+.sp-preview-language { display: inline-flex; border: 1px solid var(--color-border-outline); border-radius: var(--radius-full); overflow: hidden; }
+.sp-preview-language button { min-block-size: 44px; padding: 0 14px; border: 0; background: transparent; color: var(--color-text-secondary); cursor: pointer; }
+.sp-preview-language button[aria-pressed='true'] { background: var(--color-brand-primary); color: #fff; }
+.sp-preview-status { margin: 0; padding: 8px 12px; border-radius: 10px; color: #F5E3B0; background: rgb(245 216 140 / .08); border: 1px dashed rgb(245 216 140 / .5); font-size: 13.5px; }
+.sp-preview-status.is-published { color: var(--color-text-accent); background: rgb(22 166 106 / .1); border: 1px solid rgb(22 166 106 / .45); }
+.sp-preview-stage { display: grid; gap: 10px; padding: 16px; border-radius: var(--radius-md); background: var(--color-surface-page); }
+.sp-preview-category { margin: 0; color: var(--color-text-secondary); font-size: 13px; }
+@media (min-width: 760px) {
+  .sp-group { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .sp-field--full { grid-column: 1 / -1; }
+}
+@media (min-width: 1180px) {
+  .sp-editor { grid-template-columns: minmax(0, 1fr) 360px; }
+  .sp-preview { position: sticky; inset-block-start: 16px; }
+}
