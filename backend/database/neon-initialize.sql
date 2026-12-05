@@ -1423,10 +1423,77 @@ $retire$;
 
 INSERT INTO public.schema_migrations(name) VALUES ('013_workshop_presenters.sql');
 
+-- Migration: 014_sponsors_partners.sql
+-- Sponsors & Success Partners managed from the dashboard (Super Admin).
+-- Extends the existing sponsors table; every existing row is kept:
+--   name        -> name_ar (also copied to name_en, to be translated in the dashboard)
+--   sponsor_type -> category ('partner' -> community_partner, 'sponsor' -> main_sponsor)
+--   level       -> sponsorship_tier_ar (an optional label such as «راعٍ تقني»)
+--   is_active   -> is_published
+-- Logos become optional: the public page draws a name mark when a record has no logo.
+-- is_demo marks fictional demo records so they are never presented as real partners.
+
+ALTER TABLE public.sponsors RENAME COLUMN name TO name_ar;
+ALTER TABLE public.sponsors RENAME COLUMN is_active TO is_published;
+
+ALTER TABLE public.sponsors
+    ADD COLUMN name_en TEXT,
+    ADD COLUMN category VARCHAR(40),
+    ADD COLUMN sponsorship_tier_ar TEXT,
+    ADD COLUMN sponsorship_tier_en TEXT,
+    ADD COLUMN is_featured BOOLEAN NOT NULL DEFAULT FALSE,
+    ADD COLUMN is_demo BOOLEAN NOT NULL DEFAULT FALSE;
+
+UPDATE public.sponsors SET
+    name_en = name_ar,
+    category = CASE sponsor_type WHEN 'partner' THEN 'community_partner' ELSE 'main_sponsor' END,
+    sponsorship_tier_ar = NULLIF(btrim(level), '');
+
+ALTER TABLE public.sponsors
+    DROP CONSTRAINT IF EXISTS sponsors_type_check,
+    DROP COLUMN sponsor_type,
+    DROP COLUMN level,
+    ALTER COLUMN name_en SET NOT NULL,
+    ALTER COLUMN category SET NOT NULL,
+    ALTER COLUMN logo_url DROP NOT NULL,
+    ALTER COLUMN is_published SET DEFAULT FALSE,
+    ADD CONSTRAINT sponsors_category_check CHECK (category IN (
+        'strategic_partner', 'main_sponsor', 'platinum_sponsor', 'gold_sponsor',
+        'silver_sponsor', 'bronze_sponsor', 'community_partner', 'supporting_entity'
+    )),
+    ADD CONSTRAINT sponsors_names_check CHECK (
+        char_length(btrim(name_ar)) BETWEEN 1 AND 200 AND char_length(btrim(name_en)) BETWEEN 1 AND 200
+    );
+
+-- The public page reads published records by category and display order.
+CREATE INDEX sponsors_published_order_idx ON public.sponsors (category, display_order, id) WHERE is_published;
+
+INSERT INTO public.schema_migrations(name) VALUES ('014_sponsors_partners.sql');
+
+-- Migration: 015_sponsors_page_visibility.sql
+-- Sponsors & Success Partners: a visibility switch for the whole public page.
+-- The page stays hidden until a Super Admin turns it on from the dashboard, so it starts OFF.
+-- This is separate from each sponsor record's own published/draft state (sponsors.is_published).
+-- No sponsor record is touched.
+
+ALTER TABLE public.public_section_visibility
+    DROP CONSTRAINT IF EXISTS public_section_visibility_section_key_check;
+
+ALTER TABLE public.public_section_visibility
+    ADD CONSTRAINT public_section_visibility_section_key_check
+    CHECK (section_key IN ('competitions', 'workshops', 'projects', 'announcements', 'about', 'team', 'timeline', 'sponsors'));
+
+INSERT INTO public.public_section_visibility (section_key, is_visible)
+VALUES ('sponsors', FALSE)
+ON CONFLICT (section_key) DO NOTHING;
+
+INSERT INTO public.schema_migrations(name) VALUES ('015_sponsors_page_visibility.sql');
+
 -- Runtime login remains disabled until reviewed and a password is set privately.
 -- REVIEWED PROPOSAL ONLY. Run manually as the database administrator AFTER approval.
 -- No password, data changes, administrative role grants, or automatic migration hook.
 -- Existing role => fail; never silently modify an existing identity.
+
 SET LOCAL lock_timeout = '5s';
 SET LOCAL statement_timeout = '30s';
 
@@ -1450,6 +1517,7 @@ BEGIN
     END IF;
 END
 $creator_access$;
+
 -- Keep NOLOGIN while grants and effective permissions are reviewed.
 -- Then, in psql over verified TLS, use these interactively AFTER approval:
 --   SET password_encryption = 'scram-sha-256';
@@ -1584,6 +1652,9 @@ GRANT SELECT ON TABLE public."project_categories" TO robotactic_app;
 GRANT SELECT ON TABLE public."timeline_events" TO robotactic_app;
 
 GRANT SELECT ON TABLE public."sponsors" TO robotactic_app;
+GRANT INSERT ("name_ar", "name_en", "description_ar", "description_en", "logo_url", "website_url", "category", "sponsorship_tier_ar", "sponsorship_tier_en", "display_order", "is_published", "is_featured", "is_demo") ON TABLE public."sponsors" TO robotactic_app;
+GRANT UPDATE ("name_ar", "name_en", "description_ar", "description_en", "logo_url", "website_url", "category", "sponsorship_tier_ar", "sponsorship_tier_en", "display_order", "is_published", "is_featured", "is_demo", "updated_at") ON TABLE public."sponsors" TO robotactic_app;
+GRANT DELETE ON TABLE public."sponsors" TO robotactic_app;
 
 GRANT SELECT ON TABLE public."faqs" TO robotactic_app;
 
@@ -1630,7 +1701,7 @@ BEGIN
         {"table":"public_section_visibility","commands":["SELECT","INSERT","UPDATE"],"insert":["section_key","is_visible"]},
         {"table":"project_categories","commands":["SELECT"],"insert":[]},
         {"table":"timeline_events","commands":["SELECT"],"insert":[]},
-        {"table":"sponsors","commands":["SELECT"],"insert":[]},
+        {"table":"sponsors","commands":["SELECT","INSERT","UPDATE","DELETE"],"insert":["name_ar","name_en","description_ar","description_en","logo_url","website_url","category","sponsorship_tier_ar","sponsorship_tier_en","display_order","is_published","is_featured","is_demo"]},
         {"table":"faqs","commands":["SELECT"],"insert":[]},
         {"table":"analytics_dedup","commands":["SELECT","INSERT","UPDATE","DELETE"],"insert":["page_key","page_browser_key","last_counted_at"]},
         {"table":"analytics_visits","commands":["SELECT","INSERT","UPDATE","DELETE"],"insert":["bucket_start","page_key","source","device","browser","visits"]},
