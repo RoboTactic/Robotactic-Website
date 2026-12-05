@@ -3,4 +3,9 @@ async function competitions(pool) {
   return rows;
 }
 
-module.exports = { competitions };
+async function projectCategories(pool) {
+  const { rows } = await pool.query("SELECT id, name_ar, name_en FROM project_categories WHERE is_active = TRUE ORDER BY name_ar ASC, id ASC LIMIT 500");
+  return rows;
+}
+
+module.exports = { competitions, projectCategories };

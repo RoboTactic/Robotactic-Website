@@ -6,6 +6,7 @@ import { useDashboardData } from '../../services/api/useDashboardData';
 import ImageUploadField from './ImageUploadField';
 import SectionVisibilityPanel from './SectionVisibilityPanel';
 import { messageForError } from './errorMessages';
+import { RequiredMarker, RequiredNote } from './FormGuidance';
 
 const fields = [
  ['title_ar','العنوان بالعربية','Arabic title',true],['title_en','العنوان بالإنجليزية','English title',true],
@@ -39,8 +40,9 @@ export default function AboutEditor({language,admin,notify,onSessionExpired}) {
   const english = name.endsWith('_en') || type === 'url';
   const multiline = ['textarea','lines'].includes(type);
   const id = `dash-about-${name}`;
-  return <div key={name} className={`dash-field ${name==='image_url'?'dash-field--full':''}`}>
-   <label htmlFor={id}>{ar?labelAr:labelEn}</label>
+  if (name === 'image_url') return null;
+  return <div key={name} className="dash-field">
+   <label htmlFor={id}>{ar?labelAr:labelEn} <RequiredMarker required={required}/></label>
    {multiline?<textarea id={id} name={name} lang={english?'en':'ar'} dir={english?'ltr':'rtl'} rows={type==='lines'?6:name.startsWith('body_')?8:3} maxLength={4000} required={required} defaultValue={type==='lines'?(record[name]||[]).join('\n'):record[name]||''}/>:<input id={id} name={name} lang={english?'en':'ar'} dir={english?'ltr':'rtl'} type={type||'text'} maxLength={4000} required={required} defaultValue={record[name]||''}/>}
   </div>;
  }
@@ -48,11 +50,12 @@ export default function AboutEditor({language,admin,notify,onSessionExpired}) {
   {key:'intro',label:ar?'العنوان والمقدمة':'Title and introduction',names:['title_ar','title_en','subtitle_ar','subtitle_en']},
   {key:'body',label:ar?'محتوى الملتقى':'Event content',names:['body_ar','body_en']},
   {key:'values',label:ar?'قيم الملتقى':'Event values',hint:ar?'اكتب كل قيمة في سطر مستقل.':'Write one value per line.',names:['values_ar','values_en']},
-  {key:'image',label:ar?'الصورة ووصفها':'Image and alternative text',names:['image_url','image_alt_ar','image_alt_en']},
+  {key:'image',label:ar?'الصورة ووصفها':'Image and alternative text',names:['image_alt_ar','image_alt_en']},
  ];
  return <><header className="dash-heading"><div><span className="dash-overline" lang="en">ABOUT</span><h1 tabIndex="-1">{ar?'إدارة من نحن':'About page management'}</h1><p>{ar?'المحتوى المنشور يظهر في صفحة من نحن وفي الصفحة الرئيسية.':'Published content appears on the About page and Home page.'}</p></div><Link className="dash-action" to="/about" target="_blank" rel="noopener noreferrer">{ar?'عرض الصفحة العامة':'View public page'}</Link></header><SectionVisibilityPanel resource="about" {...{language,admin,notify,onSessionExpired}}/>
  {!record?displayError?<div className="dash-empty" role="alert"><p>{displayError}</p><button className="dash-action" onClick={discard}>{ar?'إعادة المحاولة':'Retry'}</button></div>:<p role="status">{ar?'جارٍ تحميل المحتوى…':'Loading content…'}</p>:<form key={formVersion} className="dash-form dash-about-form" onSubmit={submit}>
-  {groups.map(group=><fieldset className={`dash-editor-group dash-about-${group.key}`} key={group.key}><legend>{group.label}</legend>{group.hint&&<p className="dash-secondary">{group.hint}</p>}<div className="dash-form-grid">{group.names.map(renderField)}{group.key==='image'&&<ImageUploadField language={language} currentUrl={record.image_url}/>}</div></fieldset>)}
+  <RequiredNote language={language}/>
+  {groups.map(group=><fieldset className={`dash-editor-group dash-about-${group.key}`} key={group.key}><legend>{group.label}</legend>{group.hint&&<p className="dash-secondary">{group.hint}</p>}<div className="dash-form-grid">{group.key==='image'&&<ImageUploadField language={language} currentUrl={record.image_url}/>} {group.names.map(renderField)}</div></fieldset>)}
   <fieldset className="dash-editor-group"><legend>{ar?'نشر المحتوى':'Publication'}</legend><div className="dash-field"><label htmlFor="dash-about-status">{ar?'حالة النشر':'Publication status'}</label><select id="dash-about-status" name="status" defaultValue={record.status}><option value="draft">{ar?'مسودة':'Draft'}</option><option value="published">{ar?'منشور':'Published'}</option><option value="hidden">{ar?'مخفي':'Hidden'}</option></select></div></fieldset>
   {displayError&&<p role="alert">{displayError}</p>}<div className="dash-form-actions"><button className="dash-action dash-action--primary" type="submit" disabled={busy}>{busy?(ar?'جارٍ الحفظ…':'Saving…'):(ar?'حفظ':'Save')}</button><button className="dash-action" type="button" disabled={busy} onClick={discard}>{ar?'إلغاء التعديلات':'Discard edits'}</button></div>
  </form>}</>;

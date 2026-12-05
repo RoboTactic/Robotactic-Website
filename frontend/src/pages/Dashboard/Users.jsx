@@ -3,6 +3,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useDashboardData } from '../../services/api/useDashboardData';
 import { createDashboardRecord, updateDashboardRecord } from '../../services/api/dashboard';
 import { messageForError } from './errorMessages';
+import { RequiredMarker, RequiredNote } from './FormGuidance';
 
 const labels = {
   competitions: ['المسابقات', 'Competitions'],
@@ -56,11 +57,13 @@ export function UserEditor({ language, admin, notify, onSessionExpired }) {
     const payload = {
       full_name: String(form.get('full_name')).trim(),
       login_name: String(form.get('login_name')).trim(),
-      email: String(form.get('email')).trim() || null,
-      phone: String(form.get('phone')).trim() || null,
       role_code: role,
       permissions: role === 'super_admin' ? [] : permissions,
     };
+    if (id) {
+      payload.email = String(form.get('email')).trim() || null;
+      payload.phone = String(form.get('phone')).trim() || null;
+    }
     if (id) payload.is_active = form.get('is_active') === 'true';
     const password = String(form.get('password'));
     if (password) payload.password = password;
@@ -81,14 +84,15 @@ export function UserEditor({ language, admin, notify, onSessionExpired }) {
     <header className="dash-heading"><div><h1>{tr(id ? 'تعديل المستخدم' : 'إضافة مستخدم', id ? 'Edit user' : 'Add user', language)}</h1><p>{tr('اختر الصلاحيات المتاحة لهذا الحساب.', 'Choose the permissions for this account.', language)}</p></div></header>
     <Link className="dash-back" to="/dashboard/users">{tr('العودة إلى المستخدمين', 'Back to users', language)}</Link>
     <form className="dash-form" onSubmit={submit}>
+      <RequiredNote language={language} />
       <div className="dash-form-grid">
-        <label>{tr('الاسم الكامل', 'Full name', language)}<input name="full_name" defaultValue={record?.full_name || ''} required maxLength="255" autoComplete="name" /></label>
-        <label>{tr('اسم الدخول الظاهر في القائمة', 'Login name shown in the list', language)}<input name="login_name" defaultValue={record?.login_name || ''} required minLength="3" maxLength="40" pattern="[A-Za-z0-9._-]{3,40}" autoComplete="off" dir="ltr" /><span className="dash-secondary">{tr('حروف إنجليزية أو أرقام أو . _ -', 'Letters, numbers, . _ -', language)}</span></label>
-        <label>{tr('البريد الإلكتروني (اختياري)', 'Email (optional)', language)}<input name="email" type="email" defaultValue={record?.email || ''} maxLength="255" autoComplete="off" /></label>
-        <label>{tr('رقم الهاتف (اختياري)', 'Phone (optional)', language)}<input name="phone" type="tel" defaultValue={record?.phone || ''} maxLength="30" autoComplete="off" /></label>
-        <label>{tr('نوع الحساب', 'Account type', language)}<select name="role_code" value={role} onChange={(event) => chooseRole(event.target.value)} required>{roles.map(([value, ar, en]) => <option key={value} value={value}>{tr(ar, en, language)}</option>)}</select></label>
+        <label>{tr('الاسم الكامل', 'Full name', language)} <RequiredMarker required/><input name="full_name" defaultValue={record?.full_name || ''} required maxLength="255" autoComplete="name" /></label>
+        <label>{tr('اسم الدخول الظاهر في القائمة', 'Login name shown in the list', language)} <RequiredMarker required/><input name="login_name" defaultValue={record?.login_name || ''} required minLength="3" maxLength="40" pattern="[A-Za-z0-9._-]{3,40}" autoComplete="off" dir="ltr" /><span className="dash-secondary">{tr('حروف إنجليزية أو أرقام أو . _ -', 'Letters, numbers, . _ -', language)}</span></label>
+        {id && <label>{tr('البريد الإلكتروني', 'Email', language)}<input name="email" type="email" defaultValue={record?.email || ''} maxLength="255" autoComplete="off" /></label>}
+        {id && <label>{tr('رقم الهاتف', 'Phone number', language)}<input name="phone" type="tel" defaultValue={record?.phone || ''} maxLength="30" autoComplete="off" /></label>}
+        <label>{tr('نوع الحساب', 'Account type', language)} <RequiredMarker required/><select name="role_code" value={role} onChange={(event) => chooseRole(event.target.value)} required>{roles.map(([value, ar, en]) => <option key={value} value={value}>{tr(ar, en, language)}</option>)}</select></label>
         {id && <label>{tr('حالة الحساب', 'Account status', language)}<select name="is_active" defaultValue={String(record?.is_active)}><option value="true">{tr('نشط', 'Active', language)}</option><option value="false">{tr('موقوف', 'Inactive', language)}</option></select></label>}
-        <label>{tr(id ? 'كلمة مرور جديدة (اختياري)' : 'كلمة المرور', id ? 'New password (optional)' : 'Password', language)}<input name="password" type="password" required={!id} minLength="12" maxLength="1024" autoComplete="new-password" /></label>
+        <label>{tr(id ? 'كلمة مرور جديدة' : 'كلمة المرور', id ? 'New password' : 'Password', language)} {!id && <RequiredMarker required/>}<input name="password" type="password" required={!id} minLength="12" maxLength="1024" autoComplete="new-password" /></label>
       </div>
       <fieldset className="dash-permissions"><legend>{tr('صلاحيات الأقسام', 'Section permissions', language)}</legend>
         {role === 'super_admin' && <p className="dash-secondary">{tr('المشرف العام يملك صلاحية جميع الأقسام وإدارة المستخدمين.', 'Super Admin can manage every section and user.', language)}</p>}

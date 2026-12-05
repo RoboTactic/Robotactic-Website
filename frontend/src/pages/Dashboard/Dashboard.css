@@ -72,7 +72,8 @@
 .dash-detail-fields dd { white-space: pre-wrap; }
 .dash-filters { display: flex; flex-direction: column; gap: 12px; }
 .dash-filters label { flex: 1; max-inline-size: 360px; }
-.dash-filters label, .dash-form label { display: flex; flex-direction: column; gap: 8px; color: var(--color-text-secondary); font-size: 14px; }
+.dash-filters label, .dash-form label:not(.dash-checkbox-label), .dash-event-start__form .dash-field > label, .dash-team-form .dash-field > label { display: block; color: var(--color-text-secondary); font-size: 14px; }
+.dash-filters label > :is(input:not([type='checkbox']), select, textarea), .dash-form label:not(.dash-checkbox-label) > :is(input:not([type='checkbox']), select, textarea, .dash-password, .dash-upload-control), .dash-event-start__form .dash-field > label > :is(input, select, textarea), .dash-team-form .dash-field > label > :is(input, select, textarea) { display: block; margin-block-start: 8px; }
 .dashboard input, .dashboard select, .dashboard textarea { inline-size: 100%; min-block-size: 44px; border: 1px solid var(--color-border-default); border-radius: 12px; background: var(--color-surface-raised); color: var(--color-text-primary); padding: 10px 14px; }
 .dash-upload-control { position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; min-block-size: 56px; padding: 6px; border: 1px dashed var(--color-border-brand); border-radius: 12px; background: var(--color-surface-raised); cursor: pointer; }
 .dash-file-trigger { display: inline-flex; align-items: center; justify-content: center; min-block-size: 44px; padding: 8px 14px; border: 1px solid var(--color-border-brand); border-radius: 8px; background: var(--color-surface-brand-band); color: var(--color-text-primary); font-weight: 700; }
@@ -87,7 +88,14 @@
 .dash-form textarea[name=members] { block-size: 140px; min-block-size: 140px; }
 .dash-result-count { font-size: 13px; color: var(--color-text-secondary); }
 .dash-form { inline-size: 100%; max-inline-size: 820px; padding: 16px; background: var(--color-surface-card); border: 1px solid var(--color-border-default); border-radius: var(--radius-lg); }
-.dash-form-grid { display: grid; gap: 16px; margin-block-end: 20px; }
+.dash-form-grid { display: grid; gap: 16px; margin-block-end: 20px; align-items: start; }
+.dash-required-note { margin: 0 0 16px; color: var(--color-status-live); font-size: 13px; line-height: 1.5; }
+.dash-form-group { min-inline-size: 0; margin: 0 0 18px; padding: 0; border: 0; }
+.dash-form-group:last-of-type { margin-block-end: 0; }
+.dash-form-group legend, .dash-image-field legend { margin-block-end: 10px; padding: 0; color: var(--color-text-primary); font-weight: 700; }
+.dash-required { display: inline-block; margin-inline-start: .25rem; color: var(--color-status-live); font-weight: 700; }
+.dash-image-field, .dash-project-members { min-inline-size: 0; margin: 0; padding: 14px; border: 1px solid var(--color-border-default); border-radius: 12px; background: var(--color-surface-sunken); }
+.dash-image-field > label { margin-block-end: 12px; }
 .dash-form-actions { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 12px; }
 .dash-form-actions > * { inline-size: 100%; min-inline-size: 0; }
 .dash-back { display: inline-flex; align-items: center; min-block-size: 44px; color: var(--color-text-accent); margin-block-end: 16px; }
@@ -156,8 +164,8 @@
 .dashboard input[type=checkbox] { inline-size: 24px; min-block-size: 24px; block-size: 24px; accent-color: var(--color-brand-primary); }
 
 .dash-field { display: flex; flex-direction: column; gap: 8px; }
-.dash-checkbox-label { display: flex; flex-direction: row !important; align-items: center; justify-content: space-between; gap: 12px; min-block-size: 44px; }
-.dash-checkbox-label input { flex: 0 0 24px; }
+.dash-checkbox-label { display: flex; flex-direction: row !important; align-items: center; justify-content: flex-start; gap: 12px; min-block-size: 44px; }
+.dash-checkbox-label input { flex: 0 0 20px; inline-size: 20px; block-size: 20px; min-block-size: 20px; padding: 0; }
 .dash-permissions { border: 1px solid var(--color-border-default); border-radius: 12px; padding: 16px; margin-block: 0 24px; }
 .dash-permissions legend { color: var(--color-text-primary); font-weight: 700; padding-inline: 8px; }
 .dash-permission-grid { display: grid; gap: 8px 16px; }

@@ -1,14 +1,24 @@
 import { useEffect, useState } from 'react';
+import { RequiredMarker } from './FormGuidance';
 
-export default function ImageUploadField({ language, currentUrl }) {
+export default function ImageUploadField({ language, currentUrl = '', required = false }) {
   const [preview, setPreview] = useState('');
   const [fileName, setFileName] = useState('');
+  const [url, setUrl] = useState(currentUrl);
 
   useEffect(() => () => { if (preview) URL.revokeObjectURL(preview); }, [preview]);
 
   const ar = language === 'ar';
-  return <label className="dash-field--full">
-    {ar ? 'أو ارفع صورة من جهازك' : 'Or upload an image from your device'}
+  useEffect(() => setUrl(currentUrl), [currentUrl]);
+
+  return <fieldset className="dash-image-field dash-field--full">
+    <legend>{ar ? 'الصورة' : 'Image'} <RequiredMarker required={required}/></legend>
+    <label>
+      {ar ? 'رابط الصورة' : 'Image URL'}
+      <input name="image_url" type="url" dir="ltr" value={url} onChange={(event) => { setUrl(event.target.value); if (!fileName) setPreview(event.target.value); }} placeholder="https://…" maxLength="4000" />
+    </label>
+    <label>
+      {ar ? 'أو ارفع صورة من جهازك' : 'Or upload an image from your device'}
     <span className="dash-upload-control">
       <span className="dash-file-trigger">{ar ? 'اختيار صورة' : 'Choose image'}</span>
       <span className="dash-file-name" aria-live="polite">{fileName || (ar ? 'لم تُحدَّد صورة' : 'No image selected')}</span>
@@ -21,7 +31,8 @@ export default function ImageUploadField({ language, currentUrl }) {
     <span className="dash-secondary">{ar
       ? 'JPEG أو PNG أو WebP، حتى 5 ميغابايت. الصورة المرفوعة عامة وتحل محل الرابط عند الحفظ.'
       : 'JPEG, PNG, or WebP, up to 5 MB. Uploaded images are public and replace the URL when saved.'}</span>
-    {(preview || currentUrl) && <img className="dash-image-preview" src={preview || currentUrl}
+    </label>
+    {(preview || url || currentUrl) && <img className="dash-image-preview" src={preview || url || currentUrl}
       alt={ar ? 'معاينة الصورة' : 'Image preview'} />}
-  </label>;
+  </fieldset>;
 }
