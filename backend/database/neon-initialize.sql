@@ -58,7 +58,7 @@ CREATE TABLE admin_users (
 ALTER TABLE admin_users ADD CONSTRAINT admin_users_login_name_check CHECK (login_name ~ '^[a-zA-Z0-9._-]{3,40}$');
 CREATE TABLE admin_user_permissions (
     user_id INTEGER NOT NULL REFERENCES admin_users(id) ON DELETE CASCADE,
-    scope VARCHAR(30) NOT NULL CHECK (scope IN ('competitions', 'teams', 'workshops', 'speakers', 'projects', 'announcements', 'visitor-analytics')),
+    scope VARCHAR(30) NOT NULL CHECK (scope IN ('competitions', 'teams', 'workshops', 'projects', 'announcements', 'visitor-analytics')),
     PRIMARY KEY (user_id, scope)
 );
 ALTER TABLE admin_users ENABLE ROW LEVEL SECURITY;
@@ -370,7 +370,28 @@ CREATE TABLE workshops (
 
 
 
--- Speaker contact details are read only through the authenticated backend.
+CREATE TABLE IF NOT EXISTS workshop_presenters (
+    id INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    workshop_id INTEGER NOT NULL REFERENCES workshops(id) ON DELETE CASCADE,
+    name TEXT NOT NULL CHECK (btrim(name) <> ''),
+    is_public BOOLEAN NOT NULL DEFAULT FALSE,
+    display_order INTEGER NOT NULL CHECK (display_order > 0)
+);
+CREATE INDEX IF NOT EXISTS workshop_presenters_workshop_idx ON workshop_presenters (workshop_id);
+ALTER TABLE workshop_presenters ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON workshop_presenters FROM PUBLIC;
+DO $access$
+BEGIN
+    IF EXISTS (SELECT FROM pg_roles WHERE rolname = 'anon') THEN
+        REVOKE ALL ON workshop_presenters FROM anon;
+    END IF;
+    IF EXISTS (SELECT FROM pg_roles WHERE rolname = 'authenticated') THEN
+        REVOKE ALL ON workshop_presenters FROM authenticated;
+    END IF;
+END
+$access$;
+
+-- Historical contact records retained after speaker editing moved into workshops.
 CREATE TABLE speakers (
     id INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     full_name VARCHAR(255) NOT NULL,
@@ -1349,11 +1370,63 @@ ALTER TABLE public.admin_user_permissions
 
 INSERT INTO public.schema_migrations(name) VALUES ('012_visitor_analytics_permission.sql');
 
+-- Migration: 013_workshop_presenters.sql
+CREATE TABLE IF NOT EXISTS workshop_presenters (
+    id INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    workshop_id INTEGER NOT NULL REFERENCES workshops(id) ON DELETE CASCADE,
+    name TEXT NOT NULL CHECK (btrim(name) <> ''),
+    is_public BOOLEAN NOT NULL DEFAULT FALSE,
+    display_order INTEGER NOT NULL CHECK (display_order > 0)
+);
+CREATE INDEX IF NOT EXISTS workshop_presenters_workshop_idx ON workshop_presenters (workshop_id);
+ALTER TABLE workshop_presenters ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON workshop_presenters FROM PUBLIC;
+DO $access$
+BEGIN
+    IF EXISTS (SELECT FROM pg_roles WHERE rolname = 'anon') THEN
+        REVOKE ALL ON workshop_presenters FROM anon;
+    END IF;
+    IF EXISTS (SELECT FROM pg_roles WHERE rolname = 'authenticated') THEN
+        REVOKE ALL ON workshop_presenters FROM authenticated;
+    END IF;
+END
+$access$;
+
+-- Copy names and the visibility of each assignment. Contacts remain in the old tables.
+INSERT INTO workshop_presenters (workshop_id, name, is_public, display_order)
+SELECT ws.workshop_id, s.full_name, ws.is_public,
+       row_number() OVER (PARTITION BY ws.workshop_id ORDER BY s.full_name, s.id)
+FROM workshop_speakers ws JOIN speakers s ON s.id = ws.speaker_id
+WHERE btrim(s.full_name) <> '';
+
+-- Older free-text names did not have publication consent.
+INSERT INTO workshop_presenters (workshop_id, name, is_public, display_order)
+SELECT w.id, w.presenter_name, FALSE,
+       1 + (SELECT COUNT(*) FROM workshop_presenters p WHERE p.workshop_id = w.id)
+FROM workshops w
+WHERE NULLIF(btrim(w.presenter_name), '') IS NOT NULL
+  AND NOT EXISTS (SELECT FROM workshop_presenters p
+                  WHERE p.workshop_id = w.id AND btrim(p.name) = btrim(w.presenter_name));
+
+DELETE FROM admin_user_permissions WHERE scope = 'speakers';
+ALTER TABLE admin_user_permissions DROP CONSTRAINT IF EXISTS admin_user_permissions_scope_check,
+    ADD CONSTRAINT admin_user_permissions_scope_check
+        CHECK (scope IN ('competitions', 'teams', 'workshops', 'projects', 'announcements', 'visitor-analytics'));
+
+DO $retire$
+BEGIN
+    IF EXISTS (SELECT FROM pg_roles WHERE rolname = 'robotactic_app') THEN
+        REVOKE ALL ON speakers, workshop_speakers FROM robotactic_app;
+    END IF;
+END
+$retire$;
+
+INSERT INTO public.schema_migrations(name) VALUES ('013_workshop_presenters.sql');
+
 -- Runtime login remains disabled until reviewed and a password is set privately.
 -- REVIEWED PROPOSAL ONLY. Run manually as the database administrator AFTER approval.
 -- No password, data changes, administrative role grants, or automatic migration hook.
 -- Existing role => fail; never silently modify an existing identity.
-
 SET LOCAL lock_timeout = '5s';
 SET LOCAL statement_timeout = '30s';
 
@@ -1377,7 +1450,6 @@ BEGIN
     END IF;
 END
 $creator_access$;
-
 -- Keep NOLOGIN while grants and effective permissions are reviewed.
 -- Then, in psql over verified TLS, use these interactively AFTER approval:
 --   SET password_encryption = 'scram-sha-256';
@@ -1388,6 +1460,7 @@ $creator_access$;
 -- REVIEWED PROPOSAL ONLY: execute manually AFTER approval and createRuntimeRole.sql.
 -- Explicit tables/columns only. No default grants, role memberships or data changes.
 -- Keep robotactic_app NOLOGIN until the separate read-only audit passes.
+
 SET LOCAL lock_timeout = '5s';
 SET LOCAL statement_timeout = '30s';
 
@@ -1462,19 +1535,15 @@ GRANT SELECT ON TABLE public."admin_user_permissions" TO robotactic_app;
 GRANT INSERT ("user_id", "scope") ON TABLE public."admin_user_permissions" TO robotactic_app;
 GRANT DELETE ON TABLE public."admin_user_permissions" TO robotactic_app;
 
-GRANT SELECT ON TABLE public."speakers" TO robotactic_app;
-GRANT INSERT ("full_name", "phone", "notes") ON TABLE public."speakers" TO robotactic_app;
-GRANT UPDATE ("full_name", "phone", "notes", "updated_at") ON TABLE public."speakers" TO robotactic_app;
-GRANT DELETE ON TABLE public."speakers" TO robotactic_app;
 
-GRANT SELECT ON TABLE public."workshop_speakers" TO robotactic_app;
-GRANT INSERT ("workshop_id", "speaker_id", "is_public") ON TABLE public."workshop_speakers" TO robotactic_app;
-GRANT UPDATE ("is_public", "updated_at") ON TABLE public."workshop_speakers" TO robotactic_app;
-GRANT DELETE ON TABLE public."workshop_speakers" TO robotactic_app;
 
 GRANT SELECT ON TABLE public."project_members" TO robotactic_app;
 GRANT INSERT ("project_id", "name", "linkedin_url", "x_url", "display_order") ON TABLE public."project_members" TO robotactic_app;
 GRANT DELETE ON TABLE public."project_members" TO robotactic_app;
+
+GRANT SELECT ON TABLE public."workshop_presenters" TO robotactic_app;
+GRANT INSERT ("workshop_id", "name", "is_public", "display_order") ON TABLE public."workshop_presenters" TO robotactic_app;
+GRANT DELETE ON TABLE public."workshop_presenters" TO robotactic_app;
 
 GRANT SELECT ON TABLE public."competition_supervisors" TO robotactic_app;
 GRANT INSERT ("competition_id", "name_ar", "name_en", "title_ar", "title_en", "linkedin_url", "display_order") ON TABLE public."competition_supervisors" TO robotactic_app;
@@ -1549,9 +1618,8 @@ BEGIN
         {"table":"competition_teams","commands":["SELECT","INSERT","UPDATE","DELETE"],"insert":["competition_id","team_name","team_leader_name","leader_email","leader_phone","member_names"]},
         {"table":"admin_users","commands":["SELECT","INSERT","UPDATE","DELETE"],"insert":["full_name","login_name","email","phone","role_code","password_hash"]},
         {"table":"admin_user_permissions","commands":["SELECT","INSERT","DELETE"],"insert":["user_id","scope"]},
-        {"table":"speakers","commands":["SELECT","INSERT","UPDATE","DELETE"],"insert":["full_name","phone","notes"]},
-        {"table":"workshop_speakers","commands":["SELECT","INSERT","UPDATE","DELETE"],"insert":["workshop_id","speaker_id","is_public"]},
         {"table":"project_members","commands":["SELECT","INSERT","DELETE"],"insert":["project_id","name","linkedin_url","x_url","display_order"]},
+        {"table":"workshop_presenters","commands":["SELECT","INSERT","DELETE"],"insert":["workshop_id","name","is_public","display_order"]},
         {"table":"competition_supervisors","commands":["SELECT","INSERT","DELETE"],"insert":["competition_id","name_ar","name_en","title_ar","title_en","linkedin_url","display_order"]},
         {"table":"site_settings","commands":["SELECT","UPDATE"],"insert":[]},
         {"table":"about_page","commands":["SELECT","UPDATE"],"insert":[]},
@@ -1609,4 +1677,5 @@ BEGIN
     END LOOP;
 END
 $policies$;
+
 COMMIT;

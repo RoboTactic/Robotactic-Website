@@ -135,7 +135,6 @@
   .dash-card .dash-meta dd { font-weight: 600; }
   .dash-card-actions { gap: 6px; }
   .dash-card-actions > * { padding-inline: 6px; }
-  .dash-speaker-workshops .dash-form-actions { grid-template-columns: minmax(0,1fr); }
 }
 @media(max-width:699px) {
   .dash-detail-fields .dash-meta div { grid-template-columns: minmax(0,1fr); gap: 2px; padding-block: 7px; }
@@ -163,9 +162,6 @@
 .dash-permissions legend { color: var(--color-text-primary); font-weight: 700; padding-inline: 8px; }
 .dash-permission-grid { display: grid; gap: 8px 16px; }
 @media (min-width: 640px) { .dash-permission-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-.dash-speaker-workshops { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
-.dash-speaker-workshops li { display: grid; gap: 8px; padding: 12px; border: 1px solid var(--color-border-default); border-radius: 12px; }
-.dash-speaker-workshops li > span { color: var(--color-text-secondary); }
 .dash-date-field { position: relative; }
 .dash-date-input { display: grid; grid-template-columns: minmax(0,1fr) 44px; align-items: center; gap: 8px; }
 .dashboard .dash-date-input input[type=text] { font-family: var(--font-latin); }
@@ -372,7 +368,6 @@
   .dash-card-actions--three { grid-template-columns: repeat(2,minmax(0,1fr)); }
   .dash-card-actions--three > :first-child { grid-column: 1 / -1; }
 }
-.dash-speaker-workshops li a { display: inline-flex; align-items: center; min-block-size: 44px; color: var(--color-text-accent); }
 /* Figma list screens use two card columns beside the sidebar. */
 @media (min-width: 1280px) { .dash-grid { grid-template-columns: repeat(2,minmax(0,1fr)); } }
 /* Buttons and links in card actions share one type style (button { font: inherit } reset it). */

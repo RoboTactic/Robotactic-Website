@@ -29,9 +29,9 @@ async function getWorkshops(pool) {
            w.is_featured, w.featured_order, COALESCE(public_speakers.names, '[]'::json) AS speakers
     FROM workshops w
     LEFT JOIN LATERAL (
-      SELECT json_agg(s.full_name ORDER BY s.full_name, s.id) AS names
-      FROM workshop_speakers ws JOIN speakers s ON s.id = ws.speaker_id
-      WHERE ws.workshop_id = w.id AND ws.is_public = TRUE
+      SELECT json_agg(p.name ORDER BY p.display_order, p.id) AS names
+      FROM workshop_presenters p
+      WHERE p.workshop_id = w.id AND p.is_public = TRUE
     ) public_speakers ON TRUE
     WHERE w.status = 'published' ORDER BY w.start_at ASC, w.id ASC
   `);

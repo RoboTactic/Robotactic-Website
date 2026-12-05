@@ -3,7 +3,6 @@ const healthRoutes = require("./healthRoutes");
 const { createPublicContentController } = require("../controllers/publicContentController");
 const { createAdminContentController } = require("../controllers/adminContentController");
 const { createAdminUserController } = require("../controllers/adminUserController");
-const { createSpeakerController } = require("../controllers/speakerController");
 const { createImageController } = require("../controllers/imageController");
 const { createDashboardStatsController } = require("../controllers/dashboardStatsController");
 const { createDashboardLookupController } = require("../controllers/dashboardLookupController");
@@ -38,7 +37,6 @@ function createApiRoutes({ pool, authTokenSecret, corsOrigins, isProduction, sto
   const publicController = createPublicContentController(pool);
   const contentController = createAdminContentController(pool);
   const userController = createAdminUserController(pool);
-  const speakerController = createSpeakerController(pool);
   const imageController = createImageController(storage);
   const statsController = createDashboardStatsController(pool);
   const lookupController = createDashboardLookupController(pool);
@@ -81,7 +79,6 @@ function createApiRoutes({ pool, authTokenSecret, corsOrigins, isProduction, sto
   adminRouter.patch("/section-visibility/:section", authorize("dashboard"), visibilityController.update);
   adminRouter.get("/site-settings", authorize("site-visibility"), eventSettingsController.getStart);
   adminRouter.patch("/site-settings/event-start", authorize("site-visibility"), eventSettingsController.updateStart);
-  adminRouter.get("/lookups/workshops", authorize("speakers"), lookupController.workshops);
   adminRouter.get("/lookups/competitions", authorize("teams"), lookupController.competitions);
 
   adminRouter.post("/images/:resource", (request, _response, next) => {
@@ -117,18 +114,6 @@ function createApiRoutes({ pool, authTokenSecret, corsOrigins, isProduction, sto
     resourceRouter.delete("/:id", contentController.remove(resource));
     adminRouter.use(`/${resource}`, resourceRouter);
   }
-
-  const speakerRouter = express.Router();
-  speakerRouter.use(authorize("speakers"));
-  speakerRouter.get("/", speakerController.list);
-  speakerRouter.post("/", speakerController.create);
-  speakerRouter.get("/:id", speakerController.get);
-  speakerRouter.patch("/:id", speakerController.update);
-  speakerRouter.delete("/:id", speakerController.remove);
-  speakerRouter.post("/:id/workshops", speakerController.addWorkshop);
-  speakerRouter.patch("/:id/workshops/:workshopId", speakerController.updateWorkshop);
-  speakerRouter.delete("/:id/workshops/:workshopId", speakerController.removeWorkshop);
-  adminRouter.use("/speakers", speakerRouter);
 
   const adminUsers = express.Router();
   adminUsers.use(authorize("users"));
