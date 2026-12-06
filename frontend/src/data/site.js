@@ -5,6 +5,7 @@
 export const navLinks = [
   { label: 'الرئيسية', path: '/', labelEn: 'Home' },
   { label: 'المسابقات', path: '/competitions', labelEn: 'Competitions' },
+  { label: 'نجوم الشهر', path: '/recognition', labelEn: 'Stars of the Month' },
   { label: 'ورش العمل', path: '/workshops', labelEn: 'Workshops' },
   { label: 'المشاريع', path: '/projects', labelEn: 'Projects' },
   { label: 'الرعاة وشركاء النجاح', path: '/sponsors', labelEn: 'Sponsors & Partners' },

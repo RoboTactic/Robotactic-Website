@@ -14,6 +14,11 @@
 .navbar__link { position: relative; color: var(--color-text-secondary); padding-block: 4px 10px; white-space: nowrap; }
 /* English labels run wider than the Arabic ones; one size down keeps them on one line. */
 html[lang="en"] .navbar__link { font-size: 14px; }
+/* All nine links at once (the Sponsors page switched on) need 40px more than the bar has in English,
+   so in that case only, English links sit a little closer. With eight links nothing changes. */
+html[lang="en"] .navbar__brand-links:has(.navbar__link:nth-child(9)) { gap: 24px; }
+html[lang="en"] .navbar__links:has(> .navbar__link:nth-child(9)) { gap: 14px; }
+html[lang="en"] .navbar__links:has(> .navbar__link:nth-child(9)) .navbar__link { font-size: 13.5px; }
 .navbar__link.active { color: var(--color-text-accent); }
 .navbar__link.active::after {
   content: ''; position: absolute; inset-block-end: 0; inset-inline-start: 50%; translate: 50% 0;

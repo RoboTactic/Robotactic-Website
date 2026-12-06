@@ -9,7 +9,7 @@ import { navLinks } from '../../data/site';
   Only real routes from the shared navigation are ever suggested.
 */
 const englishLabels = {
-  '/': 'Home', '/about': 'About', '/competitions': 'Competitions', '/workshops': 'Workshops',
+  '/': 'Home', '/about': 'About', '/competitions': 'Competitions', '/recognition': 'Stars of the Month', '/workshops': 'Workshops',
   '/projects': 'Projects', '/sponsors': 'Sponsors & Partners', '/team': 'Team', '/timeline': 'Timeline', '/dashboard': 'Dashboard',
 };
 export const destinations = [
