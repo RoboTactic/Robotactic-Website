@@ -5,7 +5,7 @@ import Logo from '../Logo/Logo';
 import Button from '../Button/Button';
 import Icon from '../Icon/Icon';
 import LanguageSwitcher from '../LanguageSwitcher/LanguageSwitcher';
-import { navLinks, registerCta } from '../../data/site';
+import { linkCovers, navLinks, registerCta } from '../../data/site';
 import { useLanguage } from '../../services/api/publicContentLanguage';
 import './Navbar.css';
 import { useSectionVisibility } from '../../services/api/SectionVisibility';
@@ -20,6 +20,8 @@ export default function Navbar() {
   const { dir, language, t } = useLanguage();
   const { isPathVisible } = useSectionVisibility();
   const links = navLinks.filter(({ path }) => isPathVisible(path));
+  // NavLink marks the open page (aria-current); a link is also lit on the pages it covers.
+  const linkClass = (link, base) => ({ isActive }) => `${base}${isActive || linkCovers(link, pathname) ? ' active' : ''}`;
 
   useEffect(() => setMenuOpen(false), [pathname]);                 // close on navigation
   useEffect(() => {                                                // desktop nav takes over at 1280px
@@ -53,8 +55,8 @@ export default function Navbar() {
             <Logo layout="horizontal" markHeight={44} />
           </Link>
           <nav className="navbar__links" aria-label={t('التنقل الرئيسي', 'Main navigation')}>
-            {links.map(({ label, labelEn, path }) => (
-              <NavLink key={path} to={path} end={path === '/'} className="navbar__link t-nav">{t(label, labelEn)}</NavLink>
+            {links.map((link) => (
+              <NavLink key={link.path} to={link.path} end={link.path === '/'} className={linkClass(link, 'navbar__link t-nav')}>{t(link.label, link.labelEn)}</NavLink>
             ))}
           </nav>
         </div>
@@ -90,10 +92,10 @@ export default function Navbar() {
               </button>
             </div>
             <nav className="mobile-menu__list" aria-label={t('التنقل الرئيسي', 'Main navigation')}>
-              {links.map(({ label, labelEn, path }) => (
+              {links.map((link) => (
                 // Closes on every tap, including the current page (no route change to react to).
-                <NavLink key={path} to={path} end={path === '/'} className="mobile-menu__item t-h3" onClick={() => setMenuOpen(false)}>
-                  <span className="mobile-menu__label">{t(label, labelEn)}</span>
+                <NavLink key={link.path} to={link.path} end={link.path === '/'} className={linkClass(link, 'mobile-menu__item t-h3')} onClick={() => setMenuOpen(false)}>
+                  <span className="mobile-menu__label">{t(link.label, link.labelEn)}</span>
                   <Icon name="chevronLeft" size={18} strokeWidth={1.6} className="mobile-menu__chevron" />
                 </NavLink>
               ))}

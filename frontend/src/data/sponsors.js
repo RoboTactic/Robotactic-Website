@@ -4,6 +4,17 @@
   and /api/admin/sponsors (Super Admin). Labels are [Arabic, English] pairs.
 */
 
+// The page's introduction: its hero uses it, and so does its section on the Home page.
+export const SPONSORS_INTRO = Object.freeze({
+  overline: 'OUR ECOSYSTEM',
+  title: ['الرعاة وشركاء النجاح', 'Sponsors & Success Partners'],
+  lead: [
+    'منظومة من الجهات التي تؤمن بأن الابتكار يقوده التفكير؛ تدعم المسابقات والورش وتمنح المواهب الشابة مساحة للتجربة والمنافسة العادلة.',
+    'An ecosystem of organizations that believe innovation is driven by thinking: they support the competitions and workshops, and give young talent room to experiment and compete fairly.',
+  ],
+  explore: ['استكشف المنظومة', 'Explore the ecosystem'],
+});
+
 // The eight categories, in page order (same values as the database check constraint).
 export const SPONSOR_CATEGORIES = Object.freeze([
   { key: 'strategic_partner', label: ['شريك استراتيجي', 'Strategic Partner'], plural: ['الشركاء الاستراتيجيون', 'Strategic Partners'] },

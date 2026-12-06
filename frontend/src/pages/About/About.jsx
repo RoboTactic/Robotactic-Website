@@ -15,7 +15,8 @@ import { useSectionVisibility } from '../../services/api/SectionVisibility';
 
 /*
   About — the site's central informational page, in this order: introduction (hero), the idea
-  behind the forum (dashboard content) with the explore links, the team and structure at a glance,
+  behind the forum (dashboard content) with the explore links (the Timeline page is opened from
+  here; it has no top-level link), the team and structure at a glance,
   the FAQ, and a compact contact section. The last three are sections with ids (#team, #faq,
   #contact) so old addresses such as /faq can land on them.
 */
@@ -55,6 +56,7 @@ export default function About() {
           {isPathVisible('/competitions') && <Link to="/competitions">{ar?'استكشف المسابقات':'Explore competitions'}</Link>}
           {isPathVisible('/workshops') && <Link to="/workshops">{ar?'اطّلع على الورش':'View workshops'}</Link>}
           {isPathVisible('/projects') && <Link to="/projects">{ar?'شاهد المشاريع':'View projects'}</Link>}
+          {isPathVisible('/timeline') && <Link to="/timeline">{ar?'تابع الجدول الزمني':'View the timeline'}</Link>}
         </nav>
       </section>
       {isPathVisible('/team') && <AboutTeam data={team.data} />}

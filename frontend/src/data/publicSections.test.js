@@ -37,18 +37,20 @@ test('visibility controls respect the editor permissions and reserve About, Team
   assert.deepEqual(publicSections.filter(section => canManageVisibility(manager, section)).map(item => item.key), ['workshops']);
 });
 
-test('the Sponsors page is hidden unless its setting is exactly true, and its menu link follows it', () => {
+test('the Sponsors page is hidden unless its setting is exactly true, and its Home section follows it', () => {
   const others = Object.fromEntries(publicSections.filter(item => item.key !== 'sponsors').map(item => [item.key, true]));
-  const sponsorsLink = flags => navLinks.filter(link => isPublicPathVisible(flags, link.path)).some(link => link.path === '/sponsors');
+  // The page has no top-level menu link; Home shows its section while the setting is on.
+  const homeSection = flags => isSectionVisible(flags, 'sponsors');
+  assert.ok(!navLinks.some(link => link.path === '/sponsors'));
   // Off, missing (a server that has not been migrated yet) or malformed: no page and no link.
   for (const flags of [{ ...others, sponsors: false }, others, { ...others, sponsors: 'true' }, { ...others, sponsors: 1 }, null]) {
     assert.equal(isPublicPathVisible(flags, '/sponsors'), false);
     assert.equal(isPublicPathVisible(flags, '/Sponsors/'), false);
-    assert.equal(sponsorsLink(flags), false);
+    assert.equal(homeSection(flags), false);
   }
   const on = { ...others, sponsors: true };
   assert.equal(isPublicPathVisible(on, '/sponsors'), true);
-  assert.equal(sponsorsLink(on), true);
+  assert.equal(homeSection(on), true);
   // The dashboard's Sponsors manager is not a public path and stays reachable either way.
   assert.equal(isPublicPathVisible({ ...others, sponsors: false }, '/dashboard/sponsors'), true);
   // Turning Sponsors off leaves every other page and link alone.

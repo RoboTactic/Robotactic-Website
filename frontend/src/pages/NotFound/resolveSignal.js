@@ -1,19 +1,19 @@
 import { matchPath } from 'react-router-dom';
-import { navLinks } from '../../data/site';
+import { navLinks, secondaryPages } from '../../data/site';
 
 /*
   "إعادة الاتصال" — re-resolves the requested URL against the real public routes.
   1. exact: the path now matches a route (e.g. the route table changed) → safe to open.
   2. near: a recognisable alias, Arabic slug or small typo of a real route → offered, never opened automatically.
   3. none: still unresolved.
-  Only real routes from the shared navigation are ever suggested.
+  Only real public pages are ever suggested: the main navigation and the pages reached from it.
 */
 const englishLabels = {
-  '/': 'Home', '/about': 'About', '/competitions': 'Competitions', '/recognition': 'Stars of the Month', '/workshops': 'Workshops',
-  '/projects': 'Projects', '/sponsors': 'Sponsors & Partners', '/team': 'Team', '/timeline': 'Timeline', '/dashboard': 'Dashboard',
+  '/': 'Home', '/about': 'About', '/competitions': 'Competitions', '/workshops': 'Workshops',
+  '/projects': 'Project Showcase', '/sponsors': 'Sponsors & Partners', '/team': 'Team', '/timeline': 'Timeline', '/dashboard': 'Dashboard',
 };
 export const destinations = [
-  ...navLinks.map(({ label, path }) => ({ path, label: [label, englishLabels[path]] })),
+  ...[...navLinks, ...secondaryPages].map(({ label, path }) => ({ path, label: [label, englishLabels[path]] })),
 ];
 const dashboard = { path: '/dashboard', label: ['لوحة التحكم', 'Dashboard'] };
 const known = [...destinations, dashboard];

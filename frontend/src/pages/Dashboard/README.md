@@ -16,8 +16,8 @@ Sign-in uses a dropdown of active team account login names and a password. A Sup
 
 The whole public Sponsors page has its own switch, **عرض الرعاة وشركاء النجاح / Show Sponsors & Success Partners**, shown on the dashboard home (with the other sections) and at the top of the Sponsors manager. It is **off by default** and only a Super Admin can change it (the server refuses every other role). Apply migration `015_sponsors_page_visibility.sql` (`npm run db:migrate` from `backend`) first; until then the page simply stays hidden.
 
-- Off: no Sponsors link in the desktop or mobile menu, `/sponsors` shows the 404 page, and `GET /api/public/sponsors` answers 404. The Sponsors manager and every record stay available in the dashboard.
-- On: the menu link appears and `/sponsors` opens.
+- Off: no Sponsors section on the Home page, `/sponsors` shows the 404 page, and `GET /api/public/sponsors` answers 404. The Sponsors manager and every record stay available in the dashboard.
+- On: the Sponsors section appears on the Home page (the page has no top-level menu link) and `/sponsors` opens.
 - It is separate from each record's **Published / Draft** state: the switch decides whether the page exists for visitors; Published / Draft decides which records appear on it.
 
 The choice is stored in the database (`public_section_visibility`, key `sponsors`), not in the browser.

@@ -13,8 +13,8 @@ export const publicSections = [
     key: 'sponsors', resource: 'sponsors', path: '/sponsors', label: ['الرعاة وشركاء النجاح', 'Sponsors & Success Partners'],
     switchLabel: ['عرض الرعاة وشركاء النجاح', 'Show Sponsors & Success Partners'],
     note: [
-      'يتحكم هذا الخيار في ظهور الصفحة كاملة للزوار وفي رابطها بالقائمة. حالة «منشور / مسودة» خاصة بكل جهة على حدة ولا تتغير هنا.',
-      'This controls whether the whole page, and its menu link, is available to visitors. Published / Draft belongs to each record and is not changed here.',
+      'يتحكم هذا الخيار في ظهور الصفحة كاملة للزوار وفي قسمها بالصفحة الرئيسية. حالة «منشور / مسودة» خاصة بكل جهة على حدة ولا تتغير هنا.',
+      'This controls whether the whole page, and its section on the Home page, is available to visitors. Published / Draft belongs to each record and is not changed here.',
     ],
   },
 ];

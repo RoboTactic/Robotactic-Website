@@ -6,7 +6,7 @@ import Icon from '../../components/Icon/Icon';
 import { CommunityNode, ShowcaseCard, StrategicFeature, SupportRow } from '../../components/SponsorCard/SponsorCard';
 import { useApiData } from '../../services/api/useApiData';
 import { useLanguage } from '../../services/api/publicContentLanguage';
-import { groupSponsors } from '../../data/sponsors';
+import { SPONSORS_INTRO, groupSponsors } from '../../data/sponsors';
 import { contact } from '../../data/site';
 import EcosystemBoard from './EcosystemBoard';
 import SponsorsCircuit from './SponsorsCircuit';
@@ -171,20 +171,18 @@ export default function Sponsors() {
       <header className="sponsors-hero">
         <div className="container sponsors-hero__inner">
           <div className="sponsors-hero__copy">
-            <p className="sponsors-eyebrow"><i aria-hidden="true" /><span lang="en">OUR ECOSYSTEM</span></p>
+            <p className="sponsors-eyebrow"><i aria-hidden="true" /><span lang="en">{SPONSORS_INTRO.overline}</span></p>
             <h1 className="sponsors-hero__title">
               {language === 'en'
                 ? <>Sponsors &amp; <span className="sponsors-hero__accent">Success Partners</span></>
                 : <>الرعاة و<span className="sponsors-hero__accent">شركاء النجاح</span></>}
             </h1>
-            <p className="sponsors-hero__lead">{t(
-              'منظومة من الجهات التي تؤمن بأن الابتكار يقوده التفكير؛ تدعم المسابقات والورش وتمنح المواهب الشابة مساحة للتجربة والمنافسة العادلة.',
-              'An ecosystem of organizations that believe innovation is driven by thinking: they support the competitions and workshops, and give young talent room to experiment and compete fairly.')}</p>
+            <p className="sponsors-hero__lead">{t(...SPONSORS_INTRO.lead)}</p>
             <div className="sponsors-hero__actions">
               <Button href="#become-partner">{t('كن شريكًا', 'Become a partner')}</Button>
               {sections[0] && (
                 <a className="sponsors-hero__explore" href={`#sponsors-${sections[0].id}-title`}>
-                  {t('استكشف المنظومة', 'Explore the ecosystem')}<Icon name="chevronLeft" size={18} className="sponsors-hero__explore-icon" />
+                  {t(...SPONSORS_INTRO.explore)}<Icon name="chevronLeft" size={18} className="sponsors-hero__explore-icon" />
                 </a>
               )}
             </div>

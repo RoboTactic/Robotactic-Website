@@ -92,6 +92,10 @@
 }
 
 /* ── Live Now (band) ──────────────────────────────────────────────────── */
+/* Sponsors & Success Partners: the entry to its page (only while the page is switched on). */
+.home-sponsors { padding-block: 16px 48px; }
+.home-sponsors .home-section__action { min-block-size: 44px; }
+@media (min-width: 1024px) { .home-sponsors { padding-block: 8px 88px; } }
 .home-live { padding-block: 40px 44px; }
 .home-live .home-section__stack { gap: 16px; }
 @media (min-width: 1024px) {

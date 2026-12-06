@@ -1,18 +1,31 @@
 /* Site-wide content shared by the Navbar, mobile menu and Footer.
-   The main navigation: the public pages and Sponsors & Partners (/sponsors, shown only while its
-   page is switched on from the dashboard). */
+   The main navigation: Home, About Us, the visitor journeys (competitions, workshops, projects)
+   and Team.
+   Stars of the Month (/recognition) is a team page reached from Team, not a top-level link:
+   `covers` lists such pages, so the Team link stays lit while one of them is open. */
 
 export const navLinks = [
   { label: 'الرئيسية', path: '/', labelEn: 'Home' },
-  { label: 'المسابقات', path: '/competitions', labelEn: 'Competitions' },
-  { label: 'نجوم الشهر', path: '/recognition', labelEn: 'Stars of the Month' },
-  { label: 'ورش العمل', path: '/workshops', labelEn: 'Workshops' },
-  { label: 'المشاريع', path: '/projects', labelEn: 'Projects' },
-  { label: 'الرعاة وشركاء النجاح', path: '/sponsors', labelEn: 'Sponsors & Partners' },
-  { label: 'الفريق', path: '/team', labelEn: 'Team' },
-  { label: 'الجدول الزمني', path: '/timeline', labelEn: 'Timeline' },
   { label: 'من نحن', path: '/about', labelEn: 'About Us' },
+  { label: 'المسابقات', path: '/competitions', labelEn: 'Competitions' },
+  { label: 'الورش', path: '/workshops', labelEn: 'Workshops' },
+  { label: 'معرض المشاريع', path: '/projects', labelEn: 'Project Showcase' },
+  { label: 'الفريق', path: '/team', labelEn: 'Team', covers: ['/recognition'] },
 ];
+
+/* Pages that are not top-level links: Timeline is opened from the About page, and Sponsors &
+   Partners from its section on Home (shown only while the page is switched on from the dashboard).
+   They stay real destinations, e.g. for the 404 page's suggestions. */
+export const secondaryPages = [
+  { label: 'الرعاة وشركاء النجاح', path: '/sponsors', labelEn: 'Sponsors & Partners' },
+  { label: 'الجدول الزمني', path: '/timeline', labelEn: 'Timeline' },
+];
+
+// True while `pathname` is one of the pages a navigation link covers (the page itself or below it).
+export const linkCovers = (link, pathname) => {
+  const current = String(pathname || '').toLowerCase().replace(/\/+$/, '');
+  return Boolean(link?.covers?.some((path) => current === path || current.startsWith(`${path}/`)));
+};
 
 export const eventVenue = ['مركز الملك فيصل للمؤتمرات', 'King Faisal Convention Center'];
 
