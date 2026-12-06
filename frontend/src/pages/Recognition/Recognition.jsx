@@ -69,17 +69,32 @@ function Archive({ published, shownSlug, currentSlug }) {
 }
 
 // Every state of the page (loading and errors included) sets the browser title; a period adds its label.
-function Shell({ label = '', children }) {
-  const { language, dir } = useLanguage();
+// The page belongs to the Team section: the trail at the top leads back to the Team page (and, from
+// an archived period, to the latest one).
+function Shell({ label = '', trail = true, children }) {
+  const { language, dir, t } = useLanguage();
+  const { slug } = useParams();
   usePageTitle(label);
-  return <div className="recognition-page" lang={language} dir={dir}>{children}</div>;
+  return (
+    <div className="recognition-page" lang={language} dir={dir}>
+      {trail && (
+        <nav className="recognition-trail" aria-label={t(['مسار الصفحة', 'Breadcrumb'])}>
+          <ol>
+            <li><Link to="/team">{t(['الفريق', 'Team'])}</Link></li>
+            <li>{slug ? <Link to="/recognition">{t(TITLE)}</Link> : <span aria-current="page">{t(TITLE)}</span>}</li>
+          </ol>
+        </nav>
+      )}
+      {children}
+    </div>
+  );
 }
 
 // Nothing published yet: say so plainly instead of showing an empty roster.
 function NothingYet() {
   const { t } = useLanguage();
   return (
-    <Shell>
+    <Shell trail={false}>
       <section className="recognition-empty">
         <Icon name="crown" size={44} className="recognition-empty__crown" />
         <h1>{t(TITLE)}</h1>

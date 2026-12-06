@@ -148,9 +148,10 @@ function mobileRail(ctx) {
   ];
 }
 
-/* Two contributions converge on one shared endpoint below the closing statement. */
+/* Two contributions converge on one shared endpoint below the page's last card, Stars of the Month
+   (not drawn while no period is published and that section is absent). */
 function ending({ q, rect, vw }) {
-  const el = q('.team-closing');
+  const el = q('.team-stars');
   const panel = rect(el);
   if (!panel) return null;
   const X = panel.cx;

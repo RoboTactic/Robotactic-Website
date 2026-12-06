@@ -3,6 +3,17 @@
 .recognition-page { background: var(--recog-bg); color: var(--recog-text); font-family: var(--font-arabic); }
 .recognition-state { inline-size: min(1120px, 100% - 40px); margin-inline: auto; padding-block: 56px; }
 
+/* The trail back to the Team page, above the hero (same colour as the hero's top edge). */
+.recognition-trail { background: #07191F; }
+.recognition-trail ol { display: flex; flex-wrap: wrap; align-items: center; gap: 0 8px; inline-size: min(1120px, 100% - 40px); margin: 0 auto; padding: 0; list-style: none; color: var(--recog-muted); font-size: 14px; line-height: 1.6; }
+.recognition-trail li { display: inline-flex; align-items: center; gap: 8px; min-block-size: 44px; }
+.recognition-trail li + li::before { content: '/'; color: var(--recog-line); }
+.recognition-trail a { display: inline-flex; align-items: center; min-block-size: 44px; color: var(--recog-muted-strong); text-decoration: underline; text-decoration-color: transparent; text-underline-offset: 4px; transition: color 160ms ease-out, text-decoration-color 160ms ease-out; }
+.recognition-trail a:focus-visible { outline: 2px solid var(--color-border-focus); outline-offset: 2px; border-radius: 4px; }
+.recognition-trail [aria-current='page'] { color: var(--recog-text); font-weight: 600; }
+@media (hover: hover) and (pointer: fine) { .recognition-trail a:hover { color: var(--recog-lime); text-decoration-color: currentColor; } }
+@media (prefers-reduced-motion: reduce) { .recognition-trail a { transition: none; } }
+
 .recognition-notice {
   display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 4px 12px; margin: 0; padding: 10px 20px;
   background: var(--recog-surface); color: var(--recog-muted); font-size: 14px; line-height: 1.8; text-align: center;
