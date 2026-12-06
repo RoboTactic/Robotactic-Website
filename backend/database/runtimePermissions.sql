@@ -129,6 +129,17 @@ GRANT INSERT ("name_ar", "name_en", "description_ar", "description_en", "logo_ur
 GRANT UPDATE ("name_ar", "name_en", "description_ar", "description_en", "logo_url", "website_url", "category", "sponsorship_tier_ar", "sponsorship_tier_en", "display_order", "is_published", "is_featured", "is_demo", "updated_at") ON TABLE public."sponsors" TO robotactic_app;
 GRANT DELETE ON TABLE public."sponsors" TO robotactic_app;
 
+GRANT SELECT ON TABLE public."recognition_periods" TO robotactic_app;
+GRANT INSERT ("slug", "period_start", "period_end", "label_ar", "label_en", "message_ar", "message_en", "featured_department_id") ON TABLE public."recognition_periods" TO robotactic_app;
+GRANT UPDATE ("slug", "period_start", "period_end", "label_ar", "label_en", "message_ar", "message_en", "featured_department_id", "status", "published_at", "snapshot", "updated_at") ON TABLE public."recognition_periods" TO robotactic_app;
+GRANT DELETE ON TABLE public."recognition_periods" TO robotactic_app;
+
+GRANT SELECT ON TABLE public."recognition_period_members" TO robotactic_app;
+GRANT INSERT ("period_id", "member_id", "department_id", "display_order") ON TABLE public."recognition_period_members" TO robotactic_app;
+GRANT DELETE ON TABLE public."recognition_period_members" TO robotactic_app;
+
+GRANT SELECT ON TABLE public."recognition_department_rules" TO robotactic_app;
+
 GRANT SELECT ON TABLE public."faqs" TO robotactic_app;
 
 GRANT SELECT, DELETE ON TABLE public.analytics_dedup TO robotactic_app;
@@ -175,6 +186,9 @@ BEGIN
         {"table":"project_categories","commands":["SELECT"],"insert":[]},
         {"table":"timeline_events","commands":["SELECT"],"insert":[]},
         {"table":"sponsors","commands":["SELECT","INSERT","UPDATE","DELETE"],"insert":["name_ar","name_en","description_ar","description_en","logo_url","website_url","category","sponsorship_tier_ar","sponsorship_tier_en","display_order","is_published","is_featured","is_demo"]},
+        {"table":"recognition_periods","commands":["SELECT","INSERT","UPDATE","DELETE"],"insert":["slug","period_start","period_end","label_ar","label_en","message_ar","message_en","featured_department_id"]},
+        {"table":"recognition_period_members","commands":["SELECT","INSERT","DELETE"],"insert":["period_id","member_id","department_id","display_order"]},
+        {"table":"recognition_department_rules","commands":["SELECT"],"insert":[]},
         {"table":"faqs","commands":["SELECT"],"insert":[]},
         {"table":"analytics_dedup","commands":["SELECT","INSERT","UPDATE","DELETE"],"insert":["page_key","page_browser_key","last_counted_at"]},
         {"table":"analytics_visits","commands":["SELECT","INSERT","UPDATE","DELETE"],"insert":["bucket_start","page_key","source","device","browser","visits"]},

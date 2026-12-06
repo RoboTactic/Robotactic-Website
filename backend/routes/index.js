@@ -20,6 +20,7 @@ const { createEventSettingsController } = require("../controllers/eventSettingsC
 const { createTeamStructureController } = require("../controllers/teamStructureController");
 const { createVisitorAnalyticsController } = require("../controllers/visitorAnalyticsController");
 const { createSponsorController } = require("../controllers/sponsorController");
+const { createRecognitionController } = require("../controllers/recognitionController");
 
 const CONTENT_SCOPES = {
   competitions: "competitions", teams: "teams", workshops: "workshops",
@@ -43,6 +44,7 @@ function createApiRoutes({ pool, authTokenSecret, corsOrigins, isProduction, sto
   const statsController = createDashboardStatsController(pool);
   const lookupController = createDashboardLookupController(pool);
   const sponsorController = createSponsorController(pool);
+  const recognitionController = createRecognitionController(pool);
   const authController = createAuthController({ pool, tokenSecret: authTokenSecret, isProduction });
   const requireAuth = authenticate({ pool, tokenSecret: authTokenSecret, isProduction });
   const checkOrigin = requireTrustedOrigin(corsOrigins);
@@ -62,6 +64,9 @@ function createApiRoutes({ pool, authTokenSecret, corsOrigins, isProduction, sto
   publicRouter.get("/timeline-events", requirePublicSection(pool, "timeline"), publicController.timelineEvents);
   publicRouter.get("/sponsors", requirePublicSection(pool, "sponsors"), publicController.sponsors);
   publicRouter.get("/faqs", publicController.faqs);
+  // Members of the Month: published periods only (the latest, the archive, one period by address).
+  publicRouter.get("/recognition", recognitionController.publicIndex);
+  publicRouter.get("/recognition/:slug", recognitionController.publicPeriod);
   publicRouter.post("/analytics/visits", checkOrigin, visitorAnalytics.visit);
   router.use("/public", publicRouter);
 
@@ -107,6 +112,19 @@ function createApiRoutes({ pool, authTokenSecret, corsOrigins, isProduction, sto
   teamRouter.delete("/:kind/:id", teamController.remove);
   teamRouter.post("/:kind/:id/move", teamController.move);
   adminRouter.use("/team", teamRouter);
+
+  // Members of the Month: recognition periods chosen from the registered team members (Super Admin).
+  const recognitionRouter = express.Router();
+  recognitionRouter.use(authorize("recognition"));
+  recognitionRouter.get("/", recognitionController.list);
+  recognitionRouter.get("/options", recognitionController.options);
+  recognitionRouter.post("/", recognitionController.create);
+  recognitionRouter.get("/:id", recognitionController.get);
+  recognitionRouter.patch("/:id", recognitionController.update);
+  recognitionRouter.post("/:id/publish", recognitionController.publish);
+  recognitionRouter.post("/:id/unpublish", recognitionController.unpublish);
+  recognitionRouter.delete("/:id", recognitionController.remove);
+  adminRouter.use("/recognition", recognitionRouter);
 
   for (const [resource, scope] of Object.entries(CONTENT_SCOPES)) {
     const resourceRouter = express.Router();

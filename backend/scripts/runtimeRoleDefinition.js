@@ -21,6 +21,13 @@ Object.assign(tables, {
   team_department_leaders: { insert: ["department_id", "role_ar", "role_en", "name_ar", "name_en", "display_order"], update: ["role_ar", "role_en", "name_ar", "name_en", "display_order", "updated_at"], delete: true },
   team_committees: { insert: ["department_id", "name_ar", "name_en", "is_general", "display_order"], update: ["name_ar", "name_en", "is_general", "display_order", "updated_at"], delete: true },
   team_committee_members: { insert: ["committee_id", "name_ar", "name_en", "role_ar", "role_en", "is_lead", "display_order"], update: ["name_ar", "name_en", "role_ar", "role_en", "is_lead", "display_order", "updated_at"], delete: true },
+  recognition_periods: {
+    insert: ["slug", "period_start", "period_end", "label_ar", "label_en", "message_ar", "message_en", "featured_department_id"],
+    update: ["slug", "period_start", "period_end", "label_ar", "label_en", "message_ar", "message_en", "featured_department_id", "status", "published_at", "snapshot", "updated_at"],
+    delete: true,
+  },
+  recognition_period_members: { insert: ["period_id", "member_id", "department_id", "display_order"], update: [], delete: true },
+  recognition_department_rules: { insert: [], update: [], delete: false },
   public_section_visibility: { insert: ["section_key", "is_visible"], update: ["is_visible", "updated_at"], delete: false },
   project_categories: { insert: [], update: [], delete: false },
   timeline_events: { insert: [], update: [], delete: false },

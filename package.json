@@ -18,6 +18,7 @@
     "test:worker": "node --test tests/worker.test.mjs",
     "test:db-role": "node --test tests/runtime-role.test.cjs",
     "test:db-sponsors": "node --test tests/sponsors-db.test.cjs",
+    "test:db-recognition": "node --test tests/recognition-db.test.cjs",
     "typecheck:config": "tsc --project frontend/tsconfig.json"
   },
   "devDependencies": {

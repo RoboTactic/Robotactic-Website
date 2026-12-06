@@ -8,6 +8,7 @@ const TABLES = Object.freeze({
   about: "about_page",
   team: "team_committee_members",
   sponsors: "sponsors",
+  recognition: "recognition_periods",
 });
 
 async function counts(pool, resources) {
