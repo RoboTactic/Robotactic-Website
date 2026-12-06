@@ -76,4 +76,7 @@ export const ICONS = {
   chat: [{ d: 'M 3 4 H 15 V 13 H 8 L 4 16.5 V 13 H 3 Z M 15 8 H 21 V 17 H 20 V 20.5 L 16 17 H 9 V 13', x: 0, y: 0 }],
   // Sponsors & Partners: two linked rings.
   partners: [{ d: 'M 14 12 A 5 5 0 1 1 4 12 A 5 5 0 1 1 14 12 Z M 20 12 A 5 5 0 1 1 10 12 A 5 5 0 1 1 20 12 Z', x: 0, y: 0 }],
+  // Stars of the Month: a crown, and the four-point sparkle that marks a recognized name.
+  crown: [{ d: 'M 4 16 L 3 7 L 8 11 L 12 5 L 16 11 L 21 7 L 20 16 Z M 4.5 19.5 H 19.5', x: 0, y: 0 }],
+  sparkle: [{ d: 'M 12 3 C 12.6 8 16 11.4 21 12 C 16 12.6 12.6 16 12 21 C 11.4 16 8 12.6 3 12 C 8 11.4 11.4 8 12 3 Z', x: 0, y: 0 }],
 };

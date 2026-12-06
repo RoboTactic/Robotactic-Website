@@ -11,6 +11,7 @@ import Projects from './pages/Projects/Projects';
 import Team from './pages/Team/Team';
 import Timeline from './pages/Timeline/Timeline';
 import Sponsors from './pages/Sponsors/Sponsors';
+import Recognition from './pages/Recognition/Recognition';
 import Dashboard from './pages/Dashboard/Dashboard';
 import NotFound from './pages/NotFound/NotFound';
 import { useLanguage } from './services/api/publicContentLanguage';
@@ -88,6 +89,9 @@ export default function App() {
           <Route path="/timeline" element={<PublicPage><Timeline /></PublicPage>} />
           {/* Hidden (404) until a Super Admin turns the page on from the dashboard. */}
           <Route path="/sponsors" element={<PublicPage><Sponsors /></PublicPage>} />
+          {/* Stars of the Month: published periods only; an archived period has its own address. */}
+          <Route path="/recognition" element={<Recognition />} />
+          <Route path="/recognition/:slug" element={<Recognition />} />
           <Route caseSensitive path="/dashboard/*" element={<Dashboard />} />
           {/* Unknown public URLs only; /dashboard/* is matched above and keeps its own auth/access states. */}
           <Route path="*" element={<NotFound />} />

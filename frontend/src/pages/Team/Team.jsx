@@ -6,6 +6,7 @@ import TeamCircuit from './TeamCircuit';
 import DepartmentMembers from './DepartmentMembers';
 import WebsiteCommittee from './WebsiteCommittee';
 import ApiState from '../../components/ApiState/ApiState';
+import RecognitionLink from '../../components/Recognition/RecognitionLink';
 import { ROLES, committeeCount, isPrimaryLeader, leadershipTiers, presentTeam } from '../../data/team';
 import { useLanguage } from '../../services/api/publicContentLanguage';
 import { useApiData } from '../../services/api/useApiData';
@@ -56,6 +57,7 @@ export default function Team() {
               'إدارة واحدة وأقسام مترابطة، تعمل معًا لتصنع تجربة RoboTactic.',
               'One leadership team and connected departments, working together to bring RoboTactic to life.',
             ])} />
+          <RecognitionLink className="team-page__recognition" />
         </div>
       </header>
 

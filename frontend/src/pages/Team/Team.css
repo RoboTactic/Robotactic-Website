@@ -258,3 +258,6 @@
     border-color: var(--color-brand-accent); background: var(--color-brand-accent); box-shadow: 0 0 0 4px rgb(182 242 58 / .16), 0 0 14px rgb(182 242 58 / .45);
   }
 }
+
+/* Link to the Stars of the Month page (shown only while a period is published). */
+.team-page__recognition { margin-block-start: 20px; }

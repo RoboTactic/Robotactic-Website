@@ -37,7 +37,7 @@
   border-radius: var(--radius-full); color: var(--color-text-secondary); font-size: 14px; line-height: 1.5; overflow-wrap: anywhere;
 }
 .about-org__chips svg { flex: none; color: var(--color-text-accent); }
-.about-org__action { margin-block-start: 24px; }
+.about-org__actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-block-start: 24px; }
 
 /* FAQ: the heading beside the accordion on wide screens, above it otherwise. */
 .about-faq .faq { margin-block-start: 0; }

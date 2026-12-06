@@ -1,0 +1,234 @@
+/*
+  Stars of the Month («نجوم الشهر»). Midnight navy with emerald light, soft white type, lime for the
+  crown, the period and the stars. Mobile first: one column, two from 700px, three from 1040px.
+
+  One department card and one member line for everyone. The period's Department of the Month has a
+  spotlight of its own above the grid; its card keeps the same structure and only gains a slightly
+  stronger border and a small crown mark (.is-winner). No plant or laurel decoration.
+
+  Motion (all CSS; see useReveal.js for the two in-view signals):
+  - once, on arrival: the crown settles, the title block rises, the spotlight follows;
+  - slowly, while the hero is on screen: the crown floats, a light travels along its outline, the
+    halo breathes, the emerald glow drifts, the rings turn, each small star twinkles on its own rhythm;
+  - on scroll: cards arrive in order, their rule draws and their names follow;
+  - on hover (pointer devices): a card lifts and its border lights.
+  Only transform, opacity and stroke-dashoffset are animated. With reduced motion everything is
+  static and visible (end of this file).
+*/
+.recog, .recognition-page {
+  /* Page palette (this page only); the rest of the site keeps the shared tokens. */
+  --recog-bg: #06131C;
+  --recog-emerald: #087A50;
+  --recog-lime: #B8F52B;
+  --recog-surface: #0B2528;
+  --recog-text: #F5F7F5;
+  --recog-muted: #9DB1B8;
+  --recog-muted-strong: #BCCBD0; /* small secondary text that sits on the emerald glow (AA with margin) */
+  --recog-line: rgb(8 122 80 / .5);
+  --recog-line-soft: rgb(8 122 80 / .28);
+  --recog-ease: cubic-bezier(.2, .8, .2, 1); /* the site's motion curve (motion/CircuitLayer) */
+}
+.recog { background: var(--recog-bg); color: var(--recog-text); font-family: var(--font-arabic-base); }
+.recog[lang='en'] { font-family: var(--font-latin); }
+/* :where keeps this reset weaker than every rule below, so their own margins apply. */
+.recog :where(h1, h2, h3, h4, h5, p, ul) { margin: 0; }
+.recog :where(ul) { padding: 0; list-style: none; }
+
+/* ── Hero ─────────────────────────────────────────────────────────────── */
+.recog-hero {
+  position: relative; overflow: hidden; isolation: isolate; padding: 36px 20px 44px; text-align: center;
+  background: linear-gradient(180deg, #07191F 0%, var(--recog-bg) 84%);
+  border-block-end: 1px solid var(--recog-line-soft);
+}
+/* Emerald atmosphere: one soft light that drifts slowly behind everything. */
+.recog-hero__glow {
+  position: absolute; z-index: -2; inset-block-start: -62%; inset-inline: -25%; block-size: 165%; pointer-events: none;
+  background: radial-gradient(closest-side, rgb(8 122 80 / .52), rgb(8 122 80 / .16) 50%, transparent 70%);
+  animation: recog-drift 18s ease-in-out infinite alternate;
+}
+.recog-hero__stars { position: absolute; inset: 0; z-index: -1; pointer-events: none; }
+.recog-star { position: absolute; color: var(--recog-lime); animation: recog-twinkle var(--pace) ease-in-out var(--wait) infinite backwards; }
+.recog-star:nth-child(even) { color: var(--recog-text); }
+.recog-star--wide { display: none; }
+.recog-hero__inner { display: grid; justify-items: center; gap: 10px; max-inline-size: 720px; margin-inline: auto; }
+
+/* The crest: halo, rings and orbits, and the crown, stacked on one centre. Sized in em so the
+   whole composition scales together (font-size below). */
+.recog-crest { position: relative; display: grid; place-items: center; inline-size: 20em; block-size: 16em; margin-block-end: 2px; direction: ltr; font-size: 10px; }
+.recog-crest > * { grid-area: 1 / 1; }
+.recog-crest__halo { inline-size: 14em; block-size: 14em; border-radius: 50%; background: radial-gradient(closest-side, rgb(184 245 43 / .2), rgb(8 122 80 / .28) 55%, transparent 72%); animation: recog-breathe 5.5s ease-in-out infinite; }
+.recog-crest__rings { inline-size: 19em; block-size: 19em; overflow: visible; color: rgb(63 185 128 / .5); animation: recog-rings-in 1100ms var(--recog-ease) 120ms backwards; }
+/* The drawing is centred on its own origin, so every ring turns around the crown. */
+.recog-crest__ring { transform-origin: 0 0; }
+.recog-crest__ring--dots { animation: recog-turn 90s linear infinite; }
+.recog-crest__ring--arcs { animation: recog-turn 130s linear infinite reverse; }
+.recog-crest__node { fill: var(--recog-lime); }
+.recog-crest__crown { display: block; animation: recog-crown-in 820ms var(--recog-ease) 60ms backwards; }
+.recog-crown { display: block; inline-size: 11.2em; block-size: 8.68em; overflow: visible; animation: recog-float 6.5s ease-in-out infinite; }
+.recog-crown--medal { inline-size: 100%; block-size: auto; animation: none; }
+.recog-crown__sweep { stroke-dasharray: 9 91; stroke-dashoffset: 100; opacity: 0; animation: recog-sweep 7s linear 1.6s infinite; }
+
+.recog-hero__overline { display: inline-flex; align-items: center; gap: 10px; color: var(--recog-muted-strong); font-size: 14px; font-weight: 600; line-height: 1.6; --at: 420ms; }
+.recog-hero__overline i { inline-size: 4px; block-size: 4px; border-radius: 50%; background: var(--recog-lime); }
+.recog-hero__title { font-size: clamp(42px, 12vw, 76px); font-weight: 700; line-height: 1.25; text-wrap: balance; --at: 500ms; }
+.recog[lang='en'] .recog-hero__title { letter-spacing: -0.02em; line-height: 1.08; }
+/* The title in the other language, small, under the main one. */
+.recog-hero__alt { color: var(--recog-muted-strong); font-size: 17px; line-height: 1.6; --at: 590ms; }
+.recog-hero__alt[lang='en'] { font: 600 12px/1.6 var(--font-latin); letter-spacing: .24em; text-transform: uppercase; }
+.recog-hero__alt[lang='ar'] { font-family: var(--font-arabic-base); }
+.recog-hero__period { display: flex; align-items: center; justify-content: center; gap: 14px; inline-size: 100%; margin-block-start: 8px; color: var(--recog-lime); font-size: clamp(20px, 5.4vw, 28px); font-weight: 700; line-height: 1.5; --at: 680ms; }
+.recog-hero__period i { flex: 0 1 64px; block-size: 1px; background: linear-gradient(90deg, transparent, currentColor); animation: recog-line 760ms var(--recog-ease) 860ms backwards; }
+/* Each line is solid beside the period and fades outward; it also grows outward from the period. */
+.recog-hero__period i:first-child { transform-origin: 100% 50%; }
+.recog-hero__period i:last-child { transform-origin: 0 50%; background: linear-gradient(90deg, currentColor, transparent); }
+.recog[dir='rtl'] .recog-hero__period i:first-child { transform-origin: 0 50%; background: linear-gradient(90deg, currentColor, transparent); }
+.recog[dir='rtl'] .recog-hero__period i:last-child { transform-origin: 100% 50%; background: linear-gradient(90deg, transparent, currentColor); }
+.recog-hero__message { display: grid; gap: 4px; margin-block-start: 6px; color: rgb(245 247 245 / .86); font-size: 16px; line-height: 1.95; text-wrap: pretty; --at: 790ms; }
+.recog[lang='en'] .recog-hero__message { line-height: 1.7; }
+.recog-hero__inner > :is(.recog-hero__overline, .recog-hero__title, .recog-hero__alt, .recog-hero__period, .recog-hero__message) { animation: recog-rise 640ms var(--recog-ease) var(--at) backwards; }
+/* Looping motion rests while its section is out of view (the hero, and the spotlight's medal glow).
+   Only the loops are named here: the one-time arrival must always run to its end, or text that
+   arrives while the hero is off screen (the dashboard preview sits below the form) stays faded. */
+.recog-hero[data-offscreen] :is(.recog-hero__glow, .recog-star, .recog-crest__halo, .recog-crest__ring, .recog-crown, .recog-crown__sweep),
+.recog-spotlight[data-offscreen] .recog-spotlight__halo { animation-play-state: paused; }
+
+/* The preview banner (components/PreviewBanner) arrives after the hero text and before the spotlight. */
+.recog-preview-banner { --preview-banner-delay: 840ms; }
+
+/* ── Department of the Month: a spotlight of its own ──────────────────── */
+.recog-spotlight {
+  position: relative; isolation: isolate; overflow: hidden; display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 16px;
+  inline-size: min(1120px, 100% - 40px); margin: 28px auto 0; padding: 22px 20px; border-radius: 24px;
+  background:
+    radial-gradient(90% 140% at 0% 0%, rgb(8 122 80 / .42), transparent 60%),
+    linear-gradient(120deg, #0C2F2B, var(--recog-surface) 55%, #081B24);
+  box-shadow: 0 28px 60px -36px rgb(8 122 80 / .9);
+  animation: recog-rise 720ms var(--recog-ease) 900ms backwards;
+}
+.recog[dir='rtl'] .recog-spotlight { background: radial-gradient(90% 140% at 100% 0%, rgb(8 122 80 / .42), transparent 60%), linear-gradient(240deg, #0C2F2B, var(--recog-surface) 55%, #081B24); }
+/* A lit border: lime at two corners, emerald between. */
+.recog-spotlight::after {
+  content: ''; position: absolute; inset: 0; border-radius: inherit; padding: 1.5px; pointer-events: none;
+  background: linear-gradient(135deg, rgb(184 245 43 / .95), rgb(8 122 80 / .55) 30%, rgb(8 122 80 / .35) 70%, rgb(184 245 43 / .7));
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+}
+.recog-spotlight__medal { position: relative; display: grid; place-items: center; inline-size: 64px; block-size: 64px; padding: 13px; border: 1px solid rgb(184 245 43 / .6); border-radius: 50%; background: rgb(6 19 28 / .55); }
+.recog-spotlight__medal::before { content: ''; position: absolute; inset: -7px; border: 1px dashed rgb(63 185 128 / .55); border-radius: 50%; }
+.recog-spotlight__halo { position: absolute; inset: -18px; z-index: -1; border-radius: 50%; background: radial-gradient(closest-side, rgb(184 245 43 / .28), transparent 72%); animation: recog-breathe 5.5s ease-in-out infinite; }
+.recog-spotlight__text { display: grid; gap: 2px; min-inline-size: 0; }
+.recog-spotlight__label { display: inline-flex; align-items: center; gap: 8px; color: var(--recog-lime); font-size: 14px; font-weight: 700; line-height: 1.7; }
+.recog-spotlight__label svg { flex: none; fill: currentColor; }
+.recog[lang='en'] .recog-spotlight__label { font-size: 12px; letter-spacing: .14em; text-transform: uppercase; }
+.recog-spotlight__name { font-size: clamp(28px, 8.2vw, 54px); font-weight: 700; line-height: 1.3; overflow-wrap: anywhere; text-wrap: balance; }
+.recog[lang='en'] .recog-spotlight__name { letter-spacing: -0.02em; line-height: 1.12; }
+.recog-spotlight__period { color: var(--recog-muted-strong); font-size: 14px; line-height: 1.7; }
+.recog-spotlight__mark { display: none; color: rgb(184 245 43 / .16); }
+/* No Department of the Month yet (dashboard preview only): an empty place, never a winner. */
+.recog-spotlight--pending { background: rgb(11 37 40 / .45); box-shadow: none; }
+.recog[dir] .recog-spotlight--pending { background: rgb(11 37 40 / .45); }
+.recog-spotlight--pending::after { background: none; border: 1.5px dashed rgb(157 177 184 / .5); padding: 0; -webkit-mask: none; mask: none; }
+.recog-spotlight--pending .recog-spotlight__medal { border-color: rgb(157 177 184 / .5); filter: grayscale(1); opacity: .6; }
+.recog-spotlight--pending .recog-spotlight__halo { display: none; }
+.recog-spotlight--pending .recog-spotlight__label { color: var(--recog-muted); }
+.recog-spotlight__pending { color: var(--recog-muted); font-size: 16px; line-height: 1.8; }
+
+/* ── Departments: one grid, one card ──────────────────────────────────── */
+.recog-roster { inline-size: min(1120px, 100% - 40px); margin: 0 auto; padding-block: 32px 56px; }
+.recog-roster__head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 16px; margin-block-end: 16px; }
+.recog-roster__title { font-size: clamp(22px, 5.5vw, 28px); font-weight: 700; line-height: 1.5; }
+.recog-roster__count { color: var(--recog-muted); font-size: 15px; }
+.recog-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
+.recog-card {
+  position: relative; isolation: isolate; display: flex; flex-direction: column; gap: 14px; min-inline-size: 0; padding: 20px;
+  border: 1px solid var(--recog-line); border-radius: 20px;
+  background: linear-gradient(180deg, rgb(8 122 80 / .1), transparent 60%), var(--recog-surface);
+  transition: transform 280ms var(--recog-ease);
+}
+/* Two layers that only fade in on hover: a soft emerald light from the top, and a lit border. */
+.recog-card::before, .recog-card::after { content: ''; position: absolute; border-radius: inherit; opacity: 0; pointer-events: none; transition: opacity 360ms var(--recog-ease); }
+.recog-card::before { inset: 0; z-index: -1; background: radial-gradient(120% 85% at 50% 0%, rgb(8 122 80 / .34), transparent 64%); }
+.recog-card::after {
+  inset: -1px; padding: 1px;
+  background: linear-gradient(150deg, rgb(184 245 43 / .9), rgb(8 122 80 / .25) 34%, rgb(8 122 80 / .25) 66%, rgb(184 245 43 / .6));
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+}
+.recog-card__head { display: flex; align-items: center; gap: 12px; min-block-size: 44px; }
+.recog-card__icon { flex: none; display: grid; place-items: center; inline-size: 44px; block-size: 44px; border: 1px solid var(--recog-line); border-radius: 14px; background: rgb(8 122 80 / .22); color: var(--recog-text); transition: color 280ms var(--recog-ease), border-color 280ms var(--recog-ease); }
+.recog-card__name { font-size: 18px; font-weight: 700; line-height: 1.5; overflow-wrap: anywhere; }
+/* The Department of the Month's card: the same card, with a slightly stronger border and a small
+   crown mark that echoes the spotlight. */
+.recog-card.is-winner { border-color: rgb(184 245 43 / .62); }
+.recog-card__winner { flex: none; display: grid; place-items: center; inline-size: 30px; block-size: 30px; margin-inline-start: auto; border: 1px solid rgb(184 245 43 / .6); border-radius: 50%; background: rgb(6 19 28 / .5); color: var(--recog-lime); }
+.recog-sr { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.recog-card__rule { display: block; block-size: 1px; background: linear-gradient(90deg, transparent, rgb(8 122 80 / .85) 18%, rgb(8 122 80 / .85) 82%, transparent); }
+/* Room for two names in every card, so a department with one member is the same card, not a smaller one. */
+.recog-card__members { --name-size: 18px; --name-leading: 1.8; display: grid; align-content: start; gap: 10px; min-block-size: calc(2 * var(--name-size) * var(--name-leading) + 10px); }
+.recog[lang='en'] .recog-card__members { --name-size: 17px; --name-leading: 1.6; }
+.recog-member { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 10px; align-items: start; }
+.recog-member__spark { margin-block-start: 9px; color: var(--recog-lime); fill: currentColor; transition: transform 320ms var(--recog-ease); }
+.recog-member__name { font-size: var(--name-size); font-weight: 600; line-height: var(--name-leading); overflow-wrap: anywhere; text-align: start; }
+.recog[lang='en'] .recog-member__spark { margin-block-start: 7px; }
+.recog-member--open { grid-template-columns: minmax(0, 1fr); padding-inline: 10px; border: 1px dashed rgb(157 177 184 / .5); border-radius: 10px; }
+.recog-member--open .recog-member__name { color: var(--recog-muted); font-weight: 500; }
+
+/* Arrival on scroll. `--order` counts the cards that came into view together, so a row arrives in
+   reading order; inside a card the rule draws, then each name follows its star. */
+.recog-grid[data-reveal] .recog-card:not([data-in]) { opacity: 0; }
+.recog-grid[data-reveal] .recog-card[data-in] { --start: calc(var(--order, 0) * 90ms); animation: recog-card-in 680ms var(--recog-ease) var(--start) backwards; }
+.recog-grid[data-reveal] .recog-card[data-in] .recog-card__rule { animation: recog-line 720ms var(--recog-ease) calc(var(--start) + 180ms) backwards; }
+.recog-grid[data-reveal] .recog-card[data-in] .recog-member__name { animation: recog-name-in 540ms var(--recog-ease) calc(var(--start) + 300ms + var(--line, 0) * 110ms) backwards; }
+.recog-grid[data-reveal] .recog-card[data-in] .recog-member__spark { animation: recog-star-in 620ms var(--recog-ease) calc(var(--start) + 260ms + var(--line, 0) * 110ms) backwards; }
+.recog { --recog-shift: 12px; }
+.recog[dir='ltr'] { --recog-shift: -12px; }
+
+@media (hover: hover) and (pointer: fine) {
+  .recog-card:hover { transform: translateY(-5px); }
+  .recog-card:hover::before, .recog-card:hover::after { opacity: 1; }
+  .recog-card:hover .recog-card__icon { color: var(--recog-lime); border-color: rgb(184 245 43 / .55); }
+  .recog-card:hover .recog-member__spark { transform: rotate(90deg) scale(1.15); }
+}
+
+@keyframes recog-drift { from { transform: translate3d(-5%, 0, 0) scale(1); } to { transform: translate3d(5%, 3%, 0) scale(1.1); } }
+@keyframes recog-twinkle { 0%, 100% { opacity: .22; transform: scale(.78); } 50% { opacity: .95; transform: scale(1.1); } }
+@keyframes recog-breathe { 0%, 100% { opacity: .5; transform: scale(.95); } 50% { opacity: 1; transform: scale(1.06); } }
+@keyframes recog-turn { to { transform: rotate(360deg); } }
+@keyframes recog-float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-.5em); } }
+/* The light crosses the whole outline in about two seconds, then rests until the next pass. */
+@keyframes recog-sweep { 0% { stroke-dashoffset: 100; opacity: 0; } 4% { opacity: .95; } 30% { stroke-dashoffset: 0; opacity: .95; } 36%, 100% { stroke-dashoffset: 0; opacity: 0; } }
+@keyframes recog-crown-in { from { opacity: 0; transform: translateY(12px) scale(.9); } }
+@keyframes recog-rings-in { from { opacity: 0; transform: scale(.82); } }
+@keyframes recog-rise { from { opacity: 0; transform: translateY(14px); } }
+@keyframes recog-line { from { transform: scaleX(0); } }
+@keyframes recog-card-in { from { opacity: 0; transform: translateY(24px) scale(.985); } }
+@keyframes recog-name-in { from { opacity: 0; transform: translateX(var(--recog-shift)); } }
+@keyframes recog-star-in { from { opacity: 0; transform: scale(.2) rotate(-120deg); } }
+
+@media (min-width: 700px) {
+  .recog-hero { padding: 44px 32px 56px; }
+  .recog-crest { font-size: 12px; }
+  .recog-hero__message { font-size: 17px; }
+  .recog-spotlight { grid-template-columns: auto minmax(0, 1fr) auto; gap: 28px; margin-block-start: 36px; padding: 34px 44px; }
+  .recog-spotlight__medal { inline-size: 92px; block-size: 92px; padding: 19px; }
+  .recog-spotlight__label { font-size: 15px; }
+  .recog-spotlight__mark { display: block; }
+  .recog-roster { padding-block: 40px 72px; }
+  .recog-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; }
+  .recog-card { padding: 24px; }
+}
+@media (min-width: 900px) {
+  .recog-star--wide { display: block; }
+}
+@media (min-width: 1040px) {
+  .recog-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+
+/* Reduced motion: nothing moves and nothing waits to appear. */
+@media (prefers-reduced-motion: reduce) {
+  .recog *, .recog *::before, .recog *::after { animation: none !important; transition: none !important; }
+  .recog-crown__sweep { opacity: 0; }
+  .recog-star { opacity: .7; }
+  .recog-grid[data-reveal] .recog-card:not([data-in]) { opacity: 1; }
+  .recog-card:hover { transform: none; }
+}

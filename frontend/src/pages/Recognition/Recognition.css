@@ -1,0 +1,81 @@
+/* Stars of the Month page: the period view (components/Recognition, which also defines the
+   page palette, --recog-*) plus the archive list. */
+.recognition-page { background: var(--recog-bg); color: var(--recog-text); font-family: var(--font-arabic); }
+.recognition-state { inline-size: min(1120px, 100% - 40px); margin-inline: auto; padding-block: 56px; }
+
+.recognition-notice {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 4px 12px; margin: 0; padding: 10px 20px;
+  background: var(--recog-surface); color: var(--recog-muted); font-size: 14px; line-height: 1.8; text-align: center;
+}
+.recognition-notice a { display: inline-flex; align-items: center; min-block-size: 44px; color: var(--recog-lime); font-weight: 700; text-decoration: underline; text-underline-offset: 4px; }
+
+/* Archive: a record of the team's achievements. Periods hang on one rail, newest first; the node of
+   the period being shown is lit. */
+.recognition-archive { inline-size: min(1120px, 100% - 40px); margin-inline: auto; padding-block: 8px 72px; }
+.recognition-archive__head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 16px; margin-block-end: 16px; }
+.recognition-archive__head h2 { margin: 0; font-size: clamp(22px, 5.5vw, 28px); line-height: 1.5; }
+.recognition-archive__head p { margin: 0; color: var(--recog-muted); font-size: 15px; line-height: 1.8; }
+.recognition-archive__list { position: relative; display: grid; gap: 12px; margin: 0; padding: 0; list-style: none; }
+.recognition-archive__list::before { content: ''; position: absolute; inset-block: 26px; inset-inline-start: 25px; inline-size: 1px; background: linear-gradient(180deg, var(--recog-line), var(--recog-line-soft)); }
+.recognition-archive__row {
+  position: relative; display: grid; grid-template-columns: 20px minmax(0, 1fr) auto; align-items: center; gap: 4px 14px;
+  min-block-size: 76px; padding: 14px 16px; border: 1px solid var(--recog-line-soft); border-radius: 16px;
+  background: linear-gradient(90deg, rgb(11 37 40 / .7), rgb(11 37 40 / .25)); color: inherit; text-decoration: none;
+  transition: border-color 260ms var(--recog-ease), background-color 260ms var(--recog-ease), transform 260ms var(--recog-ease);
+}
+.recognition-page[dir='rtl'] .recognition-archive__row { background: linear-gradient(270deg, rgb(11 37 40 / .7), rgb(11 37 40 / .25)); }
+.recognition-archive__node { grid-row: 1 / span 2; justify-self: center; inline-size: 11px; block-size: 11px; border: 2px solid #46B985; border-radius: 50%; background: var(--recog-bg); transition: background-color 260ms var(--recog-ease), border-color 260ms var(--recog-ease); }
+.recognition-archive__period { grid-column: 2; font-size: 19px; font-weight: 700; line-height: 1.6; }
+.recognition-archive__meta { grid-column: 2; display: flex; flex-wrap: wrap; align-items: center; gap: 2px 18px; color: var(--recog-muted); font-size: 14px; line-height: 1.7; }
+.recognition-archive__featured, .recognition-archive__count { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; }
+.recognition-archive__featured svg, .recognition-archive__count svg { flex: none; color: var(--recog-lime); }
+.recognition-archive__count svg { fill: currentColor; }
+.recognition-archive__value { color: var(--recog-text); font-weight: 600; }
+.recognition-archive__arrow, .recognition-archive__state { grid-column: 3; grid-row: 1 / span 2; }
+.recognition-archive__arrow { color: var(--recog-muted); transition: transform 260ms var(--recog-ease), color 260ms var(--recog-ease); }
+.recognition-page[dir='ltr'] .recognition-archive__arrow { transform: scaleX(-1); }
+.recognition-archive__state { padding: 4px 12px; border: 1px solid rgb(184 245 43 / .45); border-radius: var(--radius-full); color: var(--recog-lime); font-size: 12px; font-weight: 600; white-space: nowrap; }
+.recognition-archive__row[aria-current='page'] { border-color: var(--recog-line); }
+.recognition-archive__row[aria-current='page'] .recognition-archive__period { color: var(--recog-lime); }
+.recognition-archive__row[aria-current='page'] .recognition-archive__node { border-color: var(--recog-lime); background: var(--recog-lime); box-shadow: 0 0 0 4px rgb(184 245 43 / .16); }
+.recognition-archive__row:focus-visible { outline: 2px solid var(--color-border-focus); outline-offset: 3px; }
+.recognition-archive__row:active { transform: scale(.992); }
+@media (hover: hover) and (pointer: fine) {
+  .recognition-archive__row:hover { border-color: rgb(184 245 43 / .5); background-color: rgb(8 122 80 / .16); }
+  .recognition-archive__row:hover .recognition-archive__node { border-color: var(--recog-lime); }
+  .recognition-archive__row:hover .recognition-archive__arrow { transform: translateX(-4px); color: var(--recog-lime); }
+  .recognition-page[dir='ltr'] .recognition-archive__row:hover .recognition-archive__arrow { transform: scaleX(-1) translateX(-4px); }
+}
+/* Rows arrive in order as the archive scrolls into view (useReveal.js). */
+.recognition-archive__list[data-reveal] .recognition-archive__item:not([data-in]) { opacity: 0; }
+.recognition-archive__list[data-reveal] .recognition-archive__item[data-in] { animation: recognition-row-in 620ms var(--recog-ease) calc(var(--order, 0) * 90ms) backwards; }
+@keyframes recognition-row-in { from { opacity: 0; transform: translateY(16px); } }
+
+/* Before the first period is published. */
+.recognition-empty {
+  display: grid; justify-items: center; gap: 14px; padding: 72px 20px 88px; text-align: center;
+  background: radial-gradient(75% 85% at 50% -20%, rgb(8 122 80 / .7), transparent 70%), linear-gradient(180deg, #082A26 0%, var(--recog-bg) 78%);
+}
+.recognition-empty__crown { color: var(--recog-lime); }
+.recognition-empty h1 { margin: 0; font-size: clamp(34px, 9vw, 56px); line-height: 1.3; }
+.recognition-empty p { margin: 0 0 8px; max-inline-size: 44ch; color: rgb(245 247 245 / .86); font-size: 17px; line-height: 1.9; }
+
+/* Entry link shown on the Team and About pages while a period is published. */
+.recognition-link {
+  display: inline-flex; align-items: center; gap: 10px; min-block-size: 48px; max-inline-size: 100%; padding: 8px 16px;
+  border: 1px solid rgb(182 242 58 / .45); border-radius: var(--radius-full); background: rgb(22 166 106 / .12);
+  color: var(--color-text-primary); font-weight: 700; font-size: 15px; line-height: 1.6; text-decoration: none;
+  transition: background-color 160ms ease-out, border-color 160ms ease-out;
+}
+.recognition-link__crown { flex: none; color: var(--color-brand-accent); }
+.recognition-link__period { color: var(--color-text-accent); font-weight: 600; }
+.recognition-link__arrow { flex: none; color: var(--color-text-secondary); }
+[dir='ltr'] .recognition-link__arrow { transform: scaleX(-1); }
+.recognition-link:focus-visible { outline: 2px solid var(--color-border-focus); outline-offset: 3px; }
+.recognition-link:active { background: rgb(22 166 106 / .24); }
+@media (hover: hover) and (pointer: fine) { .recognition-link:hover { background: rgb(22 166 106 / .2); border-color: var(--color-brand-accent); } }
+@media (prefers-reduced-motion: reduce) {
+  .recognition-archive__row, .recognition-archive__node, .recognition-archive__arrow, .recognition-link { transition: none; }
+  .recognition-archive__list[data-reveal] .recognition-archive__item { opacity: 1 !important; animation: none !important; }
+  .recognition-archive__row:active { transform: none; }
+}

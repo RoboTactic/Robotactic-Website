@@ -1,5 +1,6 @@
 import Button from '../../components/Button/Button';
 import Icon from '../../components/Icon/Icon';
+import RecognitionLink from '../../components/Recognition/RecognitionLink';
 import SectionHeading from '../../components/SectionHeading/SectionHeading';
 import { leadershipTiers, presentTeam } from '../../data/team';
 import { useLanguage } from '../../services/api/publicContentLanguage';
@@ -44,7 +45,10 @@ export default function AboutTeam({ data }) {
             </ul>
           </div>
         )}
-        <Button to="/team" variant="secondary" size="medium" className="about-org__action">{t('عرض الفريق كاملًا', 'View the full team')}</Button>
+        <div className="about-org__actions">
+          <Button to="/team" variant="secondary" size="medium">{t('عرض الفريق كاملًا', 'View the full team')}</Button>
+          <RecognitionLink />
+        </div>
       </div>
     </section>
   );
