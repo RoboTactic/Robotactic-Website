@@ -116,6 +116,16 @@ test('deleting a workshop removes its cached detail', async () => {
   assert.equal(cache.peek('/admin/workshops/3'), undefined);
 });
 
+test('a team change drops the recognition member options, which are read from the team', async () => {
+  const cache = createDashboardCache();
+  cache.setSession(admin);
+  await cache.read('/admin/recognition/options', async () => ({ departments: [] }));
+  await cache.read('/admin/workshops', async () => []);
+  cache.mutation('/admin/team/members', { departments: [] }, 'POST');
+  assert.equal(cache.peek('/admin/recognition/options'), undefined);
+  assert.deepEqual(cache.peek('/admin/workshops'), []);
+});
+
 test('parent queries stay separate, image uploads leave saved content intact, and memory is bounded', async () => {
   const cache = createDashboardCache({ maxEntries: 2 });
   cache.setSession(admin);

@@ -82,3 +82,26 @@ Administrative GET responses now share a memory cache scoped to the verified acc
 Editors use one initial snapshot and do not refresh their record while the form is open. Switching language preserves edits. About's Discard edits action explicitly fetches the server copy and resets the form. Successful writes install the server's saved record and invalidate related lists, lookups and statistics; failed writes leave the cache unchanged. Logout, dashboard unmount, account/permission changes and session expiry clear the cache. Responses from superseded sessions or pre-save reads cannot repopulate it. Server authentication and authorization remain enforced on every network operation.
 
 Run `node --test src/services/api/dashboardCache.test.js src/data/dashboard.test.js` from `frontend`. Cache verification covers freshness, forced refresh, request deduplication, failures, account/permission isolation, expiry notifications, write/delete invalidation, related queries, late responses and memory bounds. Browser verification used fictional intercepted API responses at 320, 375, 390 and 1440px in Arabic and English. It checked repeated navigation without additional reads, mobile overflow and keyboard navigation, unsaved forms, failed/successful saves, discard, TTL/focus refresh, outage recovery, record deletion, logout/account-switch races, and 401/403 handling, including a 401 arriving after leaving its view. These checks do not use the shared event database or real sign-in credentials.
+
+## Stars of the Month (نجوم الشهر)
+
+The feature was first named "Members of the Month"; the official name is now **نجوم الشهر / Stars of the Month**. Backend files, routes (`/recognition`, `/api/.../recognition`) and table names keep the neutral word "recognition".
+
+`/dashboard/recognition` (Super Admin only; the server refuses every other role) manages recognition periods: the members of the month in each department and the Department of the Month. Apply migration `016_member_recognition.sql` (`npm run db:migrate` from `backend`) and the reviewed grants in `backend/database/runtimePermissions.sql` first.
+
+- A period covers whole months and has one automatic label. A two-month edition such as October–November is one period, not two. Two periods can never cover the same month.
+- Members are chosen from the existing team records (Team manager). Nothing here creates or copies a member. Each department recognizes two members, and the Ambassadors department one (`recognition_department_rules`); a member can be chosen once per period and only in their own department.
+- A period is a draft until published. Publishing needs every department complete and one Department of the Month, and it saves a fixed copy of what the public sees, so the archive does not change when the team is edited later. To change a published period, unpublish it first.
+- The editor shows the public page as a preview, in Arabic and English, before publishing.
+- Public pages: `/recognition` (latest published period and the archive) and `/recognition/<period>` (one archived period). Drafts are never public. The Team and About pages link to the page only while a period is published.
+
+### Preparing the first period from the announcement
+
+`backend/database/recognitionInitialPeriod.js` holds the announced October–November 2026 names. From `backend`:
+
+- `npm run recognition:prepare-initial` only prints how each announced name matches the team records (nothing is written).
+- `npm run recognition:prepare-initial -- --apply` creates the **draft** with the names that match exactly one record. A name that only resembles a record (for example an extra middle name) is reported and left empty, to be chosen in the dashboard, unless a person has checked it: record that one name under `confirmed` in the data file (announced name → registered name), or add `--accept-near` to accept every such name.
+
+The script sets the approved Department of the Month for that period (the Technical Department) when its label matches exactly one department. It never creates a member and never publishes: a Super Admin publishes from the dashboard.
+
+The public page shows the Recognition Archive only once a second period has been published; the first period is shown on its own.

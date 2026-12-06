@@ -72,6 +72,7 @@ export function createDashboardCache({ now = Date.now, ttl = DASHBOARD_CACHE_TTL
     if (resource === 'images') return;
     const affected = new Set([resource, 'stats']);
     if (resource === 'competitions') affected.add('teams');
+    if (resource === 'team') affected.add('recognition'); // its member options come from the team
     // Remove related lists/filtered lists/details before installing the saved response.
     // Deferring notifications prevents a listener from refetching the old detail.
     const removed = [...entries.keys()].filter(key => {
