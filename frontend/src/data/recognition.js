@@ -85,8 +85,8 @@ export function shownDepartments(departments, { includeEmpty = false } = {}) {
   return (departments || []).filter((department) => includeEmpty || department.members.length > 0);
 }
 
-// The preview notice of the recognition page ([Arabic, English]); shown only in a preview of the
-// site (data/previewMode.js), between the hero and the Department of the Month.
+// The preview notice of the recognition view ([Arabic, English]): shown between the hero and the
+// Department of the Month while a period is not published yet, never on a published period.
 export const RECOGNITION_PREVIEW_NOTICE = {
   label: ['وضع المعاينة', 'PREVIEW MODE'],
   title: ['معاينة تكريم الفريق', 'A Preview of Team Recognition'],

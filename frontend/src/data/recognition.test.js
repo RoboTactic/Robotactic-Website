@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { archiveEntries, buildPreview, chosenIds, membersLabel, missingParts, periodLabel, recognitionCount, recognitionText, shownDepartments, toggleMember } from './recognition.js';
+import { RECOGNITION_PREVIEW_NOTICE, archiveEntries, buildPreview, chosenIds, membersLabel, missingParts, periodLabel, recognitionCount, recognitionText, shownDepartments, toggleMember } from './recognition.js';
 
 const person = (id, name_ar, name_en, committee_ar = 'لجنة') => ({ id, name_ar, name_en, committee_ar, committee_en: 'Committee', role_ar: null, role_en: null });
 const ambassadors = { id: 1, icon: 'globe', name_ar: 'قسم السفراء', name_en: 'Ambassadors Department', slots: 1, members: [person(10, 'سارة', 'Sara', null), person(11, 'هدى', 'Huda', null)] };
@@ -79,4 +79,12 @@ test('counts and names read naturally in both languages', () => {
   assert.equal(recognitionText({ name_ar: 'ريم', name_en: 'Reem' }, 'name', 'en'), 'Reem');
   assert.equal(recognitionText({ name_ar: 'ريم', name_en: null }, 'name', 'en'), 'ريم', 'falls back to the other language');
   assert.equal(recognitionText(null, 'name', 'ar'), '');
+});
+
+test('the preview notice carries the approved texts in both languages', () => {
+  assert.deepEqual(RECOGNITION_PREVIEW_NOTICE, {
+    label: ['وضع المعاينة', 'PREVIEW MODE'],
+    title: ['معاينة تكريم الفريق', 'A Preview of Team Recognition'],
+    description: ['الأسماء والأقسام المعروضة في هذه الصفحة تجريبية، ولا تمثل تكريمًا فعليًا.', 'Names and department selections shown on this page are illustrative and do not represent actual recognition.'],
+  });
 });

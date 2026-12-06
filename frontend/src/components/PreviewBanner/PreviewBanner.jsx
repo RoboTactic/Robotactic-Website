@@ -5,8 +5,8 @@ import './PreviewBanner.css';
 /*
   A notice that the page being looked at is a preview and its content is illustrative.
   Presentational and reusable: the caller passes the three texts as [Arabic, English] pairs and
-  decides when it is shown (see data/previewMode.js: never in a production build unless the build
-  asks for it, because there the content is real).
+  decides when it is shown. The recognition view shows it for a period that is not published yet and
+  never for a published one, where the content is real.
 
   It reads the page's own palette when it sits inside the recognition page and falls back to the
   site's shared tokens anywhere else. Direction follows `language`, so it can be placed in a page of

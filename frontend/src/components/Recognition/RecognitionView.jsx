@@ -1,7 +1,6 @@
 import { useId, useRef } from 'react';
 import Icon from '../Icon/Icon';
 import PreviewBanner from '../PreviewBanner/PreviewBanner';
-import { isPreviewMode } from '../../data/previewMode';
 import { RECOGNITION_PREVIEW_NOTICE, recognitionCount, recognitionText, shownDepartments } from '../../data/recognition';
 import { usePauseOffscreen, useStaggeredReveal } from './useReveal';
 import './RecognitionView.css';
@@ -82,9 +81,10 @@ function Rings() {
   );
 }
 
-// `previewNotice`: the "preview mode" banner under the hero. On by default only in a preview of the
-// site, never in a normal production build, where the names shown are real.
-export default function RecognitionView({ period, language, preview = false, as: Title = 'h1', previewNotice = isPreviewMode() }) {
+// `preview`: the period is not published yet (the dashboard's preview of a draft). Only then does the
+// "preview mode" banner show under the hero. A published period is real recognition and never
+// carries it, in any build: the notice follows the period's own status, not a site-wide setting.
+export default function RecognitionView({ period, language, preview = false, as: Title = 'h1' }) {
   const en = language === 'en';
   const other = en ? 'ar' : 'en';
   const t = (pair) => pick(pair, language);
@@ -127,7 +127,7 @@ export default function RecognitionView({ period, language, preview = false, as:
         </div>
       </header>
 
-      {previewNotice && <PreviewBanner language={language} {...RECOGNITION_PREVIEW_NOTICE} className="recog-preview-banner" />}
+      {preview && <PreviewBanner language={language} {...RECOGNITION_PREVIEW_NOTICE} className="recog-preview-banner" />}
 
       {(featured || preview) && (
         <section ref={spotlight} className={`recog-spotlight${featured ? '' : ' recog-spotlight--pending'}`} aria-label={t(['قسم الشهر', 'Department of the Month'])}>
