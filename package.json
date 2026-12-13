@@ -13,6 +13,7 @@
     "build": "npm --prefix frontend run build:cloudflare",
     "deploy:check": "npm --prefix frontend run deploy:check --",
     "deploy": "npm --prefix frontend run deploy:cloudflare --",
+    "db:upgrade": "npm --prefix backend run db:upgrade",
     "test": "node --test backend/tests/*.test.js",
     "test:frontend": "node --test \"frontend/src/**/*.test.js\"",
     "test:worker": "node --test tests/worker.test.mjs tests/league-worker.test.mjs tests/league-config.test.mjs",
