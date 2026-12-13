@@ -37,4 +37,4 @@ function errorHandler(error, request, response, _next) {
   });
 }
 
-module.exports = { notFound, errorHandler };
+module.exports = { notFound, errorHandler, logServerError };

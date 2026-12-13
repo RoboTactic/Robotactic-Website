@@ -1,0 +1,393 @@
+/* ─────────────────────────────────────────────────────────────────────────────
+   Face Lab · sheet, round screen, scanner, robot, option rows, history, dialogs
+   Mobile first. On phones the Check button stays in reach (sticky at the bottom of the lab);
+   on desktop the lab reads scanner → your robot → parts, from the inline start.
+   ───────────────────────────────────────────────────────────────────────────── */
+.fl-defs { position: absolute; inline-size: 0; block-size: 0; overflow: hidden; }
+
+/* ── Sheet: the same simple sheet as Robo Pairs (short header, three level cards, help dialog) ── */
+.fl-sheet { display: grid; gap: var(--space-24); padding-block-start: var(--space-20); }
+.fl-sheet__head { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: var(--space-8) var(--space-12); }
+.fl-sheet__intro { display: grid; gap: 2px; min-inline-size: 0; }
+.fl-sheet__title { font: 700 26px/36px var(--font-arabic); }
+.fl-sheet__summary { color: var(--arc-text-2); font-size: 15px; line-height: 24px; }
+.fl-sheet__stars { display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border-radius: var(--arc-radius-pill); background: var(--arc-surface-inset); }
+.fl-sheet__stars strong { color: var(--arc-text-accent); font: 700 15px/22px var(--font-latin); }
+.fl-sheet__help { grid-column: 1 / -1; justify-self: start; }
+.arcade[lang='en'] :is(.fl-sheet__title, .fl-level__name) { font-family: var(--font-latin); }
+
+.fl-sheet__levels { display: grid; gap: var(--space-12); margin: 0; padding: 0; list-style: none; }
+.fl-level {
+  display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-areas: 'board head' 'board size' 'board meta' 'play play';
+  align-items: center; gap: 2px var(--space-16); block-size: 100%;
+  padding: var(--space-16); border: 1px solid var(--arc-border); border-radius: var(--arc-radius-card);
+  background: var(--arc-key-light), var(--arc-surface-card); box-shadow: var(--arc-rim), var(--arc-shadow-1);
+}
+.fl-level[data-next] { border-color: var(--arc-lime); box-shadow: var(--arc-rim), var(--arc-shadow-1), 0 0 0 1px rgb(182 242 58 / .35); }
+.fl-level--locked { border-style: dashed; background: var(--arc-surface-inset); box-shadow: none; }
+.fl-level__head { grid-area: head; display: flex; align-items: center; justify-content: space-between; gap: var(--space-12); }
+.fl-level__name { font: 700 18px/28px var(--font-arabic); }
+.fl-level--locked .fl-level__head svg { color: var(--arc-text-3); }
+.fl-level__size { grid-area: size; color: var(--arc-text-accent); font-size: 14px; font-weight: 600; line-height: 22px; }
+.fl-level__meta { grid-area: meta; color: var(--arc-text-2); font-size: 13px; line-height: 20px; }
+.fl-level__play { grid-area: play; justify-self: stretch; margin-block-start: var(--space-12); }
+/* The puzzle in miniature: a row per part, an option chosen in each */
+.fl-mini { grid-area: board; display: grid; grid-template-columns: repeat(var(--columns), 11px); gap: 3px; padding: 8px; border-radius: 10px; background: var(--arc-surface-inset); }
+.fl-mini i { display: block; inline-size: 11px; block-size: 13px; border-radius: 3px; background: rgb(255 255 255 / .16); }
+.fl-mini i[data-up] { background: var(--arc-lime); box-shadow: 0 0 6px rgb(182 242 58 / .6); }
+.fl-level--locked .fl-mini { opacity: .55; }
+.fl-level--locked .fl-mini i[data-up] { background: rgb(255 255 255 / .16); box-shadow: none; }
+
+/* Help: the steps and the star targets, out of the way until asked for */
+.fl-help__steps { display: grid; gap: var(--space-8); margin: 0; padding-inline-start: 1.3em; color: var(--arc-text-2); font-size: 14px; line-height: 24px; }
+.fl-help__targets { display: grid; gap: var(--space-8); margin: 0; }
+.fl-help__targets dt { font-weight: 700; font-size: 14px; }
+.fl-help__targets dt span { color: var(--arc-text-accent); font-weight: 600; }
+.fl-help__targets dd { margin: 0; color: var(--arc-text-2); font-size: 14px; line-height: 22px; }
+
+.fl-locked { display: grid; justify-items: start; gap: var(--space-12); padding-block: var(--space-40); color: var(--arc-text-2); }
+.fl-locked > svg { color: var(--arc-text-3); }
+@media (min-width: 768px) {
+  .fl-sheet { gap: var(--space-32); padding-block-start: var(--space-40); }
+  .fl-sheet__head { grid-template-columns: auto minmax(0, 1fr) auto auto; gap: var(--space-16); }
+  .fl-sheet__title { font-size: 34px; line-height: 46px; }
+  .fl-sheet__help { grid-column: auto; }
+  .fl-sheet__levels { grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: var(--space-16); }
+  .fl-level { grid-template-columns: minmax(0, 1fr); grid-template-areas: 'head' 'board' 'size' 'meta' 'play'; justify-items: center; gap: var(--space-8); padding: var(--space-20); text-align: center; }
+  .fl-level__head { justify-self: stretch; }
+  .fl-mini { grid-template-columns: repeat(var(--columns), 18px); gap: 5px; padding: 14px; margin-block: var(--space-8); }
+  .fl-mini i { inline-size: 18px; block-size: 21px; border-radius: 4px; }
+  .fl-level__play { margin-block-start: var(--space-8); }
+}
+
+/* The narrowest phones (320 px): each level is one row, with Play as a round button at its end,
+   so the three levels need only a short scroll. The button keeps its full name for screen readers. */
+@media (max-width: 359.98px) {
+  .fl-sheet { gap: var(--space-16); padding-block-start: var(--space-12); }
+  .fl-sheet__levels { gap: var(--space-8); }
+  .fl-sheet__intro { grid-column: 2 / -1; }
+  .fl-sheet__title { font-size: 22px; line-height: 30px; }
+  .fl-sheet__summary { font-size: 14px; line-height: 21px; }
+  .fl-sheet__help { grid-column: 1 / 3; grid-row: 2; }
+  .fl-sheet__stars { grid-column: 3; grid-row: 2; justify-self: end; }
+  .fl-level__head { flex-wrap: wrap; gap: 0 var(--space-8); }
+  .fl-level { grid-template-columns: auto minmax(0, 1fr) auto; grid-template-areas: 'board head play' 'board size play' 'board meta play'; gap: 0 var(--space-12); padding: var(--space-12); }
+  .fl-level__name { font-size: 16px; line-height: 24px; white-space: nowrap; }
+  .fl-level__size, .fl-level__meta { font-size: 13px; line-height: 19px; }
+  .fl-level__play { align-self: center; inline-size: var(--arc-target); margin: 0; padding-inline: 0; }
+  .fl-level__play > span { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+}
+
+/* ── Round: HUD ─────────────────────────────────────────────────────────── */
+.fl { display: grid; gap: var(--space-12); padding-block: var(--space-8) 0; }
+.fl-hud { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; grid-template-areas: 'back title controls' 'stats stats stats'; align-items: center; gap: var(--space-8) var(--space-12); }
+.fl-hud__back { grid-area: back; }
+.fl-hud__title { grid-area: title; display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px var(--space-8); min-inline-size: 0; font: 700 18px/26px var(--font-arabic); }
+.fl-hud__level { color: var(--arc-text-accent); font-size: 14px; font-weight: 600; }
+.fl-hud__controls { grid-area: controls; display: flex; gap: var(--space-8); }
+.fl-hud__stats { grid-area: stats; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-8); margin: 0; }
+.fl-hud__stats div { display: flex; align-items: baseline; justify-content: center; gap: 6px; min-block-size: 40px; padding: 6px 10px; border: 1px solid var(--arc-border); border-radius: var(--arc-radius-chip); background: var(--arc-surface-chip); }
+.fl-hud__stats dt { color: var(--arc-text-3); font-size: 12.5px; }
+.fl-hud__stats dd { margin: 0; color: var(--arc-text); font: 700 16px/22px var(--font-latin); font-variant-numeric: tabular-nums; }
+
+/* ── Round: lab layout ──────────────────────────────────────────────────── */
+.fl__lab {
+  display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--space-12);
+  grid-template-areas: 'scanner bench' 'coach coach' 'parts parts' 'history history' 'check check';
+}
+.fl__scanner { grid-area: scanner; }
+.fl__bench { grid-area: bench; }
+.fl__check { grid-area: check; }
+.fl-coach { grid-area: coach; }
+.fl__parts { grid-area: parts; }
+.fl__history { grid-area: history; }
+.fl__scanner, .fl__bench, .fl__parts, .fl__history {
+  display: grid; align-content: start; gap: var(--space-8); min-inline-size: 0;
+  padding: var(--space-12); border: 1px solid var(--arc-border); border-radius: 20px;
+  background: var(--arc-key-light), var(--arc-surface-card); box-shadow: var(--arc-rim), var(--arc-shadow-1);
+}
+.fl__label { color: var(--arc-text-2); font-size: 13.5px; font-weight: 700; text-align: center; }
+.fl__section-title { font: 700 17px/26px var(--font-arabic); }
+.fl__hint { color: var(--arc-text-3); font-size: 13px; line-height: 20px; }
+
+/* Scanner: the question mark sits over the outline; the scan line sweeps once per check. */
+.fl-scanner__frame { position: relative; }
+.fl-scanner__art { display: block; inline-size: 100%; block-size: auto; }
+.fl-scanner__mark {
+  position: absolute; inset-inline: 0; inset-block-start: 26%; text-align: center;
+  color: var(--arc-lime); font: 800 clamp(28px, 9vw, 56px)/1 var(--font-latin); text-shadow: 0 0 14px rgb(182 242 58 / .6);
+}
+.fl-signal { display: flex; justify-content: center; gap: 6px; margin: 0; }
+.fl-signal span { inline-size: 14px; block-size: 8px; border-radius: 4px; background: #1A2E3F; box-shadow: inset 0 1px 2px rgb(0 0 0 / .5); }
+.fl-signal span[data-on='true'] { background: var(--arc-lime); box-shadow: 0 0 8px rgb(182 242 58 / .6); }
+
+/* Your robot on its pedestal. */
+.fl-bench__stage { display: grid; justify-items: center; }
+.fl-bench__robot { inline-size: min(100%, 220px); block-size: auto; margin-block-end: -10%; position: relative; z-index: 1; }
+.fl-pedestal { inline-size: min(100%, 240px); block-size: auto; }
+.fl-robot { display: block; overflow: visible; }
+
+/* Check bar: sticky at the bottom on phones, so Check is always in reach. */
+.fl__check {
+  position: sticky; inset-block-end: 0; z-index: 5;
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 4px var(--space-12);
+  margin-inline: calc(-1 * var(--space-8)); padding: var(--space-12) var(--space-8);
+  border-block-start: 1px solid var(--arc-border); background: rgb(7 17 27 / .94);
+  -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px);
+}
+.fl-result { color: var(--arc-text-2); font-size: 14px; }
+.fl-result strong { color: var(--arc-text-accent); font: 700 20px/28px var(--font-latin); }
+.fl-check-button { min-inline-size: 140px; }
+.fl-check__hint { grid-column: 1 / -1; color: var(--arc-text-2); font-size: 13px; }
+
+/* Mascot coach */
+.fl-coach { display: grid; grid-template-columns: 64px minmax(0, 1fr); align-items: center; gap: var(--space-12); }
+.fl-coach__mascot { inline-size: 64px; }
+.fl-coach__talk { display: grid; gap: var(--space-8); min-inline-size: 0; }
+.fl-coach__bubble { min-block-size: calc(2 * 22px + 16px); padding: 8px 12px; border: 1px solid var(--arc-border-strong); border-radius: 14px; background: var(--arc-surface-chip); color: var(--arc-text); font-size: 14px; line-height: 22px; }
+.fl-coach__targets { display: flex; flex-wrap: wrap; gap: var(--space-8); margin: 0; }
+.fl-coach__targets div { display: flex; align-items: baseline; gap: 6px; padding: 2px 10px; border: 1px solid var(--arc-border); border-radius: var(--arc-radius-pill); background: var(--arc-surface-inset); font-size: 13px; }
+.fl-coach__targets dt { color: var(--arc-text-3); }
+.fl-coach__targets dd { margin: 0; color: var(--arc-text); font: 700 14px/22px var(--font-latin); }
+.fl-coach__art-note { justify-self: start; max-inline-size: 100%; white-space: normal; }
+
+/* Option rows: radio groups of picture buttons, at least 48 px each. */
+.fl__rows { display: grid; gap: var(--space-8); }
+.fl-row { display: grid; gap: 6px; padding: var(--space-8); border: 1px solid var(--arc-border); border-radius: var(--arc-radius-tile); background: var(--arc-surface-inset); }
+.fl-row__name { font: 700 14.5px/22px var(--font-arabic); }
+.fl-check__combo { color: var(--arc-text-2); font-size: 12px; line-height: 18px; }
+.arcade[lang='en'] .fl-row__name { font-family: var(--font-latin); }
+.fl-row__options { display: grid; grid-template-columns: repeat(var(--count), minmax(0, 1fr)); gap: 6px; }
+.fl-option {
+  position: relative; display: grid; justify-items: center; align-content: start; gap: 2px;
+  min-inline-size: 48px; min-block-size: 64px; padding: 6px 2px 4px;
+  border: 1.5px solid var(--arc-border); border-radius: 12px; background: var(--arc-surface-chip);
+  color: var(--arc-text-2); cursor: pointer; touch-action: manipulation;
+  transition: border-color var(--arc-fast) ease, background-color var(--arc-fast) ease;
+}
+.fl-option[aria-pressed='true'] { border-color: var(--arc-lime); background: rgb(182 242 58 / .08); color: var(--arc-text); box-shadow: 0 0 0 1px rgb(182 242 58 / .35); }
+.fl-option[aria-disabled='true'] { cursor: default; }
+.fl-option:focus-visible { outline: 3px solid var(--color-border-focus); outline-offset: 2px; }
+/* Icons are crops of the full robot drawing (e.g. one ear of two), so anything outside the crop is clipped. */
+.fl-icon { inline-size: 100%; max-inline-size: 52px; block-size: 34px; overflow: hidden; }
+.fl-icon--chassis, .fl-icon--antenna { block-size: 30px; }
+.fl-option__name { font-size: 11px; line-height: 14px; text-align: center; overflow-wrap: anywhere; }
+@media (hover: hover) and (pointer: fine) {
+  .fl-option:not([aria-disabled='true']):hover { border-color: var(--arc-green); }
+}
+
+/* Check history (newest first) */
+.fl-history__empty { color: var(--arc-text-3); font-size: 14px; }
+.fl-history__list { display: grid; gap: var(--space-8); margin: 0; padding: 0; list-style: none; }
+.fl-check { display: grid; grid-template-columns: 52px minmax(0, 1fr); align-items: center; gap: var(--space-12); padding: 6px var(--space-8); border: 1px solid var(--arc-border); border-radius: var(--arc-radius-chip); background: var(--arc-surface-inset); }
+.fl-check__robot { inline-size: 52px; block-size: auto; }
+.fl-check__robot .fl-part { animation: none !important; }
+.fl-check__text { display: grid; gap: 2px; min-inline-size: 0; }
+.fl-check__title { display: flex; justify-content: space-between; gap: var(--space-8); color: var(--arc-text-2); font-size: 13.5px; font-weight: 600; }
+.fl-check__title strong { color: var(--arc-text); font: 700 15px/20px var(--font-latin); }
+.fl-check__delta { color: var(--arc-text-2); font-size: 12.5px; line-height: 18px; }
+.fl-check[data-delta='1'] .fl-check__delta > span:first-child { color: var(--arc-text-accent); }
+.fl-check[data-delta='-1'] .fl-check__delta > span:first-child { color: var(--arc-danger); }
+.fl-check__changed { color: var(--arc-text-3); }
+
+.fl__done { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-12); padding: var(--space-12) var(--space-16); border: 1px solid var(--arc-border-brand); border-radius: var(--arc-radius-tile); background: var(--arc-surface-chip); }
+.fl__done p { display: flex; align-items: center; gap: var(--space-8); color: var(--arc-text-accent); font-weight: 700; }
+
+/* Motion (approved style): a part pops in when changed, the scan line sweeps once per check. */
+@media (prefers-reduced-motion: no-preference) {
+  .arcade[data-motion='full'] .fl-bench__robot .fl-part { transform-box: fill-box; transform-origin: center; animation: fl-pop 260ms cubic-bezier(.22, 1, .36, 1); }
+  .arcade[data-motion='full'] .fl-scanner__frame:not([data-scan='0']) .scanline { animation: fl-scan 900ms ease-in-out both; }
+  .arcade[data-motion='full'] .fl[data-won='true'] .fl-scanner__art { animation: fl-reveal 700ms ease-out both; }
+  .arcade[data-motion='full'] .fl-results[open] .arc-star--earned { animation: pairs-pop 420ms both; }
+  .arcade[data-motion='full'] .fl-results[open] .arc-star--earned:nth-child(2) { animation-delay: 140ms; }
+  .arcade[data-motion='full'] .fl-results[open] .arc-star--earned:nth-child(3) { animation-delay: 280ms; }
+}
+@keyframes fl-pop { from { transform: scale(.86); opacity: .4; } to { transform: scale(1); opacity: 1; } }
+@keyframes fl-scan { 0% { transform: translateY(-80px); } 50% { transform: translateY(100px); } 100% { transform: translateY(0); } }
+@keyframes fl-reveal { from { filter: brightness(1.8) saturate(.2); } to { filter: none; } }
+
+/* Results */
+.fl-results { text-align: center; }
+.fl-results .arc-dialog__panel { justify-items: center; }
+.fl-results__title { font-size: 24px; line-height: 34px; }
+.fl-results__robot { inline-size: 120px; }
+.fl-results__stars { gap: 8px; }
+.fl-results__stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-8); inline-size: 100%; margin: 0; }
+.fl-results__stats div { display: grid; gap: 4px; justify-items: center; padding: var(--space-12) var(--space-8); border: 1px solid var(--arc-border); border-radius: var(--arc-radius-tile); background: var(--arc-surface-inset); }
+.fl-results__stats dt { color: var(--arc-text-3); font-size: 13px; }
+.fl-results__stats dd { display: grid; justify-items: center; gap: 6px; min-inline-size: 0; margin: 0; font: 700 20px/28px var(--font-latin); }
+.fl-results__stats .arc-badge { max-inline-size: 100%; padding-inline: 8px; white-space: normal; text-align: center; font-size: 11.5px; line-height: 16px; }
+.fl-results__unlock { padding: var(--space-8) var(--space-16); border: 1px solid var(--arc-border-brand); border-radius: var(--arc-radius-pill); color: var(--arc-text-accent); font-weight: 700; }
+.fl-results__unsaved { color: var(--arc-danger); }
+.fl-results__actions { justify-content: center; }
+
+/* ── Larger screens ─────────────────────────────────────────────────────── */
+@media (min-width: 768px) {
+  .fl { padding-block-start: var(--space-16); }
+  .fl-hud { grid-template-columns: auto auto minmax(0, 1fr) auto; grid-template-areas: 'back title stats controls'; }
+  .fl-hud__title { font-size: 20px; }
+  .fl-hud__stats { display: flex; justify-self: end; }
+  .fl-hud__stats div { min-inline-size: 92px; }
+  .fl-coach { grid-template-columns: 88px minmax(0, 1fr); }
+  .fl-coach__mascot { inline-size: 88px; }
+  .fl-option { min-block-size: 76px; }
+  .fl-icon { block-size: 42px; }
+  .fl-option__name { font-size: 12px; }
+  .fl-history__list { grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); }
+}
+@media (min-width: 1024px) {
+  .fl { padding-block-end: var(--space-32); }
+  .fl__lab {
+    grid-template-columns: 240px 260px minmax(0, 1fr);
+    grid-template-areas: 'scanner bench parts' 'coach check parts' 'history history history';
+    align-items: start;
+  }
+  .fl__check { position: static; grid-template-columns: 1fr; justify-items: center; margin: 0; padding: var(--space-12); border: 1px solid var(--arc-border); border-radius: 20px; background: var(--arc-surface-card); -webkit-backdrop-filter: none; backdrop-filter: none; text-align: center; }
+  .fl-check-button { inline-size: 100%; }
+  .fl-coach { grid-template-columns: 1fr; justify-items: center; gap: var(--space-8); padding: var(--space-12); border: 1px solid var(--arc-border); border-radius: 20px; background: var(--arc-key-light), var(--arc-surface-card); }
+  .fl-coach__mascot { inline-size: 110px; }
+  .fl-coach__talk { inline-size: 100%; }
+}
+
+/* ── Server scanner states (D12): connecting, problems, the 60-check limit ── */
+.fl-status {
+  display: grid; justify-items: center; gap: var(--space-12); margin-block: var(--space-24); padding: var(--space-24) var(--space-16);
+  border: 1px solid var(--arc-border); border-radius: 20px; background: var(--arc-surface-card); text-align: center;
+}
+.fl-status__text { max-inline-size: 46ch; color: var(--arc-text); font-size: 15px; line-height: 24px; }
+.fl-check__problem { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-8) var(--space-12); }
+.fl-check__problem p { display: flex; align-items: flex-start; gap: 6px; color: var(--arc-text); font-size: 13.5px; line-height: 20px; }
+
+/* ── Notes (D11a, D11a-1): a labelled toggle outside the options; ✕ / ✓ glyphs, never colour alone ── */
+.fl__parts-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-8); }
+.fl-notes-toggle {
+  display: inline-flex; align-items: center; gap: var(--space-8); min-block-size: 44px; padding: 6px 14px;
+  border: 1.5px solid var(--arc-border-strong); border-radius: var(--arc-radius-pill); background: var(--arc-surface-chip);
+  color: var(--arc-text); font: 700 14px/20px inherit; cursor: pointer; touch-action: manipulation;
+}
+.fl-notes-toggle__marks { color: var(--arc-text-2); font-family: var(--font-latin); letter-spacing: 0; }
+.fl-notes-toggle[aria-pressed='true'] { border-color: var(--arc-lime); background: rgb(182 242 58 / .1); }
+.fl-notes-toggle[aria-pressed='true'] .fl-notes-toggle__marks { color: var(--arc-lime); }
+.fl-notes-toggle:focus-visible { outline: 3px solid var(--color-border-focus); outline-offset: 2px; }
+.fl-notes-toggle:disabled { opacity: .55; cursor: default; }
+.fl-row[data-notes] .fl-option { border-style: dashed; }
+.fl-option__note {
+  position: absolute; inset-block-start: -7px; inset-inline-end: -5px; display: grid; place-items: center;
+  inline-size: 22px; block-size: 22px; border-radius: 50%; border: 1.5px solid var(--arc-border-strong);
+  background: var(--arc-surface-card); color: var(--arc-text); font: 800 13px/1 var(--font-latin); pointer-events: none;
+}
+.fl-option[data-note='check'] .fl-option__note { border-color: var(--arc-lime); color: var(--arc-lime); }
+.fl-option[data-note='x'] :is(.fl-icon, .fl-option__name) { opacity: .5; }
+
+/* The parts and the lab notebook: one column on short landscape screens (below); elsewhere the
+   wrapper adds nothing, so the layouts above apply unchanged. */
+.fl__side { display: contents; }
+
+/*
+  Phones held sideways (short landscape screens, e.g. 568 × 320 to 844 × 390): the lab fills the
+  screen with no page scroll. The site header is hidden during the round (as in Robo Pairs and Robo
+  Factory) and the HUD is one row. The hidden robot and your robot stand side by side, sized by the
+  height left, with Check and the guide under them, so Check never scrolls away. The parts and the
+  lab notebook form one column at the inline end; it scrolls by itself only when a level has more
+  parts than fit (Engineer, Expert on the smallest phones). Every button stays at least 44 × 44 px.
+*/
+@media (orientation: landscape) and (max-height: 599.98px) {
+  html.rt-facelab-round .navbar { display: none; }
+  html.rt-facelab-round .arcade__notices { padding-block-start: 0; }
+  html.rt-facelab-round .arcade { padding-block-end: 0; }
+  /* The parts column is never narrower than a row of 44 px options (3, 4 or 5 a part). */
+  .fl { --fl-side-min: 232px; }
+  .fl[data-level='engineer'] { --fl-side-min: 280px; }
+  .fl[data-level='expert'] { --fl-side-min: 328px; }
+  .fl.container {
+    display: grid; grid-template-rows: auto minmax(0, 1fr) auto; gap: 6px;
+    box-sizing: border-box; inline-size: 100%; max-inline-size: none; margin-inline: 0; block-size: 100vh; block-size: 100dvh;
+    padding-block: max(4px, env(safe-area-inset-top)) max(4px, env(safe-area-inset-bottom));
+    padding-inline: max(8px, env(safe-area-inset-left)) max(8px, env(safe-area-inset-right));
+  }
+
+  /* HUD in one row: Back, the title, the counts, Sound and Pause */
+  .fl-hud { grid-template-columns: auto auto minmax(0, 1fr) auto; grid-template-areas: 'back title stats controls'; gap: 6px; }
+  .fl-hud__title { flex-wrap: nowrap; gap: 6px; font-size: 15px; line-height: 20px; white-space: nowrap; }
+  .fl-hud__level { font-size: 12.5px; }
+  .fl-hud__stats { display: flex; justify-self: end; gap: 4px; }
+  .fl-hud__stats div { flex-direction: column; align-items: center; justify-content: center; gap: 0; min-block-size: 36px; min-inline-size: 0; padding: 2px 8px; }
+  .fl-hud__stats dt { font-size: 9.5px; line-height: 11px; white-space: nowrap; }
+  .fl-hud__stats dd { font-size: 13px; line-height: 16px; }
+  .fl-hud__controls { gap: 4px; }
+  .fl-hud .arc-button { inline-size: 44px; block-size: 44px; min-block-size: 44px; }
+
+  /* The lab: robots, Check and the guide at the inline start; the parts column at the inline end */
+  .fl__lab {
+    min-block-size: 0; gap: 6px 8px;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(var(--fl-side-min), 2fr);
+    grid-template-rows: minmax(0, 1fr) auto auto;
+    grid-template-areas: 'scanner bench side' 'check check side' 'coach coach side';
+  }
+  .fl__scanner, .fl__bench { display: flex; flex-direction: column; align-items: center; min-block-size: 0; padding: 6px; gap: 4px; border-radius: 16px; }
+  .fl__label { font-size: 12px; line-height: 16px; }
+  .fl-scanner__frame { flex: 1 1 0; min-block-size: 0; max-inline-size: 100%; aspect-ratio: 260 / 280; }
+  .fl-scanner__mark { font-size: 28px; }
+  .fl-signal { gap: 4px; }
+  .fl-signal span { inline-size: 12px; block-size: 6px; }
+  .fl-bench__stage { flex: 1 1 0; min-block-size: 0; inline-size: 100%; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; container-type: size; }
+  .fl-bench__robot { inline-size: min(100%, 220px, 64cqh); }
+  .fl-pedestal { flex: none; inline-size: min(100%, 240px, 72cqh); }
+
+  /* Check: a slim bar under the robots, always on screen */
+  .fl__check {
+    position: static; margin: 0; padding-block: 4px; padding-inline: 10px 4px; gap: 2px 8px;
+    border: 1px solid var(--arc-border); border-radius: 14px; background: var(--arc-surface-card);
+    -webkit-backdrop-filter: none; backdrop-filter: none;
+  }
+  .fl-result { font-size: 12px; line-height: 16px; }
+  .fl-result strong { font-size: 16px; line-height: 20px; }
+  .fl-check-button { min-inline-size: 96px; min-block-size: 44px; block-size: 44px; padding-inline: 14px; }
+  .fl-check__hint, .fl-check__problem p { font-size: 11.5px; line-height: 15px; }
+
+  /* The guide: a small mascot and its bubble; the targets stay, the art note is hidden (as in Robo Pairs) */
+  .fl-coach { grid-template-columns: 36px minmax(0, 1fr); align-items: start; gap: 6px; }
+  .fl-coach__mascot { inline-size: 36px; }
+  .fl-coach__talk { gap: 4px; }
+  .fl-coach__bubble { min-block-size: 0; padding: 3px 8px; border-radius: 10px; font-size: 12px; line-height: 16px; }
+  .fl-coach__targets { gap: 4px; }
+  .fl-coach__targets div { padding: 0 8px; font-size: 11px; }
+  .fl-coach__targets dd { font-size: 12px; line-height: 18px; }
+  .fl-coach__art-note { display: none; }
+
+  /* The parts and the notebook: one column that scrolls by itself when needed */
+  .fl__side { grid-area: side; display: grid; align-content: start; gap: 6px; min-block-size: 0; overflow-y: auto; overscroll-behavior: contain; }
+  .fl__side > * { grid-area: auto; }
+  .fl__parts, .fl__history { padding: 6px; gap: 6px; border-radius: 16px; }
+  .fl__parts-head { flex-wrap: nowrap; gap: 6px; }
+  .fl__section-title { font-size: 14px; line-height: 18px; }
+  .fl-notes-toggle { flex: none; min-block-size: 44px; padding: 4px 10px; font-size: 13px; gap: 6px; }
+  .fl__hint { font-size: 11.5px; line-height: 15px; }
+  .fl__rows { gap: 4px; }
+  .fl-row { grid-template-columns: 58px auto; align-items: center; gap: 6px; padding: 2px 6px; }
+  .fl-row__name { font-size: 12.5px; line-height: 16px; }
+  .fl-row__options { grid-template-columns: repeat(var(--count), minmax(44px, 1fr)); gap: 4px; }
+  .fl-option { min-inline-size: 44px; min-block-size: 44px; padding: 3px 2px 2px; gap: 1px; }
+  .fl-icon { max-inline-size: 40px; block-size: 24px; }
+  .fl-icon--chassis, .fl-icon--antenna { block-size: 22px; }
+  .fl-option__name { font-size: 10.5px; line-height: 12px; overflow-wrap: normal; }
+  .fl-history__list { grid-template-columns: minmax(0, 1fr); gap: 4px; }
+  .fl-check { grid-template-columns: 40px minmax(0, 1fr); gap: 8px; padding: 4px 6px; }
+  .fl-check__robot { inline-size: 40px; }
+  .fl__done { padding-block: 4px; padding-inline: 12px 4px; }
+}
+/* The shortest phones (320 px tall): the robots get the panels' full height; the panel names stay
+   as headings for screen readers. */
+@media (orientation: landscape) and (max-height: 339.98px) {
+  .fl__scanner, .fl__bench { padding: 4px; }
+  .fl__scanner > .fl__label, .fl__bench > .fl__label { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  /* The guide's bubble takes the full width (its small mascot is hidden here, as in Robo Pairs). */
+  .fl-coach { grid-template-columns: minmax(0, 1fr); }
+  .fl-coach__mascot { display: none; }
+  .fl-coach__bubble { font-size: 11.5px; line-height: 15px; }
+}
+
+/* Master and Legend have 6–7 options per part: on narrow phones they wrap onto two lines. */
+@media (max-width: 520px) {
+  .fl-row__options[data-many] { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}

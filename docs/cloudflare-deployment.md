@@ -114,7 +114,7 @@ npm run deploy -- --prebuilt --secrets-file worker.secrets.json
 إعدادات إضافية:
 
 - Build variables: `HYPERDRIVE_ID`, `CORS_ORIGINS`, `SUPABASE_URL`، وتحتاجها مرحلة النشر أيضًا لفحص الإعدادات. `WORKERS_PAID_PLAN` يفعّل حد CPU المخصص للخطة المدفوعة؛ `ENABLE_IMAGE_UPLOADS` يفعّل اشتراط سر تخزين الصور. كلاهما `false` افتراضيًا في المعاينة.
-- Runtime secrets: `AUTH_TOKEN_SECRET` مطلوب دائمًا، و`SUPABASE_SECRET_KEY` مطلوب عند `ENABLE_IMAGE_UPLOADS=true`. أضفهما إلى إعدادات Worker؛ لا تضعهما في متغيرات Vite أو Git. عند غياب إعداد التخزين يرفض API رفع الصور برسالة آمنة.
+- Runtime secrets: `AUTH_TOKEN_SECRET` مطلوب دائمًا، و`SUPABASE_SECRET_KEY` مطلوب عند `ENABLE_IMAGE_UPLOADS=true`، و`ARCADE_SESSION_SECRET` (عشوائي، 32 بايت على الأقل) مطلوب عند `ENABLE_FACE_LAB=true` لتعمل لعبة مختبر الوجوه؛ بدونه ترد اللعبة وحدها بـ503 ويعمل باقي الـAPI. مختبر الوجوه يحتاج أيضًا تنفيذ `backend/database/createArcadeFaceLabOwner.sql` ثم الـmigrations 013 و017 على قاعدة البيانات (يتطلب موافقة مستقلة). أضف الأسرار إلى إعدادات Worker؛ لا تضعهما في متغيرات Vite أو Git. عند غياب إعداد التخزين يرفض API رفع الصور برسالة آمنة.
 - مصادقة CI: تأكد من توفر `CLOUDFLARE_API_TOKEN` بصلاحيات النشر المطلوبة و`CLOUDFLARE_ACCOUNT_ID` للحساب الصحيح. استخدم أسرار البناء الآمنة عند الحاجة؛ لا تضع قيمة التوكن في الكود. أسرار تشغيل Worker تختلف عن أسرار عملية البناء.
 
 إنشاء Worker لأول مرة دون أسرار يجعله يعرض خطأ API آمنًا حتى تضيف الأسرار وتعيد نشره. اربط الأسرار قبل فتح الموقع للجمهور. احتفظ باسم Worker `robotactic` أو عدّله في ملف إعداد Cloudflare قبل أول نشر.

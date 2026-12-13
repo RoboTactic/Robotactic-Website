@@ -1,0 +1,25 @@
+/* Mobile first: stacked card (art on top). 640–1023: art beside the text. ≥ 1024: three columns, stacked. */
+.arc-card {
+  display: grid; grid-template-rows: auto 1fr; block-size: 100%; overflow: hidden;
+  border: 1px solid var(--arc-border); border-radius: var(--arc-radius-card);
+  background: var(--arc-key-light), var(--arc-surface-card);
+  box-shadow: var(--arc-rim), var(--arc-shadow-2);
+}
+.arc-card__art { border-block-end: 1px solid var(--arc-border); }
+.arc-card__body { display: flex; flex-direction: column; gap: var(--space-12); padding: var(--space-16) var(--space-20) var(--space-20); }
+.arc-card__head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-8) var(--space-12); }
+.arc-card__title { font: 700 20px/30px var(--font-arabic); }
+.arcade[lang='en'] .arc-card__title { font-family: var(--font-latin); }
+.arc-card__summary { color: var(--arc-text-2); font-size: 15px; line-height: 26px; }
+.arc-card__levels { display: flex; flex-wrap: wrap; gap: var(--space-8); }
+/* margin-block-start: auto keeps every card's action on the same line when cards share a row */
+.arc-card__foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-12); margin-block-start: auto; padding-block-start: var(--space-4); }
+.arc-card__stars { display: inline-flex; align-items: center; gap: 6px; color: var(--arc-text-2); font: 600 14px/22px var(--font-latin); }
+
+@media (min-width: 640px) and (max-width: 1023.98px) {
+  .arc-card { grid-template-rows: none; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); }
+  .arc-card__art { display: grid; align-items: center; border-block-end: 0; border-inline-end: 1px solid var(--arc-border); }
+}
+@media (min-width: 1024px) {
+  .arc-card__body { padding: var(--space-20) var(--space-24) var(--space-24); }
+}

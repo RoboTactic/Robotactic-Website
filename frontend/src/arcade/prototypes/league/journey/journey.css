@@ -1,0 +1,246 @@
+/* ─────────────────────────────────────────────────────────────────────────────
+   PROTOTYPE · Championship player journey (/arcade/league-journey, dev server only)
+   The screens reuse the holographic leaderboard (tournament.css) and the Arcade tokens; this file only
+   lays out the journey page, the frames and the new pieces (invitation, registration, success, round
+   start, result, own status, linking). Approved rules are lime tags; open decisions are amber tags with
+   the word "Open", so the two never differ by colour alone. Logical properties throughout.
+   ───────────────────────────────────────────────────────────────────────────── */
+
+.jr { display: grid; gap: var(--space-32); padding-block: var(--space-20) var(--space-64); }
+.jr :is(h1, h2, h3, h4, p) { margin: 0; }
+.jr-head { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: start; gap: var(--space-8) var(--space-12); }
+.jr-head > .arc-badge, .jr-head > [class*='badge'] { grid-column: 2; justify-self: start; }
+.jr-head__title { font: 700 26px/36px var(--font-arabic); }
+.arcade[lang='en'] :is(.jr-head__title, .jr-screen__title, .jr-open__title) { font-family: var(--font-latin); }
+.jr-head__lede { max-inline-size: 64ch; color: var(--arc-text-2); font-size: 15px; line-height: 24px; }
+
+/* Rule tags */
+.jr-rule {
+  display: inline-flex; align-items: center; padding: 0 8px; border-radius: var(--arc-radius-pill);
+  border: 1px solid rgb(182 242 58 / .55); color: var(--arc-lime); font: 700 11.5px/20px var(--font-latin); white-space: nowrap;
+}
+.jr-rule[data-open] { border-style: dashed; border-color: rgb(242 193 78 / .7); color: var(--arc-dev); font-family: var(--font-arabic); }
+.arcade[lang='en'] .jr-rule[data-open] { font-family: var(--font-latin); }
+
+/* Journey diagram */
+.jr-diagram { display: grid; gap: var(--space-12); margin: 0; padding: var(--space-16); border: 1px solid rgb(49 217 242 / .26); border-radius: var(--arc-radius-card); background: rgb(4 9 13 / .72); }
+.jr-diagram__title { color: var(--holo-cyan, #31D9F2); font-weight: 700; font-size: 13px; }
+.jr-diagram__flow { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; counter-reset: none; }
+.jr-diagram__flow a, .jr-diagram__branches a { color: inherit; text-decoration: none; }
+.jr-diagram__flow a {
+  position: relative; display: flex; align-items: center; gap: 10px; min-block-size: 44px; padding: 6px 12px;
+  border: 1px solid rgb(182 242 58 / .35); border-radius: 14px; background: rgb(182 242 58 / .05); font-size: 14px; font-weight: 600;
+}
+.jr-diagram__flow b { display: grid; place-items: center; flex: none; inline-size: 26px; block-size: 26px; border-radius: 50%; background: var(--arc-lime); color: var(--arc-navy); font: 800 13px/1 var(--font-latin); }
+.jr-diagram__flow li:not(:last-child) a::after { content: '↓'; position: absolute; inset-block-end: -15px; inset-inline-start: 22px; color: var(--arc-text-3); font-size: 13px; }
+.jr-diagram__branches { display: grid; gap: 6px; }
+.jr-diagram__branches a { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; min-block-size: 40px; padding: 6px 12px; border: 1px dashed rgb(49 217 242 / .4); border-radius: 12px; color: var(--arc-text-2); font-size: 13px; }
+.jr-diagram__branches i { color: var(--arc-text-3); font-style: normal; }
+.jr-diagram a:focus-visible { outline: 2px solid var(--color-border-focus); outline-offset: 2px; }
+
+/* Screen frames */
+.jr-screen { display: grid; gap: var(--space-16); scroll-margin-block-start: 80px; }
+.jr-screen__head { display: grid; gap: 4px; }
+.jr-screen__step { color: var(--arc-lime); font-size: 13px; font-weight: 700; }
+.jr-screen__title { font: 700 21px/30px var(--font-arabic); }
+.jr-screen__purpose { max-inline-size: 72ch; color: var(--arc-text-2); font-size: 14.5px; line-height: 23px; }
+.jr-screen__rules { display: flex; flex-wrap: wrap; gap: 6px; margin-block-start: 4px; }
+.jr-grid { display: grid; gap: var(--space-16); align-items: start; }
+.jr-state { display: grid; gap: 8px; margin: 0; min-inline-size: 0; }
+.jr-state > figcaption { color: var(--arc-text-3); font-size: 12.5px; font-weight: 700; }
+.jr-state--wide { margin-block-start: var(--space-16); }
+
+/* The holographic screen, inline: the dialog's surface without the dialog */
+.jr-shell {
+  position: relative; inline-size: 100%; max-inline-size: 1000px; margin-inline: auto;
+  border: 1px solid rgb(49 217 242 / .3); border-radius: 28px; color: var(--arc-text);
+  background:
+    radial-gradient(90% 55% at 50% -14%, rgb(49 217 242 / .16), transparent 62%),
+    radial-gradient(70% 40% at 50% 112%, rgb(182 242 58 / .09), transparent 70%),
+    rgb(4 9 13 / .94);
+  box-shadow: 0 0 0 1px rgb(182 242 58 / .07), 0 0 50px -18px rgb(49 217 242 / .45), inset 0 1px 0 rgb(255 255 255 / .08);
+}
+.jr-shell[data-compact] { max-inline-size: 460px; }
+/* Inside a step (registration, success, own status) the screen keeps a short header: emblem, name, close. */
+.jr-shell[data-compact] .holo-screen__kicker, .jr-shell[data-compact] .holo-screen__meta { display: none; }
+.jr-shell[data-compact] .holo-screen__title { font-size: 15px; line-height: 22px; }
+.jr-shell[data-compact] .holo-emblem { inline-size: 36px; block-size: 36px; }
+.jr-close { display: grid; place-items: center; inline-size: 44px; block-size: 44px; border-radius: 50%; color: var(--arc-text-2); background: rgb(255 255 255 / .05); }
+.holo-live[data-final] { border-color: rgb(242 201 76 / .6); background: rgb(242 201 76 / .1); color: #F2C94C; }
+
+/* Step 1: the map, with the invitation on it. The map is a picture, so it is placed with physical
+   left/top percentages from worldGeometry.js and never mirrors (like the real World Map). */
+.jr-map { position: relative; overflow: hidden; aspect-ratio: 1440 / 920; inline-size: 100%; border-radius: var(--arc-radius-card); border: 1px solid var(--arc-border); background: linear-gradient(#071019, #0D2A2A); }
+.jr-map__ground { position: absolute; inset: 0; inline-size: 100%; block-size: 100%; }
+.jr-map__bld { position: absolute; block-size: auto; }
+.jr-map__mascot { position: absolute; direction: ltr; }
+.jr-map__bubble {
+  position: absolute; max-inline-size: 22%; margin: 0; padding: 8px 12px; border-radius: 14px; translate: 0 -100%;
+  background: #F4F8F6; color: #0A141D; font-size: clamp(11px, 1.05vw, 14px); font-weight: 700; line-height: 1.45;
+}
+.jr-map__beacon { position: absolute; translate: -50% -72%; display: grid; justify-items: center; gap: 4px; }
+.jr-map__join { padding: 2px 10px; border-radius: var(--arc-radius-pill); background: var(--arc-lime); color: var(--arc-navy); font-weight: 800; font-size: 12.5px; white-space: nowrap; box-shadow: 0 0 18px rgb(182 242 58 / .6); }
+.jr-map__banner {
+  position: absolute; top: 3%; left: 50%; translate: -50% 0; inline-size: max-content; max-inline-size: 92%;
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 4px 10px; padding: 6px 14px;
+  border: 1px solid rgb(182 242 58 / .5); border-radius: var(--arc-radius-pill); background: rgb(4 9 13 / .86); font-size: 13px;
+}
+.jr-map__banner span:last-child { color: var(--arc-text-2); }
+
+/* Steps 2–4: the invitation */
+.jr-invite { display: grid; gap: 10px; padding: 16px; border: 1px solid rgb(182 242 58 / .45); border-radius: 20px; background: radial-gradient(100% 120% at 100% 0%, rgb(182 242 58 / .12), transparent 60%), rgb(255 255 255 / .03); }
+.jr-invite__kicker { color: var(--arc-lime); font-size: 12.5px; font-weight: 700; }
+.jr-invite__title { font: 700 19px/28px var(--font-arabic); }
+.arcade[lang='en'] :is(.jr-invite__title, .jr-join__title, .jr-success__title, .jr-round__title, .jr-result__title) { font-family: var(--font-latin); }
+.jr-invite__facts { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.jr-invite__facts li { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 8px; align-items: start; color: var(--arc-text-2); font-size: 14px; line-height: 22px; }
+.jr-invite__facts svg { color: var(--arc-lime); margin-block-start: 2px; }
+.jr-invite__actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
+.jr-invite__later { color: var(--arc-text-3); font-size: 13px; }
+
+/* Step 5: registration */
+.jr-join { display: grid; gap: 10px; }
+.jr-join__title { font: 700 20px/28px var(--font-arabic); }
+.jr-join__why { color: var(--arc-text-2); font-size: 14px; line-height: 22px; }
+.jr-join__label { font-weight: 700; font-size: 14px; }
+.jr-join__input {
+  min-block-size: 48px; padding-inline: 14px; border: 1.5px solid rgb(49 217 242 / .45); border-radius: 14px;
+  background: rgb(4 9 13 / .9); color: var(--arc-text); font: 600 16px/22px var(--font-arabic);
+}
+.arcade[lang='en'] .jr-join__input { font-family: var(--font-latin); }
+.jr-join__input:focus-visible { outline: 2px solid var(--color-border-focus); outline-offset: 2px; }
+.jr-join__input[aria-invalid] { border-color: var(--arc-danger-border); }
+.jr-join__rules { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; font-size: 13px; line-height: 20px; color: var(--arc-text-2); }
+.jr-join__rules li { display: flex; gap: 8px; }
+.jr-join__rules li span { inline-size: 1em; text-align: center; font-weight: 800; }
+.jr-join__rules li[data-ok='true'] span { color: var(--arc-lime); }
+.jr-join__rules li[data-ok='false'] { color: var(--arc-danger); }
+.jr-join__msg { min-block-size: 22px; padding: 6px 12px; border-radius: 12px; background: rgb(255 255 255 / .04); color: var(--arc-text-2); font-size: 13.5px; font-weight: 600; line-height: 20px; }
+.jr-join__msg[data-status='available'] { background: rgb(182 242 58 / .1); color: var(--arc-lime); }
+.jr-join__msg[data-status='taken'], .jr-join__msg[data-status='invalid'] { background: rgb(217 84 77 / .12); color: var(--arc-danger); }
+.jr-join__confirm { justify-self: stretch; }
+.jr-join__note { color: var(--arc-text-3); font-size: 12.5px; line-height: 18px; }
+
+/* Step 6: success and the recovery code */
+.jr-success { display: grid; justify-items: center; gap: 10px; text-align: center; }
+.jr-success__mark { display: grid; place-items: center; inline-size: 52px; block-size: 52px; border-radius: 50%; background: var(--arc-lime); color: var(--arc-navy); box-shadow: 0 0 24px rgb(182 242 58 / .55); }
+.jr-success__title { font: 700 19px/28px var(--font-arabic); }
+.jr-code { display: grid; gap: 6px; inline-size: 100%; padding: 14px; border: 1.5px dashed rgb(242 193 78 / .7); border-radius: 16px; background: rgb(242 193 78 / .06); text-align: start; }
+.jr-code__label { color: var(--arc-dev); font-weight: 800; font-size: 13px; }
+.jr-code__value { margin: 0; color: var(--arc-text); font: 800 22px/30px var(--font-latin); letter-spacing: .08em; text-align: center; }
+.jr-code__why { color: var(--arc-text-2); font-size: 13px; line-height: 20px; }
+.jr-code__actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+.jr-code__saved { display: inline-flex; align-items: center; gap: 8px; min-block-size: 44px; font-weight: 700; font-size: 14px; cursor: pointer; }
+.jr-code__saved input { inline-size: 20px; block-size: 20px; accent-color: var(--arc-lime); }
+.jr-success__next { justify-self: start; font-weight: 700; font-size: 14px; }
+.jr-pick { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; inline-size: 100%; }
+.jr-pick__game { display: grid; justify-items: center; gap: 2px; padding: 6px 4px; border: 1px solid rgb(182 242 58 / .45); border-radius: 14px; font-size: 12px; font-weight: 600; }
+.jr-pick__game img { inline-size: 48px; block-size: auto; }
+.jr-pick__game[data-disabled] { border-color: var(--arc-border); opacity: .45; }
+.jr-success__hint { color: var(--arc-text-3); font-size: 12.5px; }
+
+/* Step 7: starting a championship round */
+.jr-round { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 12px 16px; max-inline-size: 760px; padding: 16px; border: 1px solid rgb(182 242 58 / .5); border-radius: var(--arc-radius-card); background: radial-gradient(90% 120% at 0% 0%, rgb(182 242 58 / .1), transparent 60%), var(--arc-surface-card); }
+.jr-round__kicker { color: var(--arc-text-2); font-size: 13px; }
+.jr-round__title { font: 700 19px/28px var(--font-arabic); }
+.jr-round__facts { display: grid; gap: 2px; margin: 4px 0 0; padding-inline-start: 1.2em; color: var(--arc-text-2); font-size: 13.5px; line-height: 21px; }
+.jr-round__actions { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 8px; }
+
+/* Step 8: the result of a round */
+.jr-dialog { padding: 16px; border: 1px solid var(--arc-border-strong); border-radius: var(--arc-radius-card); background: var(--arc-key-light), var(--arc-surface-dialog); box-shadow: var(--arc-rim), 0 24px 48px -20px rgb(0 0 0 / .8); }
+.jr-result { display: grid; gap: 10px; text-align: center; }
+.jr-result__title { font: 700 19px/28px var(--font-arabic); }
+.jr-result__points { display: grid; justify-items: center; margin: 0; }
+.jr-result__points strong { color: #31D9F2; font: 800 38px/46px var(--font-latin); text-shadow: 0 0 18px rgb(49 217 242 / .35); }
+.jr-result__points span { color: var(--arc-text-2); font-size: 13px; }
+.jr-result__facts { display: grid; gap: 6px; margin: 0; }
+.jr-result__facts div { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 2px 10px; padding: 8px 12px; border: 1px solid var(--arc-border); border-radius: var(--arc-radius-chip); background: var(--arc-surface-inset); text-align: start; }
+.jr-result__facts dt { color: var(--arc-text-2); font-size: 13px; }
+.jr-result__facts dd { display: inline-flex; flex-wrap: wrap; align-items: baseline; gap: 6px; margin: 0; font: 700 15px/22px var(--font-latin); }
+.jr-result__facts small { color: var(--arc-text-3); font: 600 12px/18px var(--font-arabic); }
+.arcade[lang='en'] .jr-result__facts small { font-family: var(--font-latin); }
+.jr-result__panel { display: grid; gap: 6px; padding: 10px 12px; border-radius: 14px; text-align: start; font-size: 13.5px; line-height: 21px; }
+.jr-result__panel[data-tone='update'] { border: 1px solid rgb(49 217 242 / .45); background: rgb(49 217 242 / .07); }
+.jr-result__panel[data-tone='info'] { border: 1px solid rgb(182 242 58 / .45); background: rgb(182 242 58 / .06); }
+.jr-result__panel p { display: flex; gap: 6px; align-items: flex-start; }
+.jr-result__actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+
+/* Step 9: the returning player's own status */
+.jr-me { display: grid; gap: 10px; padding: 14px; border: 1px solid rgb(49 217 242 / .45); border-radius: 18px; background: rgb(49 217 242 / .05); }
+.jr-me__id { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 4px 10px; }
+.jr-me__avatar { inline-size: 40px; block-size: 40px; }
+.jr-me__avatar > span { font-size: 16px; }
+.jr-me__nick { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-weight: 800; font-size: 16px; }
+.jr-me__sub { color: var(--arc-text-3); font-size: 12.5px; }
+.jr-me__rename { grid-column: 1 / -1; justify-self: start; padding: 0 10px; border: 1px dashed rgb(242 193 78 / .6); border-radius: var(--arc-radius-pill); color: var(--arc-dev); font-size: 12px; line-height: 24px; }
+.jr-me__games { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.jr-me__games li { display: grid; grid-template-columns: 44px minmax(0, 1fr) auto auto; align-items: center; gap: 8px; padding: 6px 10px; border: 1px solid var(--arc-border); border-radius: 12px; background: rgb(4 9 13 / .6); }
+.jr-me__games li[data-top] { border-color: rgb(182 242 58 / .55); }
+.jr-me__games img { inline-size: 44px; block-size: auto; }
+.jr-me__game { font-weight: 600; font-size: 13.5px; }
+.jr-me__rank { display: inline-flex; align-items: center; gap: 4px; font: 800 16px/22px var(--font-latin); }
+.jr-me__pts { color: var(--arc-text-2); font-size: 12.5px; white-space: nowrap; }
+.jr-me__line { padding: 8px 12px; border-radius: 12px; background: rgb(255 255 255 / .04); color: var(--arc-text-2); font-size: 13.5px; line-height: 21px; }
+.jr-me__line[data-top] { background: rgb(182 242 58 / .1); color: var(--arc-text); font-weight: 700; }
+.jr-me__actions { display: flex; flex-wrap: wrap; gap: 8px; }
+
+/* Identity: another device and linking */
+.jr-link { display: grid; gap: var(--space-16); }
+.jr-link__card { display: grid; gap: 8px; padding: 16px; border: 1px solid var(--arc-border); border-radius: var(--arc-radius-card); background: var(--arc-surface-card); color: var(--arc-text-2); font-size: 14px; line-height: 22px; }
+.jr-link__card h4 { color: var(--arc-text); font-size: 16px; }
+.jr-link__card ol { display: grid; gap: 8px; margin: 0; padding-inline-start: 1.3em; }
+.jr-link__card li { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
+.jr-link__warn { color: var(--arc-dev); font-weight: 600; }
+
+/* Open decisions */
+.jr-open { display: grid; gap: var(--space-12); padding: var(--space-16); border: 1px dashed rgb(242 193 78 / .55); border-radius: var(--arc-radius-card); background: rgb(242 193 78 / .04); }
+.jr-open__title { font: 700 20px/28px var(--font-arabic); }
+.jr-open ul { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
+.jr-open li { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: start; gap: 10px; color: var(--arc-text-2); font-size: 14px; line-height: 22px; }
+
+@media (min-width: 768px) {
+  .jr-head { grid-template-columns: auto minmax(0, 1fr) auto; }
+  .jr-head > [class*='badge'] { grid-column: auto; }
+  .jr-head__title { font-size: 32px; line-height: 44px; }
+  .jr-diagram__flow { grid-template-columns: repeat(7, minmax(0, 1fr)); }
+  .jr-diagram__flow a { flex-direction: column; align-items: flex-start; block-size: 100%; }
+  .jr-diagram__flow li:not(:last-child) a::after { content: '→'; inset-block-end: auto; inset-block-start: 50%; inset-inline-start: auto; inset-inline-end: -14px; translate: 0 -50%; }
+  .arcade[dir='rtl'] .jr-diagram__flow li:not(:last-child) a::after { content: '←'; }
+  .jr-diagram__branches { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .jr-grid--3 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .jr-grid--4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .jr-link { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .jr-round { grid-template-columns: auto minmax(0, 1fr) auto; }
+  .jr-round__actions { grid-column: auto; flex-direction: column; }
+}
+@media (min-width: 1200px) {
+  .jr-grid--3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@media (max-width: 599.98px) {
+  .jr-map__bubble { max-inline-size: 44%; padding: 5px 8px; font-size: 11px; line-height: 1.35; }
+  .jr-map__banner { font-size: 11.5px; padding: 4px 10px; }
+  .jr-map__join { font-size: 11px; }
+}
+
+/* Returning player: a game not played yet keeps its line, quieter */
+.jr-me__games li[data-none] { opacity: .78; }
+.jr-me__none { grid-column: span 2; justify-self: end; color: var(--arc-text-3); font-size: 12.5px; }
+.jr-me__games li > img { opacity: 1; }
+
+/* Organiser note under the final standings (never part of a player screen) */
+.jr-org { display: grid; gap: 12px; margin-block-start: 16px; padding: 16px; border: 1px dashed rgb(242 193 78 / .6); border-radius: 18px; background: rgb(242 193 78 / .05); }
+.jr-org__tag { display: inline-flex; align-items: center; gap: 6px; justify-self: start; color: var(--arc-dev); font-size: 12.5px; font-weight: 700; }
+.jr-org__title { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; font: 700 17px/26px var(--font-arabic); }
+.arcade[lang='en'] .jr-org__title { font-family: var(--font-latin); }
+.jr-org__lede { color: var(--arc-text-2); font-size: 14px; line-height: 22px; }
+.jr-org__games { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.jr-org__games > li { display: grid; gap: 6px; padding: 10px 12px; border: 1px solid var(--arc-border); border-radius: 14px; background: rgb(4 9 13 / .55); }
+.jr-org__game { display: inline-flex; align-items: center; gap: 8px; font-weight: 700; font-size: 14px; }
+.jr-org__game img { inline-size: 40px; block-size: auto; }
+.jr-org__games ol { display: grid; gap: 2px; margin: 0; padding: 0; list-style: none; font-size: 13.5px; line-height: 22px; }
+.jr-org__games ol li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 8px; }
+.jr-org__place { min-inline-size: 3.5em; color: var(--arc-text-3); font-size: 12.5px; }
+.jr-org__games small { color: var(--arc-lime); font-size: 12px; }
+.jr-org__moves { display: grid; gap: 6px; margin: 0; padding-inline-start: 18px; color: var(--arc-text-2); font-size: 13.5px; line-height: 22px; }
+@media (min-width: 768px) { .jr-org__games { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (min-width: 1200px) { .jr-org__games { grid-template-columns: repeat(3, minmax(0, 1fr)); } }

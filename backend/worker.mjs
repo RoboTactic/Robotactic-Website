@@ -32,6 +32,10 @@ function apiHandler(env) {
       try { const url = new URL(origin); return url.protocol === "https:" && url.origin === origin; }
       catch { return false; }
     })) throw new Error("Invalid API configuration");
+  // Face Lab only (same rule as config/env.js): without a secret of at least 32 bytes, Face Lab
+  // answers 503 and the rest of the API still runs.
+  const arcadeSessionSecret = Buffer.byteLength(env.ARCADE_SESSION_SECRET || "") >= 32
+    ? env.ARCADE_SESSION_SECRET : undefined;
 
   const app = appModule.createApp({
     getPool: () => scope.getStore().pool,
@@ -43,6 +47,7 @@ function apiHandler(env) {
     nodeEnv: "production",
     supabaseUrl: env.SUPABASE_URL,
     supabaseSecretKey: env.SUPABASE_SECRET_KEY,
+    arcadeSessionSecret,
   });
   app.listen(3000);
   handler = httpServerHandler({ port: 3000 });

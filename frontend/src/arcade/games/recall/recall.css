@@ -1,0 +1,279 @@
+/* ─────────────────────────────────────────────────────────────────────────────
+   Robo Recall · game sheet, round screen, arena, panels, status, dialogs
+   Mobile first. The arena is square: four large signal panels round the robot's hub. It takes the
+   column's width, or the height left on the screen when that is smaller.
+   Identity: a dark round arena floor with soft rings; each panel is tinted glass in its own colour
+   with its own symbol and key number, so no signal depends on colour alone. A shown or pressed
+   signal lights the whole panel and the hub's ring; a wrong press shows an ✕ and a short shake.
+   Motion: the lit pulse, the hub's slow ring, the shake and the reply timer; with reduced motion the
+   panels still light (that is the game) but nothing scales, shakes or turns.
+   ───────────────────────────────────────────────────────────────────────────── */
+
+.arcade {
+  --recall-green: #2EE08A;
+  --recall-cyan: #31D9F2;
+  --recall-yellow: #FFD23F;
+  --recall-pink: #FF6FAE;
+}
+[data-signal='green'] { --signal: var(--recall-green); --signal-rgb: 46 224 138; }
+[data-signal='cyan'] { --signal: var(--recall-cyan); --signal-rgb: 49 217 242; }
+[data-signal='yellow'] { --signal: var(--recall-yellow); --signal-rgb: 255 210 63; }
+[data-signal='pink'] { --signal: var(--recall-pink); --signal-rgb: 255 111 174; }
+
+/* ── Game sheet ─────────────────────────────────────────────────────────── */
+.recall-sheet { display: grid; gap: var(--space-24); padding-block-start: var(--space-20); }
+.recall-sheet__head { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: var(--space-8) var(--space-12); }
+.recall-sheet__intro { display: grid; gap: 2px; min-inline-size: 0; }
+.recall-sheet__title { font: 700 26px/36px var(--font-arabic); }
+.recall-sheet__summary { color: var(--arc-text-2); font-size: 15px; line-height: 24px; }
+.recall-sheet__stars { display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border-radius: var(--arc-radius-pill); background: var(--arc-surface-inset); }
+.recall-sheet__stars strong { color: var(--arc-text-accent); font: 700 15px/22px var(--font-latin); }
+.recall-sheet__help { grid-column: 1 / -1; justify-self: start; }
+.arcade[lang='en'] :is(.recall-sheet__title, .recall-level__name, .recall-hud__title) { font-family: var(--font-latin); }
+
+.recall-sheet__levels { display: grid; gap: var(--space-12); margin: 0; padding: 0; list-style: none; }
+.recall-level {
+  display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-areas: 'board head' 'board size' 'board meta' 'play play';
+  align-items: center; gap: 2px var(--space-16); block-size: 100%;
+  padding: var(--space-16); border: 1px solid var(--arc-border); border-radius: var(--arc-radius-card);
+  background: radial-gradient(110% 90% at 0% 0%, rgb(255 111 174 / .07), transparent 55%), radial-gradient(110% 90% at 100% 100%, rgb(255 210 63 / .06), transparent 55%), var(--arc-key-light), var(--arc-surface-card);
+  box-shadow: var(--arc-rim), var(--arc-shadow-1);
+}
+.recall-level[data-next] { border-color: var(--arc-lime); box-shadow: var(--arc-rim), var(--arc-shadow-1), 0 0 0 1px rgb(182 242 58 / .35); }
+.recall-level--locked { border-style: dashed; background: var(--arc-surface-inset); box-shadow: none; }
+.recall-level__head { grid-area: head; display: flex; align-items: center; justify-content: space-between; gap: var(--space-12); }
+.recall-level__name { font: 700 18px/28px var(--font-arabic); }
+.recall-level--locked .recall-level__head svg { color: var(--arc-text-3); }
+.recall-level__size { grid-area: size; color: var(--recall-yellow); font-size: 14px; font-weight: 600; line-height: 22px; }
+.recall-level__meta { grid-area: meta; color: var(--arc-text-2); font-size: 13px; line-height: 20px; }
+.recall-level__play { grid-area: play; justify-self: stretch; margin-block-start: var(--space-12); }
+.recall-mini { grid-area: board; display: grid; grid-template-columns: repeat(2, 24px); gap: 4px; padding: 8px; border-radius: 12px; background: var(--arc-surface-inset); direction: ltr; }
+.recall-mini i { display: grid; place-items: center; inline-size: 24px; block-size: 24px; border-radius: 6px; background: rgb(var(--signal-rgb) / .22); border: 1.5px solid rgb(var(--signal-rgb) / .7); }
+.recall-mini .recall-symbol { inline-size: 14px; block-size: 14px; fill: var(--signal); }
+.recall-level--locked .recall-mini { opacity: .5; }
+
+.recall-help__steps, .recall-help__score { display: grid; gap: var(--space-8); margin: 0; padding-inline-start: 1.3em; color: var(--arc-text-2); font-size: 14px; line-height: 24px; }
+.recall-help__signals { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-8); margin: 0; padding: 0; list-style: none; }
+.recall-help__signals li { display: flex; align-items: center; gap: 8px; padding: 6px 10px; border: 1px solid rgb(var(--signal-rgb) / .5); border-radius: var(--arc-radius-chip); background: rgb(var(--signal-rgb) / .08); font-size: 14px; }
+.recall-help__signals .recall-symbol { flex: none; inline-size: 20px; block-size: 20px; fill: var(--signal); }
+.recall-help__signals kbd { margin-inline-start: auto; padding: 0 7px; border: 1px solid var(--arc-border-strong); border-radius: 6px; font: 700 13px/22px var(--font-latin); }
+.recall-help__levels { display: grid; gap: var(--space-8); margin: 0; }
+.recall-help__levels dt { font-weight: 700; font-size: 14px; }
+.recall-help__levels dd { margin: 0; color: var(--arc-text-2); font-size: 14px; line-height: 22px; }
+.recall-locked { display: grid; justify-items: start; gap: var(--space-12); padding-block: var(--space-40); color: var(--arc-text-2); }
+.recall-locked > svg { color: var(--arc-text-3); }
+
+@media (min-width: 768px) {
+  .recall-sheet { gap: var(--space-32); padding-block-start: var(--space-40); }
+  .recall-sheet__head { grid-template-columns: auto minmax(0, 1fr) auto auto; gap: var(--space-16); }
+  .recall-sheet__title { font-size: 34px; line-height: 46px; }
+  .recall-sheet__help { grid-column: auto; }
+  .recall-sheet__levels { grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: var(--space-16); }
+  .recall-level { grid-template-columns: minmax(0, 1fr); grid-template-areas: 'head' 'board' 'size' 'meta' 'play'; justify-items: center; gap: var(--space-8); padding: var(--space-20); text-align: center; }
+  .recall-level__head { justify-self: stretch; }
+  .recall-mini { grid-template-columns: repeat(2, 40px); gap: 6px; padding: 12px; margin-block: var(--space-8); }
+  .recall-mini i { inline-size: 40px; block-size: 40px; border-radius: 10px; }
+  .recall-mini .recall-symbol { inline-size: 22px; block-size: 22px; }
+  .recall-level__play { margin-block-start: var(--space-8); }
+}
+@media (max-width: 359.98px) {
+  .recall-sheet { gap: var(--space-16); padding-block-start: var(--space-12); }
+  .recall-sheet__levels { gap: var(--space-8); }
+  .recall-sheet__intro { grid-column: 2 / -1; }
+  .recall-sheet__title { font-size: 22px; line-height: 30px; }
+  .recall-sheet__summary { font-size: 14px; line-height: 21px; }
+  .recall-sheet__help { grid-column: 1 / 3; grid-row: 2; }
+  .recall-sheet__stars { grid-column: 3; grid-row: 2; justify-self: end; }
+  .recall-level { grid-template-columns: auto minmax(0, 1fr) auto; grid-template-areas: 'board head play' 'board size play' 'board meta play'; gap: 0 var(--space-12); padding: var(--space-12); }
+  .recall-level__name { font-size: 16px; line-height: 24px; white-space: nowrap; }
+  .recall-level__size, .recall-level__meta { font-size: 13px; line-height: 19px; }
+  .recall-level__play { align-self: center; inline-size: var(--arc-target); margin: 0; padding-inline: 0; }
+  .recall-level__play > span { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .recall-help__signals { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* ── Round screen ───────────────────────────────────────────────────────── */
+/* --recall-chrome: the screen height the arena leaves to the site header, the HUD and the status. */
+.recall { --recall-chrome: 300px; display: grid; gap: var(--space-12); padding-block: var(--space-8) var(--space-24); }
+@media (max-width: 359.98px) { .container.recall { width: calc(100% - 20px); } }
+
+.recall-hud { display: grid; gap: var(--space-8); }
+.recall-hud__bar { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: var(--space-12); }
+.recall-hud__title { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px var(--space-8); min-inline-size: 0; font: 700 18px/26px var(--font-arabic); }
+.recall-hud__level { color: var(--recall-yellow); font-size: 14px; font-weight: 600; }
+.recall-hud__controls { display: flex; gap: var(--space-8); }
+.recall-hud__stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; margin: 0; }
+.recall-hud__stats div {
+  display: grid; justify-items: center; align-content: center; min-block-size: 44px; padding: 4px 6px;
+  border: 1px solid var(--arc-border); border-radius: var(--arc-radius-chip); background: var(--arc-surface-chip);
+}
+.recall-hud__stats dt { color: var(--arc-text-3); font-size: 12px; line-height: 16px; }
+.recall-hud__stats dd { margin: 0; color: var(--arc-text); font: 700 16px/22px var(--font-latin); font-variant-numeric: tabular-nums; }
+/* Lives: small energy cells, full or hollow (shape and fill, not colour alone) */
+.recall-lives { display: flex; gap: 4px; align-items: center; block-size: 22px; }
+.recall-lives i { inline-size: 9px; block-size: 15px; border-radius: 3px; border: 2px solid var(--arc-text-3); }
+.recall-lives i[data-on] { border-color: var(--arc-lime); background: var(--arc-lime); box-shadow: 0 0 6px rgb(182 242 58 / .6); }
+
+.recall__stage { display: grid; gap: var(--space-12); justify-items: center; align-items: start; }
+.recall__side { display: grid; gap: var(--space-8); justify-items: stretch; inline-size: min(100%, 560px); }
+.recall__target { margin: 0; color: var(--arc-text-3); font-size: 13px; text-align: center; }
+.recall__done { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-12); padding: var(--space-12) var(--space-16); border: 1px solid var(--arc-border-brand); border-radius: var(--arc-radius-chip); background: var(--arc-surface-chip); }
+.recall__done p { display: inline-flex; align-items: center; gap: 8px; margin: 0; }
+.recall__done svg { color: var(--arc-lime); }
+
+/* ── Arena ──────────────────────────────────────────────────────────────── */
+.recall-arena {
+  --recall-max: min(560px, max(260px, calc(100dvh - var(--recall-chrome))));
+  position: relative; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: repeat(2, minmax(0, 1fr));
+  gap: clamp(10px, 3.5%, 18px); inline-size: min(100%, var(--recall-max)); aspect-ratio: 1; padding: clamp(10px, 3.5%, 18px);
+  border: 1px solid var(--arc-border); border-radius: 36px; isolation: isolate;
+  background: radial-gradient(circle at 50% 50%, #102536 0%, #0A1724 48%, #060F18 100%);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / .06), 0 30px 60px -28px rgb(0 0 0 / .85);
+  touch-action: manipulation; user-select: none; -webkit-user-select: none;
+}
+.recall-arena__floor {
+  position: absolute; inset: 0; z-index: -1; border-radius: inherit; pointer-events: none;
+  background: repeating-radial-gradient(circle at 50% 50%, transparent 0 34px, rgb(49 217 242 / .05) 34px 35px);
+}
+.recall-arena[data-hidden] .recall-panel { filter: blur(12px) saturate(.3); pointer-events: none; }
+
+.recall-panel {
+  position: relative; display: grid; place-items: center; min-inline-size: 0; padding: 0; overflow: hidden;
+  border: 2px solid rgb(var(--signal-rgb) / .55); border-radius: 22px;
+  background: radial-gradient(90% 90% at 50% 50%, rgb(var(--signal-rgb) / .2), rgb(var(--signal-rgb) / .07) 70%), #0B1824;
+  color: var(--arc-text); cursor: pointer; -webkit-tap-highlight-color: transparent; touch-action: manipulation;
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / .08), inset 0 -10px 24px rgb(0 0 0 / .35);
+}
+/* The outer corner of each panel follows the arena's round edge (the arena is never mirrored). */
+.recall-panel[data-signal='green'] { border-top-left-radius: 46%; }
+.recall-panel[data-signal='cyan'] { border-top-right-radius: 46%; }
+.recall-panel[data-signal='yellow'] { border-bottom-left-radius: 46%; }
+.recall-panel[data-signal='pink'] { border-bottom-right-radius: 46%; }
+.recall-panel__glass { position: absolute; inset: 0; background: linear-gradient(160deg, rgb(255 255 255 / .12), transparent 45%); pointer-events: none; }
+.recall-panel__symbol { inline-size: 40%; block-size: 40%; fill: rgb(var(--signal-rgb) / .35); stroke: var(--signal); stroke-width: 6; stroke-linejoin: round; }
+.recall-panel__key {
+  position: absolute; display: grid; place-items: center; inline-size: 26px; block-size: 26px;
+  border: 1px solid rgb(var(--signal-rgb) / .6); border-radius: 8px; background: rgb(6 15 24 / .7);
+  color: var(--arc-text); font: 700 13px/1 var(--font-latin);
+}
+/* The key number sits in the panel's corner on the arena's outer edge, clear of the robot's hub. */
+.recall-panel[data-signal='green'] .recall-panel__key { top: 9%; right: 9%; }
+.recall-panel[data-signal='cyan'] .recall-panel__key { top: 9%; left: 9%; }
+.recall-panel[data-signal='yellow'] .recall-panel__key { bottom: 9%; right: 9%; }
+.recall-panel[data-signal='pink'] .recall-panel__key { bottom: 9%; left: 9%; }
+.recall-arena[data-level='expert'] .recall-panel__key { opacity: .55; }
+.recall-panel:focus-visible { outline: 3px solid var(--color-border-focus); outline-offset: 3px; z-index: 2; }
+.recall-panel[aria-disabled='true'] { cursor: default; }
+@media (hover: hover) and (pointer: fine) {
+  .recall-panel:not([aria-disabled='true']):hover { border-color: var(--signal); background: radial-gradient(90% 90% at 50% 50%, rgb(var(--signal-rgb) / .3), rgb(var(--signal-rgb) / .1) 70%), #0B1824; }
+}
+/* While the robot shows the sequence, the dark panels step back so the lit one stands out. */
+.recall-arena[data-phase='demo'] .recall-panel:not([data-lit]) { opacity: .62; }
+
+/* Lit: the whole panel glows in its colour and its symbol turns white. */
+.recall-panel:is([data-lit], [data-flash='hit']) {
+  border-color: #FFFFFF; opacity: 1;
+  background: radial-gradient(90% 90% at 50% 45%, rgb(255 255 255 / .55), rgb(var(--signal-rgb) / .95) 45%, rgb(var(--signal-rgb) / .75));
+  box-shadow: 0 0 0 3px rgb(var(--signal-rgb) / .45), 0 0 38px 6px rgb(var(--signal-rgb) / .65), inset 0 1px 0 rgb(255 255 255 / .5);
+}
+.recall-panel:is([data-lit], [data-flash='hit']) .recall-panel__symbol { fill: #FFFFFF; stroke: #FFFFFF; filter: drop-shadow(0 0 6px rgb(255 255 255 / .8)); }
+.recall-panel:is([data-lit], [data-flash='hit']) .recall-panel__key { color: #06101A; background: rgb(255 255 255 / .85); border-color: transparent; }
+/* A wrong press: dashed red edge and an ✕ over the symbol */
+.recall-panel[data-flash='miss'] { border: 3px dashed var(--arc-miss); background: radial-gradient(circle, rgb(217 84 77 / .45), rgb(217 84 77 / .15) 70%), #1A0F14; }
+.recall-panel[data-flash='miss']::after { content: '✕'; position: absolute; color: #FFFFFF; font: 800 clamp(28px, 9vw, 54px)/1 var(--font-latin); text-shadow: 0 2px 10px rgb(0 0 0 / .7); }
+
+/* The robot's hub in the middle */
+.recall-hub {
+  position: absolute; inset: 0; margin: auto; inline-size: 34%; aspect-ratio: 1; z-index: 3; pointer-events: none;
+  display: grid; place-items: center; border-radius: 50%;
+  background: radial-gradient(circle at 50% 40%, #16324A, #07111B 72%);
+  box-shadow: 0 0 0 clamp(6px, 2.2%, 12px) #060F18, 0 12px 30px rgb(0 0 0 / .6);
+}
+.recall-hub__ring {
+  position: absolute; inset: -3px; border-radius: 50%; padding: 4px;
+  background: conic-gradient(from 225deg, var(--recall-green) 0 25%, var(--recall-cyan) 0 50%, var(--recall-pink) 0 75%, var(--recall-yellow) 0 100%);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude; opacity: .55;
+}
+.recall-hub[data-colour] .recall-hub__ring { background: var(--signal); opacity: 1; box-shadow: 0 0 24px 4px rgb(var(--signal-rgb) / .7); }
+.recall-hub[data-colour='green'] { --signal: var(--recall-green); --signal-rgb: 46 224 138; }
+.recall-hub[data-colour='cyan'] { --signal: var(--recall-cyan); --signal-rgb: 49 217 242; }
+.recall-hub[data-colour='yellow'] { --signal: var(--recall-yellow); --signal-rgb: 255 210 63; }
+.recall-hub[data-colour='pink'] { --signal: var(--recall-pink); --signal-rgb: 255 111 174; }
+.recall-hub__robot { inline-size: 58%; translate: 0 6%; }
+
+/* ── Status, progress, reply timer ──────────────────────────────────────── */
+.recall-status {
+  display: flex; align-items: center; justify-content: center; gap: 8px; margin: 0; min-block-size: 44px; padding: 8px 16px;
+  border: 1.5px solid var(--arc-border-strong); border-radius: var(--arc-radius-pill); background: var(--arc-surface-chip);
+  color: var(--arc-text); font-size: 15px; font-weight: 700; line-height: 22px; text-align: center;
+}
+.recall-status svg { flex: none; }
+.recall-status[data-tone='watch'] { border-color: rgb(49 217 242 / .7); }
+.recall-status[data-tone='watch'] svg { color: var(--recall-cyan); }
+.recall-status[data-tone='turn'] { border-color: var(--arc-lime); background: rgb(182 242 58 / .1); }
+.recall-status[data-tone='turn'] svg { color: var(--arc-lime); }
+.recall-status[data-tone='good'] { border-color: var(--arc-green); background: rgb(22 166 106 / .18); }
+.recall-status[data-tone='good'] svg { color: var(--arc-lime); }
+.recall-status[data-tone='bad'] { border-style: dashed; border-color: var(--arc-danger-border); background: rgb(217 84 77 / .14); }
+.recall-status[data-tone='bad'] svg { color: var(--arc-danger); }
+.recall-status[data-tone='paused'] { color: var(--arc-text-2); }
+
+.recall-progress { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin: 0; padding: 0; list-style: none; direction: ltr; }
+.recall-progress li { display: grid; place-items: center; inline-size: 18px; block-size: 18px; border-radius: 50%; border: 2px solid var(--arc-border-strong); }
+.recall-progress li[data-shown] { border-color: var(--recall-cyan); background: rgb(49 217 242 / .25); }
+.recall-progress li[data-done] { border-color: var(--arc-lime); background: var(--arc-lime); }
+.recall-progress li[data-signal] { inline-size: 24px; block-size: 24px; border-color: var(--signal); background: rgb(var(--signal-rgb) / .2); }
+.recall-progress .recall-symbol { inline-size: 14px; block-size: 14px; fill: var(--signal); }
+.recall-timer { display: block; block-size: 6px; border-radius: var(--arc-radius-pill); background: var(--arc-surface-inset); overflow: hidden; }
+.recall-timer span { display: block; block-size: 100%; inline-size: 100%; border-radius: inherit; background: linear-gradient(90deg, var(--recall-cyan), var(--arc-lime)); }
+.arcade[data-motion='full'] .recall-timer span { animation: recall-timer var(--reply) linear forwards; transform-origin: inline-start; }
+.arcade[data-motion='reduce'] .recall-timer { display: none; }
+@keyframes recall-timer { to { inline-size: 0; } }
+
+/* Motion, only when the visitor allows it */
+.arcade[data-motion='full'] .recall-panel { transition: transform 140ms var(--arc-ease-out), opacity 160ms, box-shadow 160ms, background-color 160ms; }
+.arcade[data-motion='full'] .recall-panel:is([data-lit], [data-flash='hit']) { transform: scale(1.035); }
+.arcade[data-motion='full'] .recall-panel:not([aria-disabled='true']):active { transform: scale(.97); }
+.arcade[data-motion='full'] .recall-panel[data-flash='miss'] { animation: recall-shake 300ms var(--arc-ease-out); }
+.arcade[data-motion='full'] .recall-hub__ring { animation: recall-turn 14s linear infinite; }
+.arcade[data-motion='full'] .recall-hub[data-colour] .recall-hub__ring { animation: none; }
+@keyframes recall-shake { 20% { translate: -6px 0; } 40% { translate: 6px 0; } 60% { translate: -4px 0; } 80% { translate: 3px 0; } }
+@keyframes recall-turn { to { rotate: 360deg; } }
+
+@media (min-width: 900px) {
+  .recall { --recall-chrome: 200px; }
+  .recall__stage { display: flex; justify-content: center; align-items: center; gap: var(--space-32); }
+  .recall-arena { flex: none; inline-size: min(var(--recall-max), 100% - 352px); }
+  .recall__side { flex: 0 1 320px; inline-size: auto; }
+}
+
+/* Phones held sideways: the site header steps aside; HUD and status in a column beside the arena. */
+@media (orientation: landscape) and (max-height: 599.98px) {
+  html.rt-recall-round .navbar { display: none; }
+  html.rt-recall-round .arcade__notices { padding-block-start: 0; }
+  .recall { --recall-chrome: 20px; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: 'hud arena' 'side arena'; align-items: start; gap: var(--space-8) var(--space-16); padding-block: 10px; }
+  .recall-hud { grid-area: hud; }
+  .recall-hud__stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .recall__stage { display: contents; }
+  .recall-arena { grid-area: arena; inline-size: min(calc(100dvh - 20px), 56vw); }
+  .recall__side { grid-area: side; }
+  .recall-status { font-size: 13px; line-height: 19px; min-block-size: 40px; padding: 6px 12px; }
+  .recall__target { display: none; }
+  .recall__done { grid-column: 1; }
+}
+
+/* ── Dialogs ────────────────────────────────────────────────────────────── */
+.recall-dialog__actions { margin-block-start: var(--space-8); }
+.recall-results { text-align: center; }
+.recall-results .arc-dialog__panel { justify-items: center; }
+.recall-results__title { font-size: 24px; line-height: 34px; }
+.recall-results__stars { gap: 8px; }
+.recall-results__score { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: center; gap: 4px 10px; margin: 0; }
+.recall-results__score strong { color: var(--recall-yellow); font: 800 40px/48px var(--font-latin); text-shadow: 0 0 18px rgb(255 210 63 / .35); }
+.recall-results__score span { color: var(--arc-text-2); font-size: 15px; }
+.recall-results__parts { display: grid; gap: 6px; inline-size: 100%; margin: 0; }
+.recall-results__parts div { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 12px; padding: 10px 14px; border: 1px solid var(--arc-border); border-radius: var(--arc-radius-chip); background: var(--arc-surface-inset); text-align: start; }
+.recall-results__parts dt { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; color: var(--arc-text-2); font-size: 14px; }
+.recall-results__parts dd { margin: 0; color: var(--arc-text); font: 700 16px/22px var(--font-latin); }
+.recall-results__unlock { margin: 0; padding: 8px 14px; border: 1px solid var(--arc-border-brand); border-radius: var(--arc-radius-pill); color: var(--arc-text-accent); font-weight: 700; }
+.recall-results__unsaved { color: var(--arc-dev); }

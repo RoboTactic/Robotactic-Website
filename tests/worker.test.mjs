@@ -86,6 +86,22 @@ test("Workers HTTP adapter preserves API routing, authorization, body limits and
     assert.equal(limited.headers.get("retry-after"), "60");
   } finally { await mf.dispose(); }
 
+  // Face Lab on the Worker: unavailable without ARCADE_SESSION_SECRET (or with a short one), and
+  // reachable with it (an untrusted origin is then refused by the route, not by a missing secret).
+  const faceLab = async (bindings, origin) => {
+    const worker = createRuntime({ ...runtime, scriptPath: bundle, bindings: {
+      AUTH_TOKEN_SECRET: randomBytes(32).toString("hex"), CORS_ORIGINS: "https://robotactic.example.com",
+      HYPERDRIVE: { connectionString: "unused-in-these-tests" }, ...bindings } }, true);
+    try {
+      const response = await worker.dispatchFetch("https://robotactic.example.com/api/arcade/face-lab/rounds", {
+        method: "POST", headers: { Origin: origin, "Content-Type": "application/json" }, body: JSON.stringify({ level: "trainee" }) });
+      return [response.status, (await response.json()).code];
+    } finally { await worker.dispose(); }
+  };
+  assert.deepEqual(await faceLab({}, "https://untrusted.example.com"), [503, "unavailable"]);
+  assert.deepEqual(await faceLab({ ARCADE_SESSION_SECRET: "too-short" }, "https://untrusted.example.com"), [503, "unavailable"]);
+  assert.deepEqual(await faceLab({ ARCADE_SESSION_SECRET: randomBytes(32).toString("hex") }, "https://untrusted.example.com"), [403, "origin_not_allowed"]);
+
   const unconfigured = createRuntime({ ...runtime, scriptPath: bundle });
   try {
     const response = await unconfigured.dispatchFetch("https://robotactic.example.com/api/health");

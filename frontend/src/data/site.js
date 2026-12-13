@@ -1,6 +1,6 @@
 /* Site-wide content shared by the Navbar, mobile menu and Footer.
-   The main navigation: Home, About Us, the visitor journeys (competitions, workshops, projects)
-   and Team.
+   The main navigation: Home, About Us, the visitor journeys (competitions, the RoboTactic Arcade
+   as Games, workshops, projects) and Team. Games covers /arcade and every page under it.
    Stars of the Month (/recognition) is a team page reached from Team, not a top-level link:
    `covers` lists such pages, so the Team link stays lit while one of them is open. */
 
@@ -8,6 +8,7 @@ export const navLinks = [
   { label: 'الرئيسية', path: '/', labelEn: 'Home' },
   { label: 'من نحن', path: '/about', labelEn: 'About Us' },
   { label: 'المسابقات', path: '/competitions', labelEn: 'Competitions' },
+  { label: 'الألعاب', path: '/arcade', labelEn: 'Games' },
   { label: 'الورش', path: '/workshops', labelEn: 'Workshops' },
   { label: 'معرض المشاريع', path: '/projects', labelEn: 'Project Showcase' },
   { label: 'الفريق', path: '/team', labelEn: 'Team', covers: ['/recognition'] },

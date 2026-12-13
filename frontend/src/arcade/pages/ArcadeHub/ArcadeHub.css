@@ -1,0 +1,5 @@
+/* Under the World Map: the development notice, only while a game in the catalogue is not playable yet. */
+.arc-hub__body { display: grid; gap: var(--space-16); padding-block-start: var(--space-16); }
+/* The world runs straight into the site footer: no empty band under it. */
+.arcade[data-hub='true'] { padding-block-end: 0; }
+.arcade[data-hub='true'] .arc-hub__body { padding-block-end: var(--space-40); }

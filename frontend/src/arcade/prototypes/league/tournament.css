@@ -1,0 +1,360 @@
+/* ─────────────────────────────────────────────────────────────────────────────
+   PROTOTYPE · RoboTactic Holographic Tournament — the leaderboard's look (dev server only)
+   A holographic screen floating over the Arcade world: near-black glass, RoboTactic lime for state and
+   selection, a faint cyan light on edges and lines. Gold, silver and bronze appear only on the Top 3,
+   always with the place number and its name, so colour is never the only signal. No prize appears here. Brand values come from the Arcade tokens (styles/arcade.css);
+   the near-black screen and the three metals are defined once below. Logical properties throughout.
+   ───────────────────────────────────────────────────────────────────────────── */
+
+.arc-league, .arc-league-dialog {
+  --holo-cyan: #31D9F2;                       /* the Arcade's cyan accent (Robo Recall, Circuit Rush) */
+  --holo-cyan-rgb: 49 217 242;
+  --holo-lime-rgb: 182 242 58;                /* var(--arc-lime) as channels, for glows */
+  --holo-ink: rgb(4 9 13 / .94);              /* the screen: near-black glass */
+  --holo-line: rgb(255 255 255 / .06);
+  --holo-gold: #F2C94C;   --holo-gold-hi: #FFE7A3;   --holo-gold-glow: rgb(242 201 76 / .34);
+  --holo-silver: #CBD6DF; --holo-silver-hi: #F4F8FB; --holo-silver-glow: rgb(203 214 223 / .26);
+  --holo-bronze: #DE9A68; --holo-bronze-hi: #F7CBA6; --holo-bronze-glow: rgb(222 154 104 / .3);
+  --holo-on-metal: #081016;                   /* dark text on every metal: ≥ 9:1 */
+}
+
+/* ── The holographic screen (map overlay) ─────────────────────────────────── */
+/* Rendered inside the map's overlay layer, which ignores the pointer; the dialog takes it back. */
+.arc-dialog.arc-league-dialog {
+  inline-size: min(1000px, 100% - 20px);
+  max-block-size: calc(100dvh - 20px);
+  pointer-events: auto;
+  border: 1px solid rgb(var(--holo-cyan-rgb) / .3);
+  border-radius: 28px;
+  background:
+    radial-gradient(90% 55% at 50% -14%, rgb(var(--holo-cyan-rgb) / .16), transparent 62%),
+    radial-gradient(70% 40% at 50% 112%, rgb(var(--holo-lime-rgb) / .09), transparent 70%),
+    var(--holo-ink);
+  -webkit-backdrop-filter: blur(14px) saturate(1.15);
+  backdrop-filter: blur(14px) saturate(1.15);
+  box-shadow:
+    0 0 0 1px rgb(var(--holo-lime-rgb) / .07),
+    0 0 60px -16px rgb(var(--holo-cyan-rgb) / .5),
+    0 40px 90px -30px rgb(0 0 0 / .95),
+    inset 0 1px 0 rgb(255 255 255 / .08);
+}
+/* The world stays in view: a light dim with a soft vignette, not a wall. */
+.arc-league-dialog::backdrop { background: radial-gradient(ellipse at 50% 45%, rgb(3 8 14 / .3), rgb(3 8 14 / .62)); backdrop-filter: blur(1.5px); }
+.arc-league-dialog .arc-dialog__panel { padding: 0; }
+
+.holo-screen { position: relative; display: grid; gap: var(--space-12); padding: var(--space-16) var(--space-12) var(--space-12); isolation: isolate; }
+/* Scanlines, fading down the screen */
+.holo-screen::before {
+  content: ''; position: absolute; inset: 0; z-index: -1; border-radius: inherit; pointer-events: none;
+  background: repeating-linear-gradient(0deg, rgb(255 255 255 / .022) 0 1px, transparent 1px 4px);
+  -webkit-mask: linear-gradient(#000, transparent 70%); mask: linear-gradient(#000, transparent 70%);
+}
+/* The projector's sweep, once, as the screen opens */
+.holo-screen::after {
+  content: ''; position: absolute; inset-inline: 0; inset-block-start: 0; block-size: 2px; z-index: 2; pointer-events: none; opacity: 0;
+  background: linear-gradient(90deg, transparent, rgb(var(--holo-cyan-rgb) / .9), var(--arc-lime), rgb(var(--holo-cyan-rgb) / .9), transparent);
+  box-shadow: 0 0 18px rgb(var(--holo-cyan-rgb) / .7);
+}
+/* Lime corner brackets (the identity's target arcs and crosshairs) */
+.holo-screen__frame { position: absolute; inset: 9px; z-index: -1; pointer-events: none; }
+.holo-screen__frame i { position: absolute; inline-size: 20px; block-size: 20px; border: 2px solid rgb(var(--holo-lime-rgb) / .75); filter: drop-shadow(0 0 4px rgb(var(--holo-lime-rgb) / .5)); }
+.holo-screen__frame i:nth-child(1) { inset-block-start: 0; inset-inline-start: 0; border-inline-end: 0; border-block-end: 0; border-start-start-radius: 16px; }
+.holo-screen__frame i:nth-child(2) { inset-block-start: 0; inset-inline-end: 0; border-inline-start: 0; border-block-end: 0; border-start-end-radius: 16px; }
+.holo-screen__frame i:nth-child(3) { inset-block-end: 0; inset-inline-start: 0; border-inline-end: 0; border-block-start: 0; border-end-start-radius: 16px; }
+.holo-screen__frame i:nth-child(4) { inset-block-end: 0; inset-inline-end: 0; border-inline-start: 0; border-block-start: 0; border-end-end-radius: 16px; }
+
+.holo-screen__head { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: var(--space-12); padding-inline: var(--space-4); }
+.holo-emblem {
+  position: relative; display: grid; place-items: center; inline-size: 46px; block-size: 46px; border-radius: 50%;
+  border: 1.5px solid rgb(var(--holo-lime-rgb) / .7);
+  background: radial-gradient(circle at 50% 35%, rgb(var(--holo-lime-rgb) / .24), rgb(4 9 13 / .9) 72%);
+  color: var(--arc-lime);
+  box-shadow: 0 0 18px rgb(var(--holo-lime-rgb) / .35), inset 0 0 12px rgb(var(--holo-lime-rgb) / .18);
+}
+.holo-emblem::after { content: ''; position: absolute; inset: -6px; border-radius: 50%; border: 1px dashed rgb(var(--holo-cyan-rgb) / .45); }
+.holo-screen__titles { display: grid; gap: 1px; min-inline-size: 0; }
+.holo-screen__kicker { color: var(--holo-cyan); font: 700 12px/16px var(--font-arabic); }
+.arcade[lang='en'] .holo-screen__kicker { font-family: var(--font-latin); letter-spacing: .1em; text-transform: uppercase; font-size: 11px; }
+.holo-screen__title { font: 700 19px/27px var(--font-arabic); }
+.arcade[lang='en'] .holo-screen__title { font-family: var(--font-latin); }
+.holo-screen__meta { display: flex; flex-wrap: wrap; align-items: center; gap: 2px var(--space-12); color: var(--arc-text-2); font-size: 12.5px; line-height: 20px; }
+.holo-live {
+  display: inline-flex; align-items: center; gap: 6px; padding: 0 9px;
+  border: 1px solid rgb(var(--holo-lime-rgb) / .55); border-radius: var(--arc-radius-pill);
+  background: rgb(var(--holo-lime-rgb) / .08); color: var(--arc-lime); font-weight: 700;
+}
+.holo-live i { inline-size: 7px; block-size: 7px; border-radius: 50%; background: var(--arc-lime); box-shadow: 0 0 8px var(--arc-lime); }
+.holo-screen__foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: var(--space-8); }
+
+/* ── Game selectors ───────────────────────────────────────────────────────── */
+.holo-board { display: grid; gap: var(--space-12); }
+.holo-games { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 5px; }
+.holo-game {
+  position: relative; display: grid; justify-items: center; align-content: start; gap: 3px;
+  min-block-size: 74px; padding: 6px 3px 8px; overflow: hidden;
+  border: 1px solid var(--holo-line); border-radius: 16px;
+  background: rgb(255 255 255 / .025); color: var(--arc-text-3);
+  font: 600 11px/14px var(--font-arabic); text-align: center; cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition: color var(--arc-fast) var(--arc-ease-out), border-color var(--arc-fast) var(--arc-ease-out), background var(--arc-fast) var(--arc-ease-out), box-shadow var(--arc-base) var(--arc-ease-out);
+}
+.arcade[lang='en'] .holo-game { font-family: var(--font-latin); }
+.holo-game__icon { display: grid; place-items: center; inline-size: 50px; block-size: 40px; }
+.holo-game__icon img { inline-size: 100%; block-size: 100%; object-fit: contain; filter: grayscale(.6) brightness(.72); transition: filter var(--arc-base) var(--arc-ease-out), transform var(--arc-base) var(--arc-ease-out); }
+.holo-game__name { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.holo-game[aria-selected='true'] {
+  border-color: rgb(var(--holo-lime-rgb) / .6); color: var(--arc-text);
+  background: radial-gradient(90% 80% at 50% 110%, rgb(var(--holo-lime-rgb) / .2), transparent 70%), rgb(var(--holo-lime-rgb) / .04);
+  box-shadow: 0 0 0 1px rgb(var(--holo-lime-rgb) / .18), 0 0 22px -6px rgb(var(--holo-lime-rgb) / .6);
+}
+.holo-game[aria-selected='true'] .holo-game__icon img { filter: drop-shadow(0 0 8px rgb(var(--holo-lime-rgb) / .45)); }
+/* The selected game's beam under its name (shape and light, not colour alone: the name turns bright too) */
+.holo-game[aria-selected='true']::after {
+  content: ''; position: absolute; inset-inline: 24%; inset-block-end: 3px; block-size: 3px; border-radius: 3px;
+  background: var(--arc-lime); box-shadow: 0 0 10px var(--arc-lime);
+}
+.holo-game:focus-visible { outline: 2px solid var(--color-border-focus); outline-offset: 2px; }
+@media (hover: hover) and (pointer: fine) {
+  .holo-game:not([aria-selected='true']):hover { color: var(--arc-text-2); border-color: rgb(var(--holo-cyan-rgb) / .3); }
+  .holo-game:not([aria-selected='true']):hover .holo-game__icon img { filter: grayscale(.15) brightness(.95); }
+}
+
+/* ── The selected game's stage ────────────────────────────────────────────── */
+.holo-stage { display: grid; gap: var(--space-12); }
+.holo-stage__head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 2px var(--space-12); padding-inline: var(--space-4); }
+.holo-stage__title { display: inline-flex; align-items: center; gap: var(--space-8); font: 700 17px/25px var(--font-arabic); }
+.holo-stage__title::before { content: ''; inline-size: 8px; block-size: 8px; border-radius: 2px; background: var(--arc-lime); box-shadow: 0 0 8px var(--arc-lime); rotate: 45deg; }
+.arcade[lang='en'] .holo-stage__title { font-family: var(--font-latin); }
+.holo-stage__state { display: inline-flex; align-items: center; gap: 6px; color: var(--arc-text-3); font-size: 12.5px; line-height: 18px; }
+.holo-stage__state[data-final] { color: var(--arc-lime); font-weight: 700; }
+.holo-stage__body { display: grid; gap: var(--space-16); }
+.holo-stage__top { display: grid; gap: var(--space-12); }
+.holo-stage__foot { color: var(--arc-text-3); font-size: 12px; line-height: 18px; text-align: center; }
+
+/* ── Top 3: floating cards over a beam of light ───────────────────────────── */
+.holo-podium {
+  position: relative; isolation: isolate;
+  display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: end;
+  gap: 8px; margin: 0; padding: 46px 2px 14px; list-style: none;
+}
+/* The holographic platform the three cards float above: two rings of light on the floor */
+.holo-podium::before, .holo-podium::after { content: ''; position: absolute; z-index: -1; inset-inline: 0; inset-block-end: -6px; border-radius: 50%; pointer-events: none; }
+.holo-podium::before {
+  block-size: 52px;
+  background: radial-gradient(closest-side, rgb(var(--holo-cyan-rgb) / .16), rgb(var(--holo-lime-rgb) / .06) 60%, transparent);
+  box-shadow: inset 0 0 0 1px rgb(var(--holo-cyan-rgb) / .22);
+}
+.holo-podium::after { inset-inline: 16%; inset-block-end: 6px; block-size: 26px; box-shadow: inset 0 0 0 1px rgb(var(--holo-lime-rgb) / .3); }
+.holo-place { position: relative; display: grid; justify-items: center; min-inline-size: 0; --lift: 0px; }
+.holo-place--gold { order: 2; --lift: 16px; --metal: var(--holo-gold); --metal-hi: var(--holo-gold-hi); --metal-glow: var(--holo-gold-glow); }
+.holo-place--silver { order: 1; --metal: var(--holo-silver); --metal-hi: var(--holo-silver-hi); --metal-glow: var(--holo-silver-glow); }
+.holo-place--bronze { order: 3; --metal: var(--holo-bronze); --metal-hi: var(--holo-bronze-hi); --metal-glow: var(--holo-bronze-glow); }
+
+.holo-card {
+  position: relative; z-index: 1;
+  display: grid; justify-items: center; gap: 1px; inline-size: 100%;
+  padding: 24px 6px 12px; border-radius: 18px;
+  border: 1px solid color-mix(in srgb, var(--metal) 50%, transparent);
+  background:
+    linear-gradient(180deg, rgb(255 255 255 / .08), rgb(255 255 255 / .015) 42%),
+    radial-gradient(120% 70% at 50% 0%, var(--metal-glow), transparent 68%),
+    rgb(7 13 19 / .88);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / .14), 0 18px 30px -16px rgb(0 0 0 / .95), 0 0 28px -12px var(--metal-glow);
+  text-align: center;
+  transform: translateY(calc(var(--lift) * -1));
+}
+.holo-place--gold .holo-card { padding-block: 30px 14px; border-color: color-mix(in srgb, var(--metal) 72%, transparent); box-shadow: inset 0 1px 0 rgb(255 255 255 / .16), 0 22px 36px -16px rgb(0 0 0 / .95), 0 0 36px -8px var(--metal-glow); }
+
+/* The place number on a hexagonal medal, centred on the card's top edge */
+.holo-card__rank {
+  position: absolute; inset-block-start: 0; inset-inline: 0; margin-inline: auto; translate: 0 -50%;
+  display: grid; place-items: center; inline-size: 34px; block-size: 38px;
+  clip-path: polygon(50% 0, 94% 25%, 94% 75%, 50% 100%, 6% 75%, 6% 25%);
+  background: linear-gradient(160deg, var(--metal-hi), var(--metal) 55%, color-mix(in srgb, var(--metal) 62%, #000));
+  color: var(--holo-on-metal); font: 800 16px/1 var(--font-latin);
+}
+.holo-place--gold .holo-card__rank { inline-size: 40px; block-size: 45px; font-size: 19px; }
+.holo-card__crown { position: absolute; inset-block-start: -42px; inset-inline: 0; margin-inline: auto; inline-size: 18px; color: var(--metal); filter: drop-shadow(0 0 6px var(--metal-glow)); }
+
+.holo-avatar { display: grid; place-items: center; inline-size: 46px; block-size: 46px; padding: 2px; border-radius: 50%; flex: none; }
+.holo-avatar.holo-avatar--plain { inline-size: 26px; block-size: 26px; }
+.holo-avatar > span {
+  display: grid; place-items: center; inline-size: 100%; block-size: 100%; border-radius: 50%;
+  background: radial-gradient(circle at 50% 30%, #15232F, #070D13); font: 700 18px/1 var(--font-arabic); text-transform: uppercase;
+}
+.holo-place .holo-avatar { margin-block-end: 4px; background: conic-gradient(from 210deg, var(--metal-hi), var(--metal), color-mix(in srgb, var(--metal) 38%, #000), var(--metal-hi)); box-shadow: 0 0 16px -4px var(--metal-glow); }
+.holo-place .holo-avatar > span { color: var(--metal-hi); }
+.holo-place--gold .holo-avatar { inline-size: 56px; block-size: 56px; }
+.holo-place--gold .holo-avatar > span { font-size: 22px; }
+.holo-avatar--plain { inline-size: 26px; block-size: 26px; padding: 1px; background: rgb(255 255 255 / .14); }
+.holo-avatar--plain > span { color: var(--arc-text-2); font-size: 12px; }
+
+.holo-card__place { color: var(--metal); font: 700 11.5px/16px var(--font-arabic); }
+.arcade[lang='en'] .holo-card__place { font-family: var(--font-latin); letter-spacing: .06em; text-transform: uppercase; font-size: 10.5px; }
+.holo-card__nick { display: block; max-inline-size: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 700; font-size: 13.5px; line-height: 20px; }
+.holo-place--gold .holo-card__nick { font-size: 15px; }
+.holo-card__points { display: inline-flex; align-items: baseline; gap: 4px; margin-block-end: 4px; }
+.holo-card__points bdi { color: var(--metal-hi); font: 800 15px/22px var(--font-latin); font-variant-numeric: tabular-nums; }
+.holo-place--gold .holo-card__points bdi { font-size: 18px; text-shadow: 0 0 14px var(--metal-glow); }
+.holo-card__points small { color: var(--arc-text-3); font-size: 11px; }
+
+/* The projector under each card: an oval of the card's light and a thin ring */
+.holo-place__beam {
+  position: absolute; z-index: 0; inset-inline: 4%; inset-block-end: -14px; block-size: 28px; border-radius: 50%;
+  background: radial-gradient(closest-side, var(--metal-glow), transparent);
+}
+.holo-place__beam::after { content: ''; position: absolute; inset: 32% 20%; border-radius: 50%; border: 1px solid color-mix(in srgb, var(--metal) 45%, transparent); }
+
+/* ── Change since the last daily update ───────────────────────────────────── */
+.arc-league-move {
+  display: inline-flex; align-items: center; justify-content: center; gap: 2px;
+  min-inline-size: 34px; padding: 0 6px; border-radius: var(--arc-radius-pill);
+  font: 700 11.5px/19px var(--font-latin);
+}
+.arc-league-move--up { color: var(--arc-lime); background: rgb(var(--holo-lime-rgb) / .1); }
+.arc-league-move--down { color: var(--arc-danger); background: rgb(255 155 138 / .1); }
+.arc-league-move--same { color: var(--arc-text-3); }
+.arc-league-move--new { color: var(--holo-cyan); box-shadow: inset 0 0 0 1px rgb(var(--holo-cyan-rgb) / .55); font-family: var(--font-arabic); }
+.arcade[lang='en'] .arc-league-move--new { font-family: var(--font-latin); }
+
+/* ── Positions 4–10: a compact, aligned list ──────────────────────────────── */
+.holo-list {
+  --cols: 28px minmax(0, 1fr) 64px 46px;
+  display: grid; align-content: start;
+  border: 1px solid var(--holo-line); border-radius: 18px; overflow: hidden;
+  background: linear-gradient(180deg, rgb(255 255 255 / .035), rgb(255 255 255 / .01));
+  box-shadow: inset 0 1px 0 rgb(var(--holo-cyan-rgb) / .22);
+}
+.holo-list[data-final] { --cols: 28px minmax(0, 1fr) 64px; }
+.holo-list__head, .holo-row { display: grid; grid-template-columns: var(--cols); align-items: center; gap: var(--space-8); padding-inline: var(--space-12); }
+.holo-list__head { min-block-size: 30px; border-block-end: 1px solid var(--holo-line); color: var(--arc-text-3); font-size: 11.5px; font-weight: 600; line-height: 16px; }
+.holo-list__head span:nth-child(n + 3) { justify-self: end; }
+.holo-list__rows { margin: 0; padding: 0; list-style: none; }
+.holo-row { min-block-size: 40px; border-block-end: 1px solid rgb(255 255 255 / .04); }
+.holo-row:last-child { border-block-end: 0; }
+.holo-row:nth-child(even) { background: rgb(255 255 255 / .018); }
+.holo-row__rank { color: var(--arc-text-3); font: 700 13px/20px var(--font-latin); font-variant-numeric: tabular-nums; }
+.holo-row__player { display: flex; flex-wrap: wrap; align-items: center; gap: 2px var(--space-8); min-inline-size: 0; }
+.holo-row__nick { flex: 1 1 0; min-inline-size: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; font-size: 14px; line-height: 20px; }
+.holo-row__points { justify-self: end; color: var(--arc-text); font: 700 14px/20px var(--font-latin); font-variant-numeric: tabular-nums; }
+.holo-row__move { justify-self: end; }
+
+/* ── The tester on the board (dev prototype): a cyan "You" tag and a lit row or card ── */
+.holo-you {
+  display: inline-flex; align-items: center; padding: 0 7px; border-radius: var(--arc-radius-pill);
+  background: var(--holo-cyan); color: var(--holo-on-metal); font: 700 10.5px/17px var(--font-arabic); white-space: nowrap;
+}
+.arcade[lang='en'] .holo-you { font-family: var(--font-latin); }
+.holo-row[data-you] { background: rgb(var(--holo-cyan-rgb) / .1); box-shadow: inset 0 0 0 1px rgb(var(--holo-cyan-rgb) / .5); }
+.holo-row[data-you] .holo-row__nick { color: var(--arc-text); font-weight: 700; flex: 0 1 auto; }
+.holo-place[data-you] .holo-card { outline: 2px solid rgb(var(--holo-cyan-rgb) / .85); outline-offset: 3px; }
+.holo-stage__you {
+  margin: 0; padding: 8px 14px; border: 1px solid rgb(var(--holo-cyan-rgb) / .45); border-radius: var(--arc-radius-pill);
+  background: rgb(var(--holo-cyan-rgb) / .08); color: var(--arc-text); font-size: 13px; font-weight: 600; line-height: 20px; text-align: center;
+}
+.holo-nick { display: grid; grid-template-columns: auto minmax(0, 220px); align-items: center; gap: 4px var(--space-8); margin: 0; }
+.holo-nick label { color: var(--arc-text-2); font-size: 12.5px; font-weight: 600; }
+.holo-nick input {
+  min-block-size: 44px; padding-inline: var(--space-12); border: 1px solid rgb(var(--holo-cyan-rgb) / .4); border-radius: var(--arc-radius-chip);
+  background: rgb(4 9 13 / .8); color: var(--arc-text); font: 600 14px/20px var(--font-arabic);
+}
+.arcade[lang='en'] .holo-nick input { font-family: var(--font-latin); }
+.holo-nick input:focus-visible { outline: 2px solid var(--color-border-focus); outline-offset: 2px; }
+.holo-nick input[aria-invalid] { border-color: var(--arc-danger-border); }
+.holo-nick__hint { grid-column: 1 / -1; color: var(--arc-text-3); font-size: 11.5px; line-height: 16px; }
+.holo-nick__hint[data-error] { color: var(--arc-danger); }
+@media (max-width: 599.98px) { .holo-nick { grid-template-columns: minmax(0, 1fr); } }
+
+/* On the preview page the board has no dialog around it: it carries the same screen surface. */
+.holo-board:not([data-compact]) .holo-stage {
+  padding: var(--space-16); border: 1px solid rgb(var(--holo-cyan-rgb) / .26); border-radius: 26px;
+  background: radial-gradient(90% 55% at 50% -14%, rgb(var(--holo-cyan-rgb) / .12), transparent 62%), var(--holo-ink);
+  box-shadow: 0 0 50px -20px rgb(var(--holo-cyan-rgb) / .45), inset 0 1px 0 rgb(255 255 255 / .07);
+}
+
+/* ── Smaller phones ───────────────────────────────────────────────────────── */
+@media (max-width: 379.98px) {
+  .holo-screen { padding-inline: var(--space-8); }
+  .holo-games { gap: 4px; }
+  .holo-game { min-block-size: 68px; padding-inline: 1px; font-size: 10px; line-height: 13px; }
+  .holo-game__icon { inline-size: 42px; block-size: 34px; }
+  .holo-podium { gap: 5px; }
+  .holo-card__nick { font-size: 12.5px; }
+  .holo-place--gold .holo-card__nick { font-size: 13.5px; }
+  .holo-place .holo-avatar { inline-size: 40px; block-size: 40px; }
+  .holo-place--gold .holo-avatar { inline-size: 48px; block-size: 48px; }
+  .holo-list { --cols: 24px minmax(0, 1fr) 56px 42px; }
+  .holo-list[data-final] { --cols: 24px minmax(0, 1fr) 56px; }
+  .holo-list__head, .holo-row { padding-inline: var(--space-8); gap: 6px; }
+}
+
+/* ── Larger screens: the Top 3 and the list side by side, the whole Top 10 at once ── */
+@media (min-width: 768px) {
+  .holo-screen { gap: var(--space-16); padding: var(--space-20) var(--space-24) var(--space-16); }
+  .holo-screen__title { font-size: 22px; line-height: 30px; }
+  .holo-emblem { inline-size: 52px; block-size: 52px; }
+  .holo-games { gap: var(--space-8); }
+  .holo-game { min-block-size: 86px; font-size: 12.5px; line-height: 16px; }
+  .holo-game__icon { inline-size: 64px; block-size: 51px; }
+  .holo-card { padding-inline: var(--space-8); }
+  .holo-card__nick { font-size: 14.5px; }
+  .holo-place--gold .holo-card__nick { font-size: 16px; }
+  .holo-place .holo-avatar { inline-size: 52px; block-size: 52px; }
+  .holo-place--gold .holo-avatar { inline-size: 64px; block-size: 64px; }
+  .holo-place--gold .holo-card__points bdi { font-size: 20px; }
+}
+@media (min-width: 900px) {
+  .holo-stage__body { grid-template-columns: minmax(0, 1.08fr) minmax(0, 1fr); align-items: center; gap: var(--space-24); }
+  .holo-podium { gap: 12px; padding: 48px 6px 26px; }
+  .holo-place--gold { --lift: 26px; }
+  .holo-card { padding: 30px 10px 14px; border-radius: 20px; }
+  .holo-place--gold .holo-card { padding-block: 38px 18px; }
+  .holo-card__rank { inline-size: 38px; block-size: 43px; font-size: 18px; }
+  .holo-place--gold .holo-card__rank { inline-size: 46px; block-size: 52px; font-size: 22px; }
+  .holo-card__crown { inline-size: 22px; inset-block-start: -54px; }
+  .holo-place .holo-avatar { inline-size: 60px; block-size: 60px; }
+  .holo-place .holo-avatar > span { font-size: 22px; }
+  .holo-place--gold .holo-avatar { inline-size: 76px; block-size: 76px; }
+  .holo-place--gold .holo-avatar > span { font-size: 28px; }
+  .holo-card__place { font-size: 12.5px; }
+  .holo-card__nick { font-size: 15.5px; line-height: 22px; }
+  .holo-place--gold .holo-card__nick { font-size: 17.5px; }
+  .holo-card__points bdi { font-size: 17px; }
+  .holo-place--gold .holo-card__points bdi { font-size: 23px; line-height: 28px; }
+  .holo-podium::before { block-size: 64px; }
+  .holo-podium::after { block-size: 32px; inset-block-end: 10px; }
+}
+
+/* ── Motion, restrained, only when the visitor allows it ──────────────────── */
+@media (prefers-reduced-motion: no-preference) {
+  /* The screen projects out of the trophy, then its content settles in. */
+  .arcade[data-motion='full'] .arc-dialog.arc-league-dialog[open] { animation: holo-expand 380ms var(--arc-ease-out) both; }
+  .arcade[data-motion='full'] .arc-dialog.arc-league-dialog--closing[open] { animation: holo-collapse 260ms cubic-bezier(.4, 0, 1, 1) both; }
+  .arcade[data-motion='full'] .arc-league-dialog[open]::backdrop { animation: holo-fade 300ms ease-out both; }
+  .arcade[data-motion='full'] .arc-league-dialog--closing[open]::backdrop { animation: holo-fade 260ms ease-in reverse both; }
+  .arcade[data-motion='full'] .arc-league-dialog[open] .holo-screen::after { animation: holo-sweep 720ms 160ms var(--arc-ease-out) both; }
+  .arcade[data-motion='full'] .arc-league-dialog[open] .holo-screen > :is(header, .holo-board, footer) { animation: holo-settle 420ms var(--arc-ease-out) both; }
+  .arcade[data-motion='full'] .arc-league-dialog[open] .holo-screen > .holo-board { animation-delay: 90ms; }
+  .arcade[data-motion='full'] .arc-league-dialog[open] .holo-screen > footer { animation-delay: 160ms; }
+  /* A new board: the cards rise onto their beams, the list fades in. */
+  .arcade[data-motion='full'] .holo-card { animation: holo-rise 460ms var(--arc-ease-out) both; }
+  .arcade[data-motion='full'] .holo-place--gold .holo-card { animation: holo-rise 460ms 60ms var(--arc-ease-out) both, holo-float 5.5s 600ms ease-in-out infinite; }
+  .arcade[data-motion='full'] .holo-place--bronze .holo-card { animation-delay: 110ms; }
+  .arcade[data-motion='full'] .holo-list__rows { animation: holo-fade 420ms 120ms ease-out both; }
+  .arcade[data-motion='full'] .holo-live i { animation: holo-pulse 2s ease-in-out infinite; }
+  .arcade[data-motion='full'] .holo-emblem::after { animation: holo-turn 18s linear infinite; }
+  .arcade[data-motion='full'] .holo-game__icon img { transition: filter var(--arc-base) var(--arc-ease-out), transform var(--arc-base) var(--arc-ease-out); }
+  .arcade[data-motion='full'] .holo-game[aria-selected='true'] .holo-game__icon img { transform: translateY(-2px) scale(1.05); }
+}
+@keyframes holo-expand {
+  from { opacity: 0; transform: translate(var(--from-x, 0), var(--from-y, 0)) scale(.1); }
+  55% { opacity: 1; }
+}
+@keyframes holo-collapse { to { opacity: 0; transform: translate(var(--from-x, 0), var(--from-y, 0)) scale(.1); } }
+@keyframes holo-fade { from { opacity: 0; } }
+@keyframes holo-sweep { 0% { opacity: 0; inset-block-start: 0; } 15% { opacity: 1; } 100% { opacity: 0; inset-block-start: calc(100% - 2px); } }
+@keyframes holo-settle { from { opacity: 0; translate: 0 8px; } }
+@keyframes holo-rise { from { opacity: 0; transform: translateY(calc(var(--lift) * -1 + 14px)); } }
+@keyframes holo-float { 50% { transform: translateY(calc(var(--lift) * -1 - 4px)); } }
+@keyframes holo-pulse { 50% { box-shadow: 0 0 0 5px rgb(182 242 58 / 0), 0 0 8px var(--arc-lime); opacity: .6; } }
+@keyframes holo-turn { to { rotate: 360deg; } }

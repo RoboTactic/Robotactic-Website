@@ -19,6 +19,8 @@
     "test:db-role": "node --test tests/runtime-role.test.cjs",
     "test:db-sponsors": "node --test tests/sponsors-db.test.cjs",
     "test:db-recognition": "node --test tests/recognition-db.test.cjs",
+    "test:db-facelab": "node --test tests/face-lab-db.test.cjs",
+    "test:db-rounds": "node --test tests/round-storage-db.test.cjs tests/round-service-db.test.cjs",
     "typecheck:config": "tsc --project frontend/tsconfig.json"
   },
   "devDependencies": {

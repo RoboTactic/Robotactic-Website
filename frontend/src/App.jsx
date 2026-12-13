@@ -2,6 +2,8 @@ import { useEffect, useLayoutEffect, useRef } from 'react';
 import { Navigate, Routes, Route, useLocation } from 'react-router-dom';
 import Navbar from './components/Navbar/Navbar';
 import Footer from './components/Footer/Footer';
+import HiddenProtocolHost from './components/HiddenProtocol/HiddenProtocolHost';
+import { HIDDEN_PROTOCOL_HASH, HIDDEN_PROTOCOL_PATH } from './components/HiddenProtocol/hiddenProtocolLink';
 import Home from './pages/Home/Home';
 import About from './pages/About/About';
 import Contact from './pages/Contact/Contact';
@@ -14,6 +16,7 @@ import Sponsors from './pages/Sponsors/Sponsors';
 import Recognition from './pages/Recognition/Recognition';
 import Dashboard from './pages/Dashboard/Dashboard';
 import NotFound from './pages/NotFound/NotFound';
+import ArcadeRoute from './arcade/ArcadeRoute';
 import { useLanguage } from './services/api/publicContentLanguage';
 import { PublicSectionState, useSectionVisibility } from './services/api/SectionVisibility';
 import VisitorTracker from './services/api/VisitorTracker';
@@ -53,8 +56,9 @@ function PublicPage({ children }) {
 }
 
 export default function App() {
-  const { pathname } = useLocation();
+  const { pathname, hash } = useLocation();
   const isDashboard = pathname.toLowerCase().startsWith('/dashboard');
+  const gameOpen = hash === HIDDEN_PROTOCOL_HASH && !isDashboard; // the hidden game names the tab while it is open
   const { isPathVisible } = useSectionVisibility();
   // Share the approved Refined Dark surface tokens with the dashboard; its
   // compact forms and navigation retain their own layout.
@@ -65,11 +69,11 @@ export default function App() {
   }, [isDashboard]);
   const { language, t } = useLanguage();
   useEffect(() => {
-    if (isDashboard || !isPathVisible(pathname)) return;
+    if (isDashboard || gameOpen || !isPathVisible(pathname)) return;
     const title = pageTitles[pathname.replace(/\/+$/, '') || '/'];
     if (title) document.title = t(title);
     document.querySelector('meta[name="description"]')?.setAttribute('content', t(metaDescription));
-  }, [isDashboard, pathname, language, isPathVisible]);
+  }, [isDashboard, gameOpen, pathname, language, isPathVisible]);
   return (
     <>
       <ScrollToTop />
@@ -92,12 +96,17 @@ export default function App() {
           {/* Stars of the Month: published periods only; an archived period has its own address. */}
           <Route path="/recognition" element={<Recognition />} />
           <Route path="/recognition/:slug" element={<Recognition />} />
+          {/* The hidden game opens over a page; its own address opens it over the home page. */}
+          <Route path={HIDDEN_PROTOCOL_PATH} element={<Navigate to={{ pathname: '/', hash: HIDDEN_PROTOCOL_HASH }} replace />} />
+          {/* RoboTactic Arcade: lazy-loaded, titles its own screens. */}
+          <Route path="/arcade/*" element={<ArcadeRoute />} />
           <Route caseSensitive path="/dashboard/*" element={<Dashboard />} />
           {/* Unknown public URLs only; /dashboard/* is matched above and keeps its own auth/access states. */}
           <Route path="*" element={<NotFound />} />
         </Routes>
       </main>
       {!isDashboard && <Footer />}
+      <HiddenProtocolHost />
     </>
   );
 }

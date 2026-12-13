@@ -3,10 +3,10 @@ import assert from 'node:assert/strict';
 import { linkCovers, navLinks, secondaryPages } from './site.js';
 import { publicSections, isPublicPathVisible } from './publicSections.js';
 
-test('the main navigation is the six approved links, in order, in both languages', () => {
+test('the main navigation is the approved links, in order, in both languages, with Games after Competitions', () => {
   assert.deepEqual(navLinks.map((link) => [link.path, link.label, link.labelEn]), [
     ['/', 'الرئيسية', 'Home'], ['/about', 'من نحن', 'About Us'], ['/competitions', 'المسابقات', 'Competitions'],
-    ['/workshops', 'الورش', 'Workshops'], ['/projects', 'معرض المشاريع', 'Project Showcase'], ['/team', 'الفريق', 'Team'],
+    ['/arcade', 'الألعاب', 'Games'], ['/workshops', 'الورش', 'Workshops'], ['/projects', 'معرض المشاريع', 'Project Showcase'], ['/team', 'الفريق', 'Team'],
   ]);
 });
 

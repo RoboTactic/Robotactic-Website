@@ -10,7 +10,7 @@ import { navLinks, secondaryPages } from '../../data/site';
 */
 const englishLabels = {
   '/': 'Home', '/about': 'About', '/competitions': 'Competitions', '/workshops': 'Workshops',
-  '/projects': 'Project Showcase', '/sponsors': 'Sponsors & Partners', '/team': 'Team', '/timeline': 'Timeline', '/dashboard': 'Dashboard',
+  '/projects': 'Project Showcase', '/sponsors': 'Sponsors & Partners', '/team': 'Team', '/timeline': 'Timeline', '/arcade': 'Games', '/dashboard': 'Dashboard',
 };
 export const destinations = [
   ...[...navLinks, ...secondaryPages].map(({ label, path }) => ({ path, label: [label, englishLabels[path]] })),

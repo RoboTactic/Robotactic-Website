@@ -1,0 +1,31 @@
+/* Compact pill (game cards) */
+.arc-level--compact {
+  display: inline-flex; align-items: center; gap: 6px;
+  min-block-size: 30px; padding: 3px 10px;
+  border: 1px solid var(--arc-border); border-radius: var(--arc-radius-chip);
+  background: var(--arc-surface-inset); color: var(--arc-text-2);
+  font-size: 13px; line-height: 20px; white-space: nowrap;
+}
+.arc-level--compact.arc-level--completed { border-color: rgb(22 166 106 / .45); color: var(--arc-text); }
+.arc-level--compact.arc-level--locked { border-style: dashed; color: var(--arc-text-3); }
+.arc-level__lock { flex: none; color: var(--arc-text-3); }
+
+/* Detailed tile (game page) */
+.arc-level--detailed {
+  display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: var(--space-16);
+  min-block-size: 72px; padding: var(--space-12) var(--space-16);
+  border: 1px solid var(--arc-border); border-radius: var(--arc-radius-tile);
+  background: var(--arc-key-light), var(--arc-surface-card); box-shadow: var(--arc-rim), var(--arc-shadow-1);
+}
+.arc-level__index {
+  display: grid; place-items: center; inline-size: 36px; block-size: 36px; border-radius: 50%;
+  background: var(--arc-surface-inset); border: 1px solid var(--arc-border-strong);
+  color: var(--arc-text-2); font: 700 15px/1 var(--font-latin);
+}
+.arc-level__text { display: grid; gap: 2px; min-inline-size: 0; }
+.arc-level--detailed .arc-level__name { color: var(--arc-text); font-weight: 700; font-size: 17px; }
+.arc-level--detailed .arc-level__status { color: var(--arc-text-2); font-size: 13.5px; line-height: 22px; }
+.arc-level--detailed.arc-level--completed { border-color: rgb(22 166 106 / .45); }
+.arc-level--detailed.arc-level--completed .arc-level__index { border-color: var(--arc-green); color: var(--arc-text-accent); }
+.arc-level--detailed.arc-level--locked { border-style: dashed; background: var(--arc-surface-inset); box-shadow: none; }
+.arc-level--detailed.arc-level--locked .arc-level__name { color: var(--arc-text-2); }

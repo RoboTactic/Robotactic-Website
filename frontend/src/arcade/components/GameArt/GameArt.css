@@ -1,0 +1,5 @@
+/* The artwork keeps its 400 × 170 ratio (never cropped or stretched). */
+.arc-art { position: relative; display: grid; margin: 0; background: var(--arc-surface-art); }
+.arc-art img { inline-size: 100%; block-size: auto; aspect-ratio: 400 / 170; }
+.arc-art__label { display: flex; padding: 6px var(--space-8) var(--space-8); background: var(--arc-surface-inset); border-block-start: 1px dashed rgb(242 193 78 / .35); }
+.arc-art__label .arc-badge { white-space: normal; }

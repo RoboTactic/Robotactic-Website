@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import Icon from '../Icon/Icon';
+import HiddenProtocolEntry from '../HiddenProtocol/HiddenProtocolEntry';
 import WebsiteCommitteeDialog from '../WebsiteCommittee/WebsiteCommitteeDialog';
 import { brand, contact } from '../../data/site';
 import { websiteCommittee } from '../../data/team';
@@ -53,6 +54,8 @@ export default function Footer() {
           <span>{t(websiteCommittee.name)}</span>
         </button>
         <p className="footer__copyright t-label" lang="en">{brand.copyright}</p>
+        {/* The way in to the hidden game (ROBOTACTIC // HIDDEN PROTOCOL). */}
+        <HiddenProtocolEntry />
       </div>
       <WebsiteCommitteeDialog open={committeeOpen} onClose={() => setCommitteeOpen(false)} />
     </footer>

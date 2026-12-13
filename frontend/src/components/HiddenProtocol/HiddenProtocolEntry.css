@@ -1,0 +1,28 @@
+/* The secret way in (footer): terminal text, unlike the site's links, quiet until it is noticed. */
+.hp-entry {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-inline-size: 88px; min-block-size: 44px; padding: 8px 14px;
+  border: 1px dashed transparent; border-radius: var(--radius-md); direction: ltr;
+  color: var(--color-text-muted); font: 600 12px/1 ui-monospace, 'SF Mono', Menlo, Consolas, monospace; letter-spacing: .16em; text-decoration: none;
+  transition: color 160ms ease, border-color 160ms ease;
+}
+.hp-entry__prompt { color: var(--color-brand-primary, #16A66A); animation: hp-entry-blink 1.6s steps(1) infinite; }
+.hp-entry:focus-visible { outline: 2px solid var(--color-border-focus); outline-offset: 2px; color: var(--color-brand-accent, #B6F23A); border-color: currentColor; }
+.hp-entry:active { color: var(--color-brand-accent, #B6F23A); }
+@media (hover: hover) and (pointer: fine) {
+  .hp-entry:hover { color: var(--color-brand-accent, #B6F23A); border-color: rgb(182 242 58 / .5); }
+  .hp-entry:hover .hp-entry__text { animation: hp-entry-glitch 420ms steps(2, end) infinite; }
+}
+/* Wide footer: a quiet line of its own under the row. */
+@media (min-width: 768px) {
+  .footer__inner > .hp-entry { grid-column: 1 / -1; grid-row: 2; justify-self: center; margin-block: -14px -8px; }
+}
+@keyframes hp-entry-blink { 50% { opacity: .25; } }
+@keyframes hp-entry-glitch {
+  0% { transform: translate(0, 0); text-shadow: 1px 0 #31D9F2, -1px 0 #FF3B45; }
+  50% { transform: translate(-1px, 1px); text-shadow: -1px 0 #31D9F2, 1px 0 #FF3B45; }
+  100% { transform: translate(1px, -1px); text-shadow: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .hp-entry { transition: none; }
+  .hp-entry__prompt, .hp-entry:hover .hp-entry__text { animation: none; }
+}
