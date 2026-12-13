@@ -6,6 +6,9 @@ export const publicSections = [
   // so direct game URLs always work. Each game's own state (Public / Private Preview / Hidden) still applies: the
   // server lists a game only while this section is visible AND the game is Public.
   { key: 'games', resource: 'feature-visibility', path: '/arcade', exact: true, label: ['الألعاب', 'Games'] },
+  // Hidden Protocol (Super Admin only), independent of Games: no page of its own; it controls the footer Easter egg
+  // entry, which shows while this is visible AND Hacker Mode's own state is Public (applied by the server's list).
+  { key: 'hidden_protocol', resource: 'feature-visibility', label: ['البروتوكول المخفي', 'Hidden Protocol'] },
   { key: 'announcements', resource: 'announcements', label: ['الإعلانات', 'Announcements'] },
   { key: 'about', resource: 'about', path: '/about', label: ['من نحن', 'About Us'] },
   { key: 'team', resource: 'team-members', path: '/team', label: ['الفريق', 'Team'] },

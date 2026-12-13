@@ -7,7 +7,8 @@ Visibility controls whether the public website **lists** a game. It never contro
 | Setting | Where | Who |
 |---|---|---|
 | **Games section** (visible or hidden) | Dashboard home → website section visibility, the "الألعاب" row, next to Competitions, Workshops, Projects, Announcements and About Us (migration 027) | Super Admin |
-| **Each game's state** (Public, Private Preview, Hidden) | Dashboard → Game visibility | Super Admin |
+| **Hidden Protocol section** (visible or hidden) | The same list, the "البروتوكول المخفي" row (migration 028) | Super Admin |
+| **Each game's state, and Hacker Mode's** (Public, Private Preview, Hidden) | Dashboard → Game visibility | Super Admin |
 
 How they combine:
 - A game is **listed** only while the Games section is visible **and** the game is Public.
@@ -20,7 +21,21 @@ How they combine:
   - each game's own state;
   - every game's own pages and **direct URLs**;
   - League rounds, results, leaderboards opened by link, and the Preview notice and `noindex` of each game.
-- **Hacker Mode** is a special feature with its own state only; the Games section does not change it.
+- **Games and Hidden Protocol are independent sections.** Changing one never changes the other.
+  - **Games** controls public discovery of the Games section: the Games link, `/arcade` and the game listings.
+  - **Hidden Protocol** controls discovery of the footer Easter egg only: the `>_ ???` entry shows while the Hidden
+    Protocol section is visible **and** Hacker Mode's own state is Public.
+  - Neither changes how Hidden Protocol works once opened. Its trigger, animations, security layers and the
+    `#hidden-protocol` and `/hidden-protocol` links are unchanged, so a direct link still opens it.
+
+| Games | Hidden Protocol | Result |
+|---|---|---|
+| Visible | Visible | Games listed; footer entry shown |
+| Visible | Hidden | Games listed; no footer entry |
+| Hidden | Visible | No Games link, `/arcade` not found, no game listed; footer entry shown |
+| Hidden | Hidden | Neither |
+
+  In every case, direct game URLs, leaderboard links and the League keep working.
 - **Audit:** every section change, Games included, is written to the append-only admin audit log (old value, new
   value, who, when) in the same statement as the change.
 

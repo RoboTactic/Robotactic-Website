@@ -182,6 +182,37 @@ test("Feature visibility and the admin audit log: Super Admin only, audited atom
       assert.ok(transitions.every((row) => row.at instanceof Date));
     });
 
+    await t.test("Games and Hidden Protocol are independent sections: all four combinations (migration 028)", async () => {
+      const set = (key, visible, who = "super") => request("PATCH", `/admin/section-visibility/${key}`, { cookie: cookies[who], body: { visible } });
+      const flags = async () => (await request("GET", "/public/section-visibility", { origin: null })).body.data;
+      // Hacker Mode's own state Public for this check (it was Hidden earlier in this test).
+      assert.equal((await request("PATCH", "/admin/feature-visibility/hidden-protocol", { cookie: cookies.super, body: { state: "public", confirm: true } })).status, 200);
+      const statesBefore = (await request("GET", "/admin/feature-visibility", { cookie: cookies.super })).body.data.map((item) => [item.feature, item.state]);
+      assert.equal((await flags()).hidden_protocol, true, "seeded visible");
+      assert.equal((await set("hidden_protocol", false, "manager")).status, 403, "a Competition Manager cannot change it");
+      assert.equal((await request("PATCH", "/admin/section-visibility/hidden_protocol", { body: { visible: false } })).status, 401, "signed out");
+      assert.equal((await flags()).hidden_protocol, true, "refused attempts change nothing");
+      const auditBefore = (await owner.query("SELECT count(*)::int AS c FROM admin_audit_log WHERE action = 'section_visibility_changed'")).rows[0].c;
+      for (const [games, hp] of [[true, true], [true, false], [false, true], [false, false], [true, true]]) {
+        await set("games", games);
+        await set("hidden_protocol", hp);
+        const now = await flags();
+        assert.deepEqual([now.games, now.hidden_protocol], [games, hp], `flags ${games}/${hp}`);
+        const listed = await publicList();
+        assert.equal(listed.includes("robo-pairs"), games, `games listed for ${games}/${hp}`);
+        assert.equal(listed.includes("hidden-protocol"), hp, `footer entry for ${games}/${hp}`);
+        // Direct access is unaffected in every combination.
+        assert.equal((await request("GET", "/arcade/league/board?game=robo-pairs&level=trainee", { origin: null })).status, 200);
+        assert.equal((await request("GET", "/public/feature-visibility/hidden-protocol", { origin: null })).body.data.state, "public");
+      }
+      assert.deepEqual((await request("GET", "/admin/feature-visibility", { cookie: cookies.super })).body.data.map((item) => [item.feature, item.state]), statesBefore, "no game or Hacker Mode state changed");
+      // One audit row per actual change, each naming its own section.
+      const rows = (await owner.query("SELECT target_id, detail FROM admin_audit_log WHERE action = 'section_visibility_changed' ORDER BY id OFFSET $1", [auditBefore])).rows;
+      assert.deepEqual(rows.map((row) => [row.target_id, row.detail.from, row.detail.to]), [
+        ["hidden_protocol", true, false], ["games", true, false], ["hidden_protocol", false, true],
+        ["hidden_protocol", true, false], ["games", false, true], ["hidden_protocol", false, true]]);
+    });
+
     await t.test("admin permission changes are audited in the same transaction, never with a password", async () => {
       const password = randomBytes(18).toString("base64url");
       const created = await request("POST", "/admin/users", { cookie: cookies.super, body: { full_name: "Fixture Workshops", login_name: "fixture_ws", role_code: "workshop_manager", password } });

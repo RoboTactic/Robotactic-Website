@@ -30,11 +30,13 @@ async function competitionOpen(pool) {
 module.exports = {
   FEATURES,
   STATES,
-  // The games the website lists: Public ones, and none while the Games section is hidden (migration 027).
-  // Hacker Mode has its own state only. Discovery only: no direct URL depends on this.
+  // What the website lists: Public features, minus the six games while the Games section is hidden (migration 027),
+  // minus Hacker Mode while the Hidden Protocol section is hidden (migration 028). The two sections never affect each
+  // other. Discovery only: no direct URL depends on this.
   async listPublic(pool) {
-    const [keys, gamesShown] = await Promise.all([repository.listPublic(pool), sectionVisibility.isVisible(pool, "games")]);
-    return gamesShown ? keys : keys.filter((key) => !GAME_KEYS.includes(key));
+    const [keys, gamesShown, hiddenProtocolShown] = await Promise.all([repository.listPublic(pool),
+      sectionVisibility.isVisible(pool, "games"), sectionVisibility.isVisible(pool, "hidden_protocol")]);
+    return keys.filter((key) => (GAME_KEYS.includes(key) ? gamesShown : key === "hidden-protocol" ? hiddenProtocolShown : true));
   },
   async stateOf(pool, value) {
     return { feature: feature(value), state: (await repository.stateOf(pool, value)) ?? "public" };

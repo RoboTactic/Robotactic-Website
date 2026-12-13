@@ -74,3 +74,15 @@ test('Games hides only the Arcade home and its link, never a game page (direct U
   assert.equal(canManageVisibility({ role_code: 'super_admin' }, games), true);
   assert.equal(canManageVisibility({ role_code: 'competition_manager', permissions: ['feature-visibility', 'competitions'] }, games), false, 'Super Admin only');
 });
+
+test('Hidden Protocol is its own section, independent of Games, with no page to hide', () => {
+  const hp = publicSections.find(section => section.key === 'hidden_protocol');
+  assert.deepEqual([hp.path, hp.resource, hp.label], [undefined, 'feature-visibility', ['البروتوكول المخفي', 'Hidden Protocol']]);
+  const flags = Object.fromEntries(publicSections.map(section => [section.key, true]));
+  const off = { ...flags, hidden_protocol: false };
+  for (const path of ['/', '/arcade', '/arcade/robo-snake', '/hidden-protocol', '/about']) assert.equal(isPublicPathVisible(off, path), true, path);
+  assert.equal(isPublicPathVisible({ ...off, games: false }, '/arcade'), false, 'Games keeps its own setting');
+  assert.equal(isPublicPathVisible({ ...flags, games: false }, '/arcade/robo-snake'), true);
+  assert.equal(canManageVisibility({ role_code: 'competition_manager', permissions: ['feature-visibility'] }, hp), false, 'Super Admin only');
+  assert.equal(canManageVisibility({ role_code: 'super_admin' }, hp), true);
+});
