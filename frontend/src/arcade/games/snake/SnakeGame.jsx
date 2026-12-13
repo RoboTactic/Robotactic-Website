@@ -1,16 +1,17 @@
-import { useCallback, useEffect, useReducer, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import ArcadeButton from '../../components/ArcadeButton/ArcadeButton';
 import ArcadeIcon from '../../components/ArcadeIcon/ArcadeIcon';
 import SnakeArena, { DirectionPad } from './SnakeArena';
 import { SnakePauseDialog, SnakeResultsDialog } from './SnakeDialogs';
-import { QUICK_BONUS, createSnakeGame, levelConfig, orbFading, quickLeft, quickOpen, scoreRun, snakeReducer, starsFor, stepMs } from './rules';
+import { QUICK_BONUS, createSnakeGame, levelConfig, orbFading, quickLeft, quickOpen, scoreRun, snakeReducer, starsFor, stepMs, withOrbSeeds } from './rules';
 import { ARCADE_LEVELS } from '../../data/games';
 import { MAX_BEST_VALUE, getLevelStates } from '../../domain/progress';
 import { formatDuration } from '../../services/stopwatch';
 import { useArcade, useReducedMotion } from '../../state/useArcade';
 import { useArcadeShell, useArcadeSound, useDocumentHidden, useStopwatch } from '../../hooks/useGameHooks';
 import { useLanguage } from '../../../services/api/publicContentLanguage';
+import { usePauseSignal, useRoundState } from '../../league/useLeagueRound';
 
 const GAME_ID = 'robo-snake';
 const KEYS = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right', w: 'up', s: 'down', a: 'left', d: 'right', W: 'up', S: 'down', A: 'left', D: 'right' };
@@ -39,8 +40,17 @@ function statusLine(state, paused, quick, t) {
   tick every stepMs of running time. The clock and the snake stop while paused, while the settings are
   open and while the tab is hidden (leaving the tab pauses the round). Every timer and listener belongs
   to this screen; a restart remounts it. A round left early, reloaded or crashed is not saved.
+  League (`league` set): the snake runs on this screen's clock from the orb seeds the server revealed;
+  its moves are sent at least every second (at once when an orb is taken, at the end, and on pause or
+  resume), and the server replays them with the same rules. It starts as soon as the round opens, and
+  nothing is saved here (the result is the server's).
 */
-export default function SnakeGame({ levelId, seed, onRestart, onNew }) {
+const snakeLeague = {
+  initLeague: (opening) => createSnakeGame(opening.levelId, null, { orbSeeds: opening.reveal?.orbSeeds ?? {} }),
+  merge: (state, reveal) => (reveal.orbSeeds ? withOrbSeeds(state, reveal.orbSeeds) : state),
+  flushNow: (action, before, after) => action.type === 'pause' || action.type === 'resume' || after.orbs !== before.orbs || after.phase !== before.phase,
+};
+export default function SnakeGame({ levelId, seed, onRestart, onNew, league = null }) {
   const { t } = useLanguage();
   const navigate = useNavigate();
   const { record, persistent, actions } = useArcade();
@@ -53,7 +63,8 @@ export default function SnakeGame({ levelId, seed, onRestart, onNew }) {
   const levelStates = getLevelStates(record, GAME_ID);
   const best = levelStates.find((item) => item.id === levelId).best;
 
-  const [state, dispatch] = useReducer(snakeReducer, null, () => createSnakeGame(levelId, seed));
+  const { state, dispatch } = useRoundState({ league, mode: 'streamed', reducer: snakeReducer,
+    initPractice: () => createSnakeGame(levelId, seed), ...snakeLeague });
   const [pauseMode, setPauseMode] = useState(null);
   const [outcome, setOutcome] = useState(null);
   const [resultsOpen, setResultsOpen] = useState(false);
@@ -107,7 +118,10 @@ export default function SnakeGame({ levelId, seed, onRestart, onNew }) {
   }, [state.seq]); // keyed on the event only: one cue per event
 
   const turnTo = useCallback((dir) => { if (!frozen) dispatch({ type: 'turn', dir }); }, [frozen]);
-  const start = useCallback(() => { if (!frozen) dispatch({ type: 'turn', dir: state.dir }); }, [frozen, state.dir]);
+  const start = useCallback(() => { if (!frozen) dispatch({ type: 'turn', dir: state.dir }); }, [frozen, state.dir, dispatch]);
+  // League: the round's clock started when it opened, so the snake starts at once; pauses are sent.
+  useEffect(() => { if (league && state.phase === 'ready') start(); }, []); // eslint-disable-line react-hooks/exhaustive-deps -- once, on open
+  usePauseSignal(league, dispatch, frozen, state.phase === 'playing');
 
   // Arrows and WASD turn; Space or Enter starts; Escape or P pauses. Arrows never scroll the page here.
   useEffect(() => {
@@ -133,7 +147,7 @@ export default function SnakeGame({ levelId, seed, onRestart, onNew }) {
 
   // The end: save a completed round once (a crash saves nothing), then show the result.
   useEffect(() => {
-    if (!finished || recorded.current) return undefined;
+    if (!finished || recorded.current || league) return undefined; // League: the server's result, shown by the League screen
     recorded.current = true;
     const timeMs = Math.min(MAX_BEST_VALUE, Math.max(1, Math.round(clock.read())));
     const scored = scoreRun(state);
@@ -229,7 +243,7 @@ export default function SnakeGame({ levelId, seed, onRestart, onNew }) {
         onNew={onNew}
         onBack={leave}
       />
-      {finished && !resultsOpen && outcome && (
+      {finished && !resultsOpen && outcome && !league && (
         <div className="snake__done">
           <p><ArcadeIcon name={outcome.result.completed ? 'check' : 'close'} size={18} /> {outcome.result.completed ? t('اكتمل المستوى.', 'Level complete.') : t('انتهت الجولة.', 'Round over.')}</p>
           <ArcadeButton variant="secondary" onClick={() => setResultsOpen(true)}>{t('عرض النتيجة', 'Show results')}</ArcadeButton>

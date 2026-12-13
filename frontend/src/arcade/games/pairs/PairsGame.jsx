@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useReducer, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import ArcadeButton from '../../components/ArcadeButton/ArcadeButton';
 import ArcadeIcon from '../../components/ArcadeIcon/ArcadeIcon';
@@ -22,6 +22,7 @@ import { useArcadeShell, useArcadeSound, useDocumentHidden, useStopwatch } from 
 import { useOrientationGate } from '../../hooks/useOrientationGate';
 import OrientationGate from '../../components/OrientationGate/OrientationGate';
 import { useLanguage } from '../../../services/api/publicContentLanguage';
+import { useRoundState } from '../../league/useLeagueRound';
 
 const GAME_ID = 'robo-pairs';
 const MISS_HOLD_MS = 900; // a missed pair stays visible this long before it turns back
@@ -84,8 +85,10 @@ function coachLine(state, paused, t, language) {
   finished or abandoned round can run later. A round that is left early is not saved.
   The elapsed time (the `timeMs` best) stops while paused, during the Scan reveal (D27) and during
   the Shuffle animation (when the tiles can't be used).
+  League (`league` set, league/LeagueScreens.jsx): the board is the server's view, every flip, Scan and
+  turn-back goes to the server, and nothing is saved here: the result is the server's.
 */
-export default function PairsGame({ levelId, onRestart }) {
+export default function PairsGame({ levelId, onRestart, league = null }) {
   const { t, language } = useLanguage();
   const navigate = useNavigate();
   const { record, persistent, actions } = useArcade();
@@ -99,7 +102,8 @@ export default function PairsGame({ levelId, onRestart }) {
   const targets = starTargets(levelId);
   const bestMoves = getLevelStates(record, GAME_ID).find((item) => item.id === levelId).best.moves;
 
-  const [state, dispatch] = useReducer(pairsReducer, levelId, (id) => createPairsGame(id, createRng(randomSeed())));
+  const { state, dispatch } = useRoundState({ league, mode: 'stepped', reducer: pairsReducer,
+    initPractice: () => createPairsGame(levelId, createRng(randomSeed())), toState: (view) => view });
   const [pauseMode, setPauseMode] = useState(null); // null | 'pause' | 'leave'
   const [outcome, setOutcome] = useState(null); // { result, summary, rank } once the board is cleared
   const [resultsOpen, setResultsOpen] = useState(false);
@@ -170,7 +174,7 @@ export default function PairsGame({ levelId, onRestart }) {
 
   // The win: save once, then open the results after the last tiles have left the board.
   useEffect(() => {
-    if (!finished || recorded.current) return undefined;
+    if (!finished || recorded.current || league) return undefined; // League: the server's result, shown by the League screen
     recorded.current = true;
     const timeMs = Math.min(MAX_BEST_VALUE, Math.max(1, Math.round(clock.read())));
     const stars = starsForTurns(levelId, state.turns);
@@ -276,7 +280,7 @@ export default function PairsGame({ levelId, onRestart }) {
         onReplay={onRestart}
         onBack={leave}
       />
-      {finished && !resultsOpen && outcome && (
+      {finished && !resultsOpen && outcome && !league && (
         <div className="pairs__done">
           <p><ArcadeIcon name="check" size={18} /> {t('اكتمل المستوى.', 'Level complete.')}</p>
           <ArcadeButton variant="secondary" onClick={() => setResultsOpen(true)}>{t('عرض النتيجة', 'Show results')}</ArcadeButton>

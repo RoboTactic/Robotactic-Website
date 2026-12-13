@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useReducer, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import ArcadeButton from '../../components/ArcadeButton/ArcadeButton';
 import ArcadeIcon from '../../components/ArcadeIcon/ArcadeIcon';
@@ -14,6 +14,7 @@ import { formatDuration } from '../../services/stopwatch';
 import { useArcade, useReducedMotion } from '../../state/useArcade';
 import { useArcadeShell, useArcadeSound, useDocumentHidden, useStopwatch } from '../../hooks/useGameHooks';
 import { useLanguage } from '../../../services/api/publicContentLanguage';
+import { useRoundState } from '../../league/useLeagueRound';
 
 const GAME_ID = 'circuit-rush';
 const TILES = Object.freeze({
@@ -43,7 +44,11 @@ function coachLine(state, trace, paused, t, language) {
   while the board can be played: it stops while paused, while the settings are open and while the
   tab is hidden, and the board is hidden while paused so a pause cannot be used to plan.
 */
-export default function CircuitGame({ levelId, boardIndex, onRestart, onNewBoard }) {
+/*
+  League (`league` set): the board comes from the server (Master and Legend from its pool), every turn
+  goes to the server and the screen shows its view; nothing is saved here (the result is the server's).
+*/
+export default function CircuitGame({ levelId, boardIndex, onRestart, onNewBoard, league = null }) {
   const { t, language, dir } = useLanguage();
   const navigate = useNavigate();
   const { record, persistent, actions } = useArcade();
@@ -54,7 +59,8 @@ export default function CircuitGame({ levelId, boardIndex, onRestart, onNewBoard
 
   const levelInfo = ARCADE_LEVELS.find((item) => item.id === levelId);
   const best = getLevelStates(record, GAME_ID).find((item) => item.id === levelId).best;
-  const [state, dispatch] = useReducer(circuitReducer, null, () => createCircuitGame(levelId, createRng(randomSeed()), boardIndex));
+  const { state, dispatch } = useRoundState({ league, mode: 'stepped', reducer: circuitReducer,
+    initPractice: () => createCircuitGame(levelId, createRng(randomSeed()), boardIndex), toState: (view) => view });
   const trace = useMemo(() => traceCurrent(state.board), [state.board]);
   const [pauseMode, setPauseMode] = useState(null); // null | 'pause' | 'leave'
   const [outcome, setOutcome] = useState(null);
@@ -103,7 +109,7 @@ export default function CircuitGame({ levelId, boardIndex, onRestart, onNewBoard
 
   // The win: save once, then open the results after the current has run to the core.
   useEffect(() => {
-    if (!finished || recorded.current) return undefined;
+    if (!finished || recorded.current || league) return undefined; // League: the server's result, shown by the League screen
     recorded.current = true;
     const timeMs = Math.min(MAX_BEST_VALUE, Math.max(1, Math.round(clock.read())));
     const scored = scoreRound(levelId, { moves: state.moves, par: state.board.par, timeMs });
@@ -198,7 +204,7 @@ export default function CircuitGame({ levelId, boardIndex, onRestart, onNewBoard
         onReplay={() => onRestart({ newBoard: true })}
         onBack={leave}
       />
-      {finished && !resultsOpen && outcome && (
+      {finished && !resultsOpen && outcome && !league && (
         <div className="circuit-round__done">
           <p><ArcadeIcon name="check" size={18} /> {t('وصلت الطاقة إلى النواة.', 'The core is powered.')}</p>
           <ArcadeButton variant="secondary" onClick={() => setResultsOpen(true)}>{t('عرض النتيجة', 'Show results')}</ArcadeButton>

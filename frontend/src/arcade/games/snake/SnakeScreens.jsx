@@ -12,6 +12,7 @@ import { randomSeed } from '../../services/rng';
 import { useArcade } from '../../state/useArcade';
 import { useArcadeTitle } from '../../hooks/useArcadeTitle';
 import { useLanguage } from '../../../services/api/publicContentLanguage';
+import { LeagueLevels, ModeSwitch, useArcadeMode } from '../../league/LeagueScreens';
 
 const GAME_ID = 'robo-snake';
 const game = findGame(GAME_ID);
@@ -50,6 +51,7 @@ function MiniArena({ levelId }) {
 
 /* Game sheet (the start screen): the name, one line of what to do, the stars, and the five levels. */
 export function SnakeSheet() {
+  const mode = useArcadeMode();
   const { t } = useLanguage();
   const { record } = useArcade();
   const [help, setHelp] = useState(false);
@@ -76,39 +78,43 @@ export function SnakeSheet() {
         <ArcadeButton variant="quiet" icon="info" className="snake-sheet__help" onClick={() => setHelp(true)}>{t('كيف ألعب؟', 'How to play')}</ArcadeButton>
       </header>
 
-      <ul className="snake-sheet__levels" aria-label={t('اختر مستوى', 'Choose a level')}>
-        {levels.map((level) => {
-          const name = t(level.name);
-          const config = SNAKE_LEVELS[level.id];
-          return (
-            <li key={level.id}>
-              <article className={`snake-level snake-level--${level.status}`} data-next={level === next || undefined} aria-labelledby={`snake-level-${level.id}`}>
-                <div className="snake-level__head">
-                  <h2 id={`snake-level-${level.id}`} className="snake-level__name">{name}</h2>
-                  {level.unlocked
-                    ? <Stars count={level.stars} size={20} label={t(`${level.stars} من ${MAX_STARS_PER_LEVEL} نجوم`, `${level.stars} of ${MAX_STARS_PER_LEVEL} stars`)} />
-                    : <ArcadeIcon name="lock" size={20} label={t('مقفل', 'Locked')} />}
-                </div>
-                <MiniArena levelId={level.id} />
-                <p className="snake-level__challenge">{t(config.challenge)} · {t(`الهدف: ${config.target} كرة`, `Target: ${config.target} orbs`)}</p>
-                <p className="snake-level__meta">
-                  {!level.unlocked
-                    ? t(`نجمة واحدة في «${t(level.requires.name)}» لفتحه`, `1 star in ${t(level.requires.name)} to unlock`)
-                    : level.best.score
-                      ? <>{t('أفضل نتيجة', 'Best')}: <bdi>{level.best.score}</bdi> / <bdi>{maxScore(level.id)}</bdi> · <bdi>{formatDuration(level.best.timeMs ?? 0)}</bdi></>
-                      : t(DETAILS[level.id])}
-                </p>
-                {level.unlocked && (
-                  <ArcadeButton to={`/arcade/${GAME_ID}/${level.id}`} variant={level === next ? 'primary' : 'secondary'} icon="play" className="snake-level__play"
-                    label={level.stars > 0 ? t(`العب «${name}» مرة أخرى`, `Play ${name} again`) : t(`العب مستوى «${name}»`, `Play ${name}`)}>
-                    {level.stars > 0 ? t('العب مرة أخرى', 'Play again') : t('العب', 'Play')}
-                  </ArcadeButton>
-                )}
-              </article>
-            </li>
-          );
-        })}
-      </ul>
+      <ModeSwitch gameId={GAME_ID} />
+
+      {mode === 'league' ? <LeagueLevels gameId={GAME_ID} /> : (
+        <ul className="snake-sheet__levels" aria-label={t('اختر مستوى', 'Choose a level')}>
+          {levels.map((level) => {
+            const name = t(level.name);
+            const config = SNAKE_LEVELS[level.id];
+            return (
+              <li key={level.id}>
+                <article className={`snake-level snake-level--${level.status}`} data-next={level === next || undefined} aria-labelledby={`snake-level-${level.id}`}>
+                  <div className="snake-level__head">
+                    <h2 id={`snake-level-${level.id}`} className="snake-level__name">{name}</h2>
+                    {level.unlocked
+                      ? <Stars count={level.stars} size={20} label={t(`${level.stars} من ${MAX_STARS_PER_LEVEL} نجوم`, `${level.stars} of ${MAX_STARS_PER_LEVEL} stars`)} />
+                      : <ArcadeIcon name="lock" size={20} label={t('مقفل', 'Locked')} />}
+                  </div>
+                  <MiniArena levelId={level.id} />
+                  <p className="snake-level__challenge">{t(config.challenge)} · {t(`الهدف: ${config.target} كرة`, `Target: ${config.target} orbs`)}</p>
+                  <p className="snake-level__meta">
+                    {!level.unlocked
+                      ? t(`نجمة واحدة في «${t(level.requires.name)}» لفتحه`, `1 star in ${t(level.requires.name)} to unlock`)
+                      : level.best.score
+                        ? <>{t('أفضل نتيجة', 'Best')}: <bdi>{level.best.score}</bdi> / <bdi>{maxScore(level.id)}</bdi> · <bdi>{formatDuration(level.best.timeMs ?? 0)}</bdi></>
+                        : t(DETAILS[level.id])}
+                  </p>
+                  {level.unlocked && (
+                    <ArcadeButton to={`/arcade/${GAME_ID}/${level.id}`} variant={level === next ? 'primary' : 'secondary'} icon="play" className="snake-level__play"
+                      label={level.stars > 0 ? t(`العب «${name}» مرة أخرى`, `Play ${name} again`) : t(`العب مستوى «${name}»`, `Play ${name}`)}>
+                      {level.stars > 0 ? t('العب مرة أخرى', 'Play again') : t('العب', 'Play')}
+                    </ArcadeButton>
+                  )}
+                </article>
+              </li>
+            );
+          })}
+        </ul>
+      )}
 
       <ArcadeDialog open={help} onCancel={() => setHelp(false)} labelledBy="snake-help-title" initialFocus={closeRef} className="snake-dialog snake-help">
         <h2 id="snake-help-title" className="arc-dialog__title">{t('طريقة اللعب', 'How to play')}</h2>

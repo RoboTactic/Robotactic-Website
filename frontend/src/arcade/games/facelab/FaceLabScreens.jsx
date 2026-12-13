@@ -12,6 +12,7 @@ import { formatDuration } from '../../services/stopwatch';
 import { useArcade } from '../../state/useArcade';
 import { useArcadeTitle } from '../../hooks/useArcadeTitle';
 import { useLanguage } from '../../../services/api/publicContentLanguage';
+import { LeagueLevels, ModeSwitch, useArcadeMode } from '../../league/LeagueScreens';
 
 const GAME_ID = 'face-lab';
 const game = findGame(GAME_ID);
@@ -52,6 +53,7 @@ function MiniPicture({ levelId }) {
 /* Game sheet: the name, one line of what to do, the stars, and the five levels to choose from.
    The steps and each level's details are one tap away in the help dialog. */
 export function FaceLabSheet() {
+  const mode = useArcadeMode();
   const { t, language } = useLanguage();
   const { record } = useArcade();
   useArcadeTitle([`${game.name[0]} — ألعاب روبوتاكتيك | RoboTactic`, `${game.name[1]} — RoboTactic Arcade | RoboTactic`]);
@@ -78,38 +80,42 @@ export function FaceLabSheet() {
         </p>
         <ArcadeButton variant="quiet" icon="info" className="fl-sheet__help" onClick={() => setHelp(true)}>{t('كيف ألعب؟', 'How to play')}</ArcadeButton>
       </header>
-      <ul className="fl-sheet__levels" aria-label={t('اختر مستوى', 'Choose a level')}>
-        {levels.map((level) => {
-          const name = t(level.name);
-          return (
-            <li key={level.id}>
-              <article className={`fl-level fl-level--${level.status}`} data-next={level === next || undefined} aria-labelledby={`fl-level-${level.id}`}>
-                <div className="fl-level__head">
-                  <h2 id={`fl-level-${level.id}`} className="fl-level__name">{name}</h2>
-                  {level.unlocked
-                    ? <Stars count={level.stars} size={20} label={t(`${level.stars} من ${MAX_STARS_PER_LEVEL} نجوم`, `${level.stars} of ${MAX_STARS_PER_LEVEL} stars`)} />
-                    : <ArcadeIcon name="lock" size={20} label={t('مقفل', 'Locked')} />}
-                </div>
-                <MiniPicture levelId={level.id} />
-                <p className="fl-level__size">{levelSize(level.id, t)}</p>
-                <p className="fl-level__meta">
-                  {!level.unlocked
-                    ? t(`نجمة واحدة في «${t(level.requires.name)}» لفتحه`, `1 star in ${t(level.requires.name)} to unlock`)
-                    : level.best.checks
-                      ? <>{t('أفضل نتيجة', 'Best')}: {plural(language, level.best.checks, CHECKS)} · <bdi>{formatDuration(level.best.timeMs ?? 0)}</bdi></>
-                      : t(`3 نجوم عند ${plural('ar', starTargets(level.id).three, CHECKS)} أو أقل`, `3 stars at ${starTargets(level.id).three} checks or fewer`)}
-                </p>
-                {level.unlocked && (
-                  <ArcadeButton to={`/arcade/${GAME_ID}/${level.id}`} variant={level === next ? 'primary' : 'secondary'} icon="play" className="fl-level__play"
-                    label={level.stars > 0 ? t(`العب «${name}» مرة أخرى`, `Play ${name} again`) : t(`العب مستوى «${name}»`, `Play ${name}`)}>
-                    {level.stars > 0 ? t('العب مرة أخرى', 'Play again') : t('العب', 'Play')}
-                  </ArcadeButton>
-                )}
-              </article>
-            </li>
-          );
-        })}
-      </ul>
+
+      <ModeSwitch gameId={GAME_ID} />
+      {mode === 'league' ? <LeagueLevels gameId={GAME_ID} /> : (
+        <ul className="fl-sheet__levels" aria-label={t('اختر مستوى', 'Choose a level')}>
+          {levels.map((level) => {
+            const name = t(level.name);
+            return (
+              <li key={level.id}>
+                <article className={`fl-level fl-level--${level.status}`} data-next={level === next || undefined} aria-labelledby={`fl-level-${level.id}`}>
+                  <div className="fl-level__head">
+                    <h2 id={`fl-level-${level.id}`} className="fl-level__name">{name}</h2>
+                    {level.unlocked
+                      ? <Stars count={level.stars} size={20} label={t(`${level.stars} من ${MAX_STARS_PER_LEVEL} نجوم`, `${level.stars} of ${MAX_STARS_PER_LEVEL} stars`)} />
+                      : <ArcadeIcon name="lock" size={20} label={t('مقفل', 'Locked')} />}
+                  </div>
+                  <MiniPicture levelId={level.id} />
+                  <p className="fl-level__size">{levelSize(level.id, t)}</p>
+                  <p className="fl-level__meta">
+                    {!level.unlocked
+                      ? t(`نجمة واحدة في «${t(level.requires.name)}» لفتحه`, `1 star in ${t(level.requires.name)} to unlock`)
+                      : level.best.checks
+                        ? <>{t('أفضل نتيجة', 'Best')}: {plural(language, level.best.checks, CHECKS)} · <bdi>{formatDuration(level.best.timeMs ?? 0)}</bdi></>
+                        : t(`3 نجوم عند ${plural('ar', starTargets(level.id).three, CHECKS)} أو أقل`, `3 stars at ${starTargets(level.id).three} checks or fewer`)}
+                  </p>
+                  {level.unlocked && (
+                    <ArcadeButton to={`/arcade/${GAME_ID}/${level.id}`} variant={level === next ? 'primary' : 'secondary'} icon="play" className="fl-level__play"
+                      label={level.stars > 0 ? t(`العب «${name}» مرة أخرى`, `Play ${name} again`) : t(`العب مستوى «${name}»`, `Play ${name}`)}>
+                      {level.stars > 0 ? t('العب مرة أخرى', 'Play again') : t('العب', 'Play')}
+                    </ArcadeButton>
+                  )}
+                </article>
+              </li>
+            );
+          })}
+        </ul>
+      )}
 
       <ArcadeDialog open={help} onCancel={() => setHelp(false)} labelledBy="fl-help-title" initialFocus={closeRef} className="fl-help">
         <h2 id="fl-help-title" className="arc-dialog__title">{t('طريقة اللعب', 'How to play')}</h2>

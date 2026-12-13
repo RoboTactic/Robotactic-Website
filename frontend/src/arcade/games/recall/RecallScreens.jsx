@@ -13,6 +13,7 @@ import { randomSeed } from '../../services/rng';
 import { useArcade } from '../../state/useArcade';
 import { useArcadeTitle } from '../../hooks/useArcadeTitle';
 import { useLanguage } from '../../../services/api/publicContentLanguage';
+import { LeagueLevels, ModeSwitch, useArcadeMode } from '../../league/LeagueScreens';
 
 const GAME_ID = 'robo-recall';
 const game = findGame(GAME_ID);
@@ -37,6 +38,7 @@ function MiniArena({ levelId }) {
 
 /* Game sheet: the name, one line of what to do, the stars, and the five levels to choose from. */
 export function RecallSheet() {
+  const mode = useArcadeMode();
   const { t } = useLanguage();
   const { record } = useArcade();
   const [help, setHelp] = useState(false);
@@ -63,41 +65,45 @@ export function RecallSheet() {
         <ArcadeButton variant="quiet" icon="info" className="recall-sheet__help" onClick={() => setHelp(true)}>{t('كيف ألعب؟', 'How to play')}</ArcadeButton>
       </header>
 
-      <ul className="recall-sheet__levels" aria-label={t('اختر مستوى', 'Choose a level')}>
-        {levels.map((level) => {
-          const name = t(level.name);
-          const config = RECALL_LEVELS[level.id];
-          return (
-            <li key={level.id}>
-              <article className={`recall-level recall-level--${level.status}`} data-next={level === next || undefined} aria-labelledby={`recall-level-${level.id}`}>
-                <div className="recall-level__head">
-                  <h2 id={`recall-level-${level.id}`} className="recall-level__name">{name}</h2>
-                  {level.unlocked
-                    ? <Stars count={level.stars} size={20} label={t(`${level.stars} من ${MAX_STARS_PER_LEVEL} نجوم`, `${level.stars} of ${MAX_STARS_PER_LEVEL} stars`)} />
-                    : <ArcadeIcon name="lock" size={20} label={t('مقفل', 'Locked')} />}
-                </div>
-                <MiniArena levelId={level.id} />
-                <p className="recall-level__size">
-                  {t('الإشارات', 'Signals')}: <bdi>{config.lengths[0]}–{config.lengths.at(-1)}</bdi> · {t('الجولات', 'Rounds')}: <bdi>{config.lengths.length}</bdi>
-                </p>
-                <p className="recall-level__meta">
-                  {!level.unlocked
-                    ? t(`نجمة واحدة في «${t(level.requires.name)}» لفتحه`, `1 star in ${t(level.requires.name)} to unlock`)
-                    : level.best.score
-                      ? <>{t('أفضل نتيجة', 'Best')}: <bdi>{level.best.score}</bdi> · <bdi>{formatDuration(level.best.timeMs ?? 0)}</bdi></>
-                      : t(`المحاولات: ${config.lives} · الردّ خلال ${seconds(config.replyMs)} ث`, `${config.lives} lives · ${seconds(config.replyMs)} s to reply`)}
-                </p>
-                {level.unlocked && (
-                  <ArcadeButton to={`/arcade/${GAME_ID}/${level.id}`} variant={level === next ? 'primary' : 'secondary'} icon="play" className="recall-level__play"
-                    label={level.stars > 0 ? t(`العب «${name}» مرة أخرى`, `Play ${name} again`) : t(`العب مستوى «${name}»`, `Play ${name}`)}>
-                    {level.stars > 0 ? t('العب مرة أخرى', 'Play again') : t('العب', 'Play')}
-                  </ArcadeButton>
-                )}
-              </article>
-            </li>
-          );
-        })}
-      </ul>
+      <ModeSwitch gameId={GAME_ID} />
+
+      {mode === 'league' ? <LeagueLevels gameId={GAME_ID} /> : (
+        <ul className="recall-sheet__levels" aria-label={t('اختر مستوى', 'Choose a level')}>
+          {levels.map((level) => {
+            const name = t(level.name);
+            const config = RECALL_LEVELS[level.id];
+            return (
+              <li key={level.id}>
+                <article className={`recall-level recall-level--${level.status}`} data-next={level === next || undefined} aria-labelledby={`recall-level-${level.id}`}>
+                  <div className="recall-level__head">
+                    <h2 id={`recall-level-${level.id}`} className="recall-level__name">{name}</h2>
+                    {level.unlocked
+                      ? <Stars count={level.stars} size={20} label={t(`${level.stars} من ${MAX_STARS_PER_LEVEL} نجوم`, `${level.stars} of ${MAX_STARS_PER_LEVEL} stars`)} />
+                      : <ArcadeIcon name="lock" size={20} label={t('مقفل', 'Locked')} />}
+                  </div>
+                  <MiniArena levelId={level.id} />
+                  <p className="recall-level__size">
+                    {t('الإشارات', 'Signals')}: <bdi>{config.lengths[0]}–{config.lengths.at(-1)}</bdi> · {t('الجولات', 'Rounds')}: <bdi>{config.lengths.length}</bdi>
+                  </p>
+                  <p className="recall-level__meta">
+                    {!level.unlocked
+                      ? t(`نجمة واحدة في «${t(level.requires.name)}» لفتحه`, `1 star in ${t(level.requires.name)} to unlock`)
+                      : level.best.score
+                        ? <>{t('أفضل نتيجة', 'Best')}: <bdi>{level.best.score}</bdi> · <bdi>{formatDuration(level.best.timeMs ?? 0)}</bdi></>
+                        : t(`المحاولات: ${config.lives} · الردّ خلال ${seconds(config.replyMs)} ث`, `${config.lives} lives · ${seconds(config.replyMs)} s to reply`)}
+                  </p>
+                  {level.unlocked && (
+                    <ArcadeButton to={`/arcade/${GAME_ID}/${level.id}`} variant={level === next ? 'primary' : 'secondary'} icon="play" className="recall-level__play"
+                      label={level.stars > 0 ? t(`العب «${name}» مرة أخرى`, `Play ${name} again`) : t(`العب مستوى «${name}»`, `Play ${name}`)}>
+                      {level.stars > 0 ? t('العب مرة أخرى', 'Play again') : t('العب', 'Play')}
+                    </ArcadeButton>
+                  )}
+                </article>
+              </li>
+            );
+          })}
+        </ul>
+      )}
 
       <ArcadeDialog open={help} onCancel={() => setHelp(false)} labelledBy="recall-help-title" initialFocus={closeRef} className="recall-dialog recall-help">
         <h2 id="recall-help-title" className="arc-dialog__title">{t('طريقة اللعب', 'How to play')}</h2>

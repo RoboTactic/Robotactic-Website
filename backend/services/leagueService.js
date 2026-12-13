@@ -38,6 +38,7 @@ function createLeagueStore(pool, { rttCapMs }) {
     const opened = await repository.openLeagueRound(pool, { ...row, deviceHash: context.deviceHash, boardId: boardId ?? null, now: context.now });
     if (opened.status !== "opened") refuse(opened.status);
     context.out.attemptsLeft = opened.attemptsLeft;
+    context.out.expiresAt = opened.expiresAt;
     return { expiresAt: opened.expiresAt };
   }
   return {
@@ -52,7 +53,7 @@ function createLeagueStore(pool, { rttCapMs }) {
       repository.quarantineLeagueBoard(pool, { deviceHash: context.deviceHash, roundId, levelId, boardId, reason }),
     async load(_ownerKey, roundId, context) {
       const { stored, league } = await repository.loadLeagueRound(pool, { deviceHash: context.deviceHash, roundId });
-      context.league = league;
+      context.league = { ...league, expiresAt: stored.expiresAt };
       return stored;
     },
     // Factory's timed belts: fit progress and belt moves against the server's belt clock (decision 8).
@@ -109,12 +110,12 @@ function createLeagueService({ pool, keys, poolKeys = null, now = Date.now, rttC
   const readRtt = (value) => (value === undefined ? null : Number.isInteger(value) && value >= 0 && value <= 60_000 ? value : undefined);
 
   return {
-    /* body { game, level } → 201 the round's first view, roundId, expiresAt-free; attemptsLeft today at this level. */
+    /* body { game, level } → 201 the round's first view and roundId; league: { status, attemptsLeft today at this level, expiresAt }. */
     async open(deviceHash, body) {
       if (!isPlainObject(body) || !hasOnly(body, ["game", "level"]) || !GAMES.includes(body.game) || !LEVELS.includes(body.level)) throw leagueError("bad_request");
       const ctx = context(deviceHash);
       const opened = await rounds.open(deviceHash, body.game, body.level, ctx);
-      return { ...opened, league: { attemptsLeft: ctx.out.attemptsLeft } };
+      return { ...opened, league: { status: "open", attemptsLeft: ctx.out.attemptsLeft, expiresAt: iso(ctx.out.expiresAt) } };
     },
 
     /* body { actions, rttMs? } → the next view; at the end, league: { status, points, playTimeMs, reason }. */
@@ -131,8 +132,8 @@ function createLeagueService({ pool, keys, poolKeys = null, now = Date.now, rttC
     async view(deviceHash, roundId) {
       const ctx = context(deviceHash);
       const viewed = await rounds.view(deviceHash, roundId, ctx);
-      const { status, points, playTimeMs, reason } = ctx.league;
-      return { ...viewed, league: { status, points, playTimeMs, reason } };
+      const { status, points, playTimeMs, reason, expiresAt } = ctx.league;
+      return { ...viewed, league: { status, points, playTimeMs, reason, expiresAt: iso(expiresAt) } };
     },
 
     /* Today's attempts left and the player's bests, per game and level; the open round if any. */

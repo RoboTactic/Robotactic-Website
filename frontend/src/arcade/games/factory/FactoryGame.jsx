@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useReducer, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import ArcadeButton from '../../components/ArcadeButton/ArcadeButton';
 import ArcadeIcon from '../../components/ArcadeIcon/ArcadeIcon';
@@ -13,8 +13,9 @@ import { createAutoMoveTimer, pendingAutoMove } from './traineeBelt';
 import { beltRunning as isBeltRunning, pauseModeOnVisibility } from './shiftClock';
 import {
   FACTORY_LEVELS, FACTORY_PARTS, FACTORY_STATIONS, TRAINEE_MOVE_MS, beltControls, createFactoryGame, factoryReducer, isTwoValue,
-  partStatus, partValues, robotAt, robotsOnBelt, shiftResult, stepDuration,
+  partStatus, partValues, revealOrders, robotAt, robotsOnBelt, shiftResult, stepDuration,
 } from './rules';
+import { usePauseSignal, useRoundState } from '../../league/useLeagueRound';
 import { ARCADE_LEVELS } from '../../data/games';
 import { getLevelStates } from '../../domain/progress';
 import { createRng, randomSeed } from '../../services/rng';
@@ -192,7 +193,19 @@ const StatIcon = ({ kind }) => (
   screen) and when the visitor leaves. A hidden tab opens Pause, and only Resume starts the belt
   again (shiftClock.js).
 */
-export default function FactoryGame({ levelId, onRestart }) {
+/*
+  League (`league` set): Classic with no aids (C24: normal belt speed, every robot on the belt). The shift
+  runs on this screen's clock from the orders the server revealed and starts as soon as the round opens;
+  every fit and belt move is sent at once so the server stamps it (decision 8), and pauses are sent too.
+  Nothing is saved here: the result is the server's.
+*/
+const factoryLeague = {
+  initLeague: (opening) => createFactoryGame(opening.levelId, null, { orders: [], revealed: true, oneRobot: false }),
+  merge: (state, reveal) => (reveal.orders ? revealOrders(state, reveal.orders) : state),
+  flushNow: () => true,
+};
+
+export default function FactoryGame({ levelId, onRestart, league = null }) {
   const { t, en } = useLanguage();
   const navigate = useNavigate();
   const { record, persistent, actions } = useArcade();
@@ -204,13 +217,14 @@ export default function FactoryGame({ levelId, onRestart }) {
   const level = FACTORY_LEVELS[levelId];
   const controls = beltControls(levelId);
   const levelInfo = ARCADE_LEVELS.find((item) => item.id === levelId);
-  const slowBelt = record.settings.slowBelt;
+  const slowBelt = league ? false : record.settings.slowBelt;
   const best = getLevelStates(record, GAME_ID).find((item) => item.id === levelId).best.score;
 
   // One robot at a time is read when the shift starts and kept for the whole shift (a change in
   // Settings applies from the next shift).
-  const [state, dispatch] = useReducer(factoryReducer, levelId, (id) => createFactoryGame(id, createRng(randomSeed()), { oneRobot: record.settings.oneRobot }));
-  const [started, setStarted] = useState(level.belt === 'manual');
+  const { state, dispatch } = useRoundState({ league, mode: 'streamed', reducer: factoryReducer,
+    initPractice: () => createFactoryGame(levelId, createRng(randomSeed()), { oneRobot: record.settings.oneRobot }), ...factoryLeague });
+  const [started, setStarted] = useState(level.belt === 'manual' || Boolean(league));
   const [pauseMode, setPauseMode] = useState(null);
   const [outcome, setOutcome] = useState(null);
   const [resultsOpen, setResultsOpen] = useState(false);
@@ -228,7 +242,8 @@ export default function FactoryGame({ levelId, onRestart }) {
   const gate = useOrientationGate({ enabled: !finished, inProgress: roundUnderway, onReturn: () => setPauseMode('pause') });
   const durationMs = stepDuration(levelId, state.step, slowBelt, { oneRobot: state.oneRobot });
   const beltRunning = isBeltRunning({ belt: level.belt, started, finished, paused, settingsOpen, hidden: hidden || gate.active });
-  const onElapse = useCallback(() => dispatch({ type: 'advance' }), []);
+  const onElapse = useCallback(() => dispatch({ type: 'advance' }), [dispatch]);
+  usePauseSignal(league, dispatch, paused || settingsOpen || hidden || gate.active, started && !finished);
   const timer = useStepTimer({ durationMs, running: beltRunning, stepKey: state.step, onElapse });
 
   // While a shift is open the site header is hidden (the game has its own bar) and the page starts at the top.
@@ -309,7 +324,7 @@ export default function FactoryGame({ levelId, onRestart }) {
   // The end of the shift: save a passed shift once, then show the results. Stars, score and the
   // personal best are the same with One robot at a time on or off; the results only note it (D4).
   useEffect(() => {
-    if (!finished || recorded.current) return undefined;
+    if (!finished || recorded.current || league) return undefined; // League: the server's result, shown by the League screen
     recorded.current = true;
     const result = shiftResult(state, { slowBelt: slowBeltUsed.current });
     const summary = result.stars > 0 ? actions.recordLevelResult(GAME_ID, levelId, { stars: result.stars, bests: { score: Math.max(1, state.score) } }) : null;
@@ -337,7 +352,7 @@ export default function FactoryGame({ levelId, onRestart }) {
   const shipped = state.robots.filter((robot) => robot.shipped).length;
   const chancesLeft = level.wrongLimit === null ? null : Math.max(0, level.wrongLimit - state.wrong);
   const moveMs = level.belt === 'auto' ? Math.min(600, Math.round(durationMs * 0.3)) : TRAINEE_MOVE_MS;
-  const settingNote = record.settings.oneRobot !== state.oneRobot
+  const settingNote = !league && record.settings.oneRobot !== state.oneRobot
     ? t('يسري تغيير «روبوت واحد في كل مرة» من الوردية التالية؛ هذه الوردية تبقى كما بدأت.', 'Your One robot at a time change applies from the next shift; this shift stays as it started.')
     : null;
   const coach = finished || paused ? null : coachHint(state, level.belt === 'manual', t);

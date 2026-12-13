@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useReducer, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import ArcadeButton from '../../components/ArcadeButton/ArcadeButton';
 import ArcadeIcon from '../../components/ArcadeIcon/ArcadeIcon';
@@ -14,6 +14,7 @@ import { formatDuration } from '../../services/stopwatch';
 import { useArcade, useReducedMotion } from '../../state/useArcade';
 import { useArcadeShell, useArcadeSound, useDocumentHidden, useStopwatch } from '../../hooks/useGameHooks';
 import { useLanguage } from '../../../services/api/publicContentLanguage';
+import { useRoundState } from '../../league/useLeagueRound';
 
 const GAME_ID = 'robo-recall';
 const FLASH_MS = 260; // how long a pressed panel stays lit
@@ -68,8 +69,12 @@ function statusLine(state, stage, paused, echo, t) {
   its start when play resumes, and the panels are hidden while paused, so a pause never helps.
   Every timer and listener belongs to this screen; a restart remounts it. A challenge left early,
   or reloaded, is not saved; a restart replays the same sequence (same seed).
+  League (`league` set): every step goes to the server, which sends a round's signals only when its
+  demo starts; the screen shows the server's view and saves nothing (the result is the server's).
 */
-export default function RecallGame({ levelId, seed, onRestart, onNew }) {
+// The server's view has no sequence: the screen keeps the signals of the demo it was shown.
+const recallFromView = (view, previous) => ({ ...view, sequence: view.demo ?? previous?.sequence ?? [] });
+export default function RecallGame({ levelId, seed, onRestart, onNew, league = null }) {
   const { t } = useLanguage();
   const navigate = useNavigate();
   const { record, persistent, actions } = useArcade();
@@ -81,7 +86,10 @@ export default function RecallGame({ levelId, seed, onRestart, onNew }) {
   const levelInfo = ARCADE_LEVELS.find((item) => item.id === levelId);
   const best = getLevelStates(record, GAME_ID).find((item) => item.id === levelId).best;
 
-  const [state, dispatch] = useReducer(recallReducer, null, () => createRecallGame(levelId, seed));
+  const { state, dispatch } = useRoundState({ league, mode: 'stepped', reducer: recallReducer,
+    initPractice: () => createRecallGame(levelId, seed), toState: recallFromView });
+  // Game-clock times never run back: a League round continued after a reload goes on from its last time.
+  const clockBase = useRef(league ? (state.lastAt ?? 0) : 0).current;
   const [stage, setStage] = useState('lead'); // within the demo: 'lead' (dark), 'on' (lit), 'off' (dark gap)
   const [flash, setFlash] = useState(null); // { signal, kind: 'hit' | 'miss', key }
   const [pauseMode, setPauseMode] = useState(null);
@@ -94,7 +102,7 @@ export default function RecallGame({ levelId, seed, onRestart, onNew }) {
   const frozen = paused || settingsOpen || hidden;
   const running = !finished && !frozen;
   const clock = useStopwatch(running);
-  const now = () => Math.round(clock.read());
+  const now = () => clockBase + Math.round(clock.read());
 
   // During play the site footer is hidden; on short landscape screens recall.css also hides the header.
   useEffect(() => {
@@ -153,7 +161,7 @@ export default function RecallGame({ levelId, seed, onRestart, onNew }) {
   }, [state.seq]); // keyed on the event only: one cue per event
 
   // A press answers the reply expected when the reducer handles it, so quick taps are never lost to a stale render.
-  const press = useCallback((signal) => dispatch({ type: 'press', signal, at: Math.round(clock.read()) }), [clock]);
+  const press = useCallback((signal) => dispatch({ type: 'press', signal, at: clockBase + Math.round(clock.read()) }), [clock, clockBase, dispatch]);
 
   // Number keys 1–4 press a panel; Escape pauses. A held key presses once.
   useEffect(() => {
@@ -174,7 +182,7 @@ export default function RecallGame({ levelId, seed, onRestart, onNew }) {
 
   // The end: save a completed challenge once (a challenge out of lives saves nothing), then show the result.
   useEffect(() => {
-    if (!finished || recorded.current) return undefined;
+    if (!finished || recorded.current || league) return undefined; // League: the server's result, shown by the League screen
     recorded.current = true;
     const timeMs = Math.min(MAX_BEST_VALUE, Math.max(1, now()));
     const scored = scoreChallenge(state);
@@ -277,7 +285,7 @@ export default function RecallGame({ levelId, seed, onRestart, onNew }) {
         onNew={onNew}
         onBack={leave}
       />
-      {finished && !resultsOpen && outcome && (
+      {finished && !resultsOpen && outcome && !league && (
         <div className="recall__done">
           <p><ArcadeIcon name={outcome.result.completed ? 'check' : 'close'} size={18} /> {outcome.result.completed ? t('اكتمل التحدّي.', 'Challenge complete.') : t('انتهت المحاولات.', 'Out of lives.')}</p>
           <ArcadeButton variant="secondary" onClick={() => setResultsOpen(true)}>{t('عرض النتيجة', 'Show results')}</ArcadeButton>

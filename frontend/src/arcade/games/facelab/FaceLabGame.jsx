@@ -98,7 +98,12 @@ function coachLine({ state, paused, t, language }) {
   timer and listener here belongs to this screen and is cleared on restart (the parent remounts
   it) or when the visitor leaves; a round that is left early is not saved.
 */
-export default function FaceLabGame({ levelId, onRestart }) {
+/*
+  League (`league` set): the round is the League's (opened by the League screen), each check goes to the
+  server as an action and the lab shows the server's state; nothing is saved in this tab or in the
+  player's progress (the result is the server's).
+*/
+export default function FaceLabGame({ levelId, onRestart, league = null }) {
   const { t, language } = useLanguage();
   const navigate = useNavigate();
   const { record, persistent, actions } = useArcade();
@@ -151,7 +156,11 @@ export default function FaceLabGame({ levelId, onRestart }) {
   // Open the round once per attempt (a ref keeps React's development double-run to one request).
   useEffect(() => {
     let active = true;
-    if (opening.current?.attempt !== attempt) opening.current = { attempt, promise: openRound(levelId) };
+    if (opening.current?.attempt !== attempt) {
+      opening.current = { attempt, promise: league
+        ? Promise.resolve({ roundId: league.client.roundId, state: league.client.latest.view, elapsedMs: 0, notes: {} })
+        : openRound(levelId) };
+    }
     setLoadProblem(null);
     opening.current.promise.then((opened) => {
       if (!active) return;
@@ -166,7 +175,7 @@ export default function FaceLabGame({ levelId, onRestart }) {
 
   // Keep the unfinished round resumable in this tab: id, robot, check times, elapsed time and notes.
   const saveRound = useCallback(() => {
-    if (!roundId || !state || state.phase !== 'playing') return;
+    if (league || !roundId || !state || state.phase !== 'playing') return;
     saveFaceLabRound(levelId, {
       roundId, robot: robotToIndexes(levelId, state.robot), times: state.checks.map((item) => item.atMs),
       elapsedMs: Math.round(readTime()), notes,
@@ -182,7 +191,7 @@ export default function FaceLabGame({ levelId, onRestart }) {
     if (roundId && !readFaceLabRound(levelId)) setNotes({});
   }, [record.progress]); // the record changes on reset; the saved round is then gone
   // A finished round is never resumed; its notes go with it.
-  useEffect(() => { if (ended) clearFaceLabRound(levelId); }, [ended, levelId]);
+  useEffect(() => { if (ended && !league) clearFaceLabRound(levelId); }, [ended, levelId, league]);
 
   // Send a submitted check; a retry (after a lost reply) reuses the same number and robot.
   const resync = useCallback(async () => {
@@ -197,6 +206,20 @@ export default function FaceLabGame({ levelId, onRestart }) {
   useEffect(() => {
     if (!pending || !roundId) return undefined;
     let active = true;
+    if (league) {
+      // League: the check is an action of the round; the lab then shows the server's state.
+      setCheckProblem(null);
+      league.client.send([{ type: 'check', robot: robotToIndexes(levelId, pending.robot), at: Math.round(readTime()) }]).then(
+        (response) => { if (active) dispatch({ type: 'load', state: response.view }); },
+        (error) => {
+          if (!active) return;
+          if (error.rejected) { dispatch({ type: 'load', state: league.client.latest.view }); return; }
+          dispatch({ type: 'fail' });
+          setCheckProblem(problemOf(error.code));
+        },
+      );
+      return () => { active = false; };
+    }
     let retry;
     const send = async (tries) => {
       try {
@@ -246,7 +269,7 @@ export default function FaceLabGame({ levelId, onRestart }) {
   }, [state?.seq]); // keyed on the event only: one cue per check
 
   useEffect(() => {
-    if (!won || recorded.current) return undefined;
+    if (!won || recorded.current || league) return undefined; // League: the server's result, shown by the League screen
     recorded.current = true;
     const used = state.checks.length;
     const timeMs = Math.min(MAX_BEST_VALUE, Math.max(1, Math.round(readTime())));
@@ -275,7 +298,7 @@ export default function FaceLabGame({ levelId, onRestart }) {
   const leave = () => navigate(`/arcade/${GAME_ID}`);
   const requestLeave = () => { if (started && !ended) setPauseMode('leave'); else leave(); };
   // A new robot is a new round: the saved round and its notes are cleared first.
-  const restart = () => { clearFaceLabRound(levelId); onRestart(); };
+  const restart = () => { if (!league) clearFaceLabRound(levelId); onRestart(); };
 
   if (!state) {
     return (

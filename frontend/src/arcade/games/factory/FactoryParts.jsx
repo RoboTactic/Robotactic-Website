@@ -114,8 +114,10 @@ function TicketCard({ robot, big, t }) {
 export function OrderTicket({ state, t }) {
   const belt = robotsOnBelt(state).sort((a, b) => b.pos - a.pos);
   const waiting = upcoming(state);
-  const shown = belt.length ? belt : waiting.slice(0, 1);
-  const rest = waiting.filter((robot) => !shown.includes(robot)).slice(0, 3); // Nawaf keeps three orders waiting
+  // A League shift shows an order once the server has revealed it (a moment after the belt moves); in
+  // Practice every order is known, so nothing is left out.
+  const shown = (belt.length ? belt : waiting.slice(0, 1)).filter((robot) => robot.order);
+  const rest = waiting.filter((robot) => !shown.includes(robot) && robot.order).slice(0, 3); // Nawaf keeps three orders waiting
   return (
     <aside className="ticket" aria-labelledby="rf-orders-title">
       <h2 id="rf-orders-title" className="sr-only">{t('الطلبات', 'Orders')}</h2>

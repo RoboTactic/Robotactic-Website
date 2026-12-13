@@ -13,6 +13,7 @@ import { createRng, randomSeed } from '../../services/rng';
 import { useArcade } from '../../state/useArcade';
 import { useArcadeTitle } from '../../hooks/useArcadeTitle';
 import { useLanguage } from '../../../services/api/publicContentLanguage';
+import { LeagueLevels, ModeSwitch, useArcadeMode } from '../../league/LeagueScreens';
 
 const GAME_ID = 'circuit-rush';
 const game = findGame(GAME_ID);
@@ -47,6 +48,7 @@ function MiniBoard({ levelId }) {
 
 /* Game sheet: the name, one line of what to do, the stars, and the five levels to choose from. */
 export function CircuitSheet() {
+  const mode = useArcadeMode();
   const { t, language } = useLanguage();
   const { record } = useArcade();
   const [help, setHelp] = useState(false);
@@ -74,39 +76,43 @@ export function CircuitSheet() {
         <ArcadeButton variant="quiet" icon="info" className="circuit-sheet__help" onClick={() => setHelp(true)}>{t('كيف ألعب؟', 'How to play')}</ArcadeButton>
       </header>
 
-      <ul className="circuit-sheet__levels" aria-label={t('اختر مستوى', 'Choose a level')}>
-        {levels.map((level) => {
-          const name = t(level.name);
-          const { size } = CIRCUIT_LEVELS[level.id];
-          return (
-            <li key={level.id}>
-              <article className={`circuit-level circuit-level--${level.status}`} data-next={level === next || undefined} aria-labelledby={`circuit-level-${level.id}`}>
-                <div className="circuit-level__head">
-                  <h2 id={`circuit-level-${level.id}`} className="circuit-level__name">{name}</h2>
-                  {level.unlocked
-                    ? <Stars count={level.stars} size={20} label={t(`${level.stars} من ${MAX_STARS_PER_LEVEL} نجوم`, `${level.stars} of ${MAX_STARS_PER_LEVEL} stars`)} />
-                    : <ArcadeIcon name="lock" size={20} label={t('مقفل', 'Locked')} />}
-                </div>
-                <MiniBoard levelId={level.id} />
-                <p className="circuit-level__size"><bdi>{size} × {size}</bdi> · {t(EXTRAS[level.id])}</p>
-                <p className="circuit-level__meta">
-                  {!level.unlocked
-                    ? t(`نجمة واحدة في «${t(level.requires.name)}» لفتحه`, `1 star in ${t(level.requires.name)} to unlock`)
-                    : level.best.score
-                      ? <>{t('أفضل نتيجة', 'Best')}: <bdi>{level.best.score}</bdi> · <bdi>{formatDuration(level.best.timeMs ?? 0)}</bdi></>
-                      : t(`3 نجوم من ${STAR_SCORES.three} نقطة`, `3 stars from ${STAR_SCORES.three} points`)}
-                </p>
-                {level.unlocked && (
-                  <ArcadeButton to={`/arcade/${GAME_ID}/${level.id}`} variant={level === next ? 'primary' : 'secondary'} icon="play" className="circuit-level__play"
-                    label={level.stars > 0 ? t(`العب «${name}» مرة أخرى`, `Play ${name} again`) : t(`العب مستوى «${name}»`, `Play ${name}`)}>
-                    {level.stars > 0 ? t('العب مرة أخرى', 'Play again') : t('العب', 'Play')}
-                  </ArcadeButton>
-                )}
-              </article>
-            </li>
-          );
-        })}
-      </ul>
+      <ModeSwitch gameId={GAME_ID} />
+
+      {mode === 'league' ? <LeagueLevels gameId={GAME_ID} /> : (
+        <ul className="circuit-sheet__levels" aria-label={t('اختر مستوى', 'Choose a level')}>
+          {levels.map((level) => {
+            const name = t(level.name);
+            const { size } = CIRCUIT_LEVELS[level.id];
+            return (
+              <li key={level.id}>
+                <article className={`circuit-level circuit-level--${level.status}`} data-next={level === next || undefined} aria-labelledby={`circuit-level-${level.id}`}>
+                  <div className="circuit-level__head">
+                    <h2 id={`circuit-level-${level.id}`} className="circuit-level__name">{name}</h2>
+                    {level.unlocked
+                      ? <Stars count={level.stars} size={20} label={t(`${level.stars} من ${MAX_STARS_PER_LEVEL} نجوم`, `${level.stars} of ${MAX_STARS_PER_LEVEL} stars`)} />
+                      : <ArcadeIcon name="lock" size={20} label={t('مقفل', 'Locked')} />}
+                  </div>
+                  <MiniBoard levelId={level.id} />
+                  <p className="circuit-level__size"><bdi>{size} × {size}</bdi> · {t(EXTRAS[level.id])}</p>
+                  <p className="circuit-level__meta">
+                    {!level.unlocked
+                      ? t(`نجمة واحدة في «${t(level.requires.name)}» لفتحه`, `1 star in ${t(level.requires.name)} to unlock`)
+                      : level.best.score
+                        ? <>{t('أفضل نتيجة', 'Best')}: <bdi>{level.best.score}</bdi> · <bdi>{formatDuration(level.best.timeMs ?? 0)}</bdi></>
+                        : t(`3 نجوم من ${STAR_SCORES.three} نقطة`, `3 stars from ${STAR_SCORES.three} points`)}
+                  </p>
+                  {level.unlocked && (
+                    <ArcadeButton to={`/arcade/${GAME_ID}/${level.id}`} variant={level === next ? 'primary' : 'secondary'} icon="play" className="circuit-level__play"
+                      label={level.stars > 0 ? t(`العب «${name}» مرة أخرى`, `Play ${name} again`) : t(`العب مستوى «${name}»`, `Play ${name}`)}>
+                      {level.stars > 0 ? t('العب مرة أخرى', 'Play again') : t('العب', 'Play')}
+                    </ArcadeButton>
+                  )}
+                </article>
+              </li>
+            );
+          })}
+        </ul>
+      )}
 
       <ArcadeDialog open={help} onCancel={() => setHelp(false)} labelledBy="circuit-help-title" initialFocus={closeRef} className="circuit-dialog circuit-help">
         <h2 id="circuit-help-title" className="arc-dialog__title">{t('طريقة اللعب', 'How to play')}</h2>

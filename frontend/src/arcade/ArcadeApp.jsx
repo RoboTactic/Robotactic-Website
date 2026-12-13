@@ -11,6 +11,13 @@ import { FactoryLevelRoute, FactorySheet } from './games/factory/FactoryScreens'
 import { CircuitLevelRoute, CircuitSheet } from './games/circuit/CircuitScreens';
 import { RecallLevelRoute, RecallSheet } from './games/recall/RecallScreens';
 import { SnakeLevelRoute, SnakeSheet } from './games/snake/SnakeScreens';
+import PairsGame from './games/pairs/PairsGame';
+import FaceLabGame from './games/facelab/FaceLabGame';
+import FactoryGame from './games/factory/FactoryGame';
+import CircuitGame from './games/circuit/CircuitGame';
+import RecallGame from './games/recall/RecallGame';
+import SnakeGame from './games/snake/SnakeGame';
+import { LeagueLevelRoute } from './league/LeagueScreens';
 import NotFound from '../pages/NotFound/NotFound';
 import { ARCADE_GAMES, ARCADE_LEVELS, findGame } from './data/games';
 import { ArcadeShellContext } from './hooks/useGameHooks';
@@ -39,11 +46,14 @@ import './games/snake/snake.css';
     /arcade/robo-recall/:level    a challenge of Robo Recall
     /arcade/robo-snake            Robo Snake game sheet
     /arcade/robo-snake/:level     a round of Robo Snake
+    /arcade/<game>?mode=league    the game sheet in League mode (the player, rounds left, bests)
+    /arcade/<game>/:level/league  a competitive League round of that game (league/LeagueScreens.jsx)
     /arcade/:gameId               a game still in development (none now): a development placeholder
     anything else                 the site's 404 page
   The site Navbar stays around the Arcade; the Footer is hidden during a round (see PairsGame).
 */
 const PLAYABLE_SHEETS = { 'robo-pairs': PairsSheet, 'face-lab': FaceLabSheet, 'robo-factory': FactorySheet, 'circuit-rush': CircuitSheet, 'robo-recall': RecallSheet, 'robo-snake': SnakeSheet };
+const LEAGUE_GAMES = { 'robo-pairs': PairsGame, 'face-lab': FaceLabGame, 'robo-factory': FactoryGame, 'circuit-rush': CircuitGame, 'robo-recall': RecallGame, 'robo-snake': SnakeGame };
 const LEVEL_ROUTES = { 'robo-pairs': PairsLevelRoute, 'face-lab': FaceLabLevelRoute, 'robo-factory': FactoryLevelRoute, 'circuit-rush': CircuitLevelRoute, 'robo-recall': RecallLevelRoute, 'robo-snake': SnakeLevelRoute };
 // Competition leaderboard PROTOTYPE (mock data, design review only): /arcade/league-preview on the dev
 // server only. In production builds import.meta.env.DEV is false, so the route and its module are left out.
@@ -103,6 +113,9 @@ export default function ArcadeApp() {
         })}
         {Object.entries(LEVEL_ROUTES).flatMap(([gameId, LevelRoute]) => ARCADE_LEVELS.map((level) => (
           <Route key={`${gameId}-${level.id}`} path={`${gameId}/${level.id}`} element={<LevelRoute levelId={level.id} />} />
+        )))}
+        {Object.entries(LEAGUE_GAMES).flatMap(([gameId, Game]) => ARCADE_LEVELS.map((level) => (
+          <Route key={`${gameId}-${level.id}-league`} path={`${gameId}/${level.id}/league`} element={<LeagueLevelRoute gameId={gameId} levelId={level.id} Game={Game} />} />
         )))}
         {LeaguePreview && <Route path="league-preview" element={<Suspense fallback={null}><LeaguePreview /></Suspense>} />}
         {LeagueJourney && <Route path="league-journey" element={<Suspense fallback={null}><LeagueJourney /></Suspense>} />}

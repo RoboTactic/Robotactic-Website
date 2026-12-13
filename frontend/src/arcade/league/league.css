@@ -1,0 +1,125 @@
+/* RoboTactic Arcade · League (stage E). Arcade tokens only; logical properties; mobile first. */
+
+/* Practice | League switch on each game sheet */
+.lg-mode {
+  display: inline-flex; gap: var(--space-4); padding: var(--space-4);
+  margin-block: var(--space-12) var(--space-4);
+  background: var(--arc-surface-inset); border: 1px solid var(--arc-border); border-radius: var(--arc-radius-pill);
+}
+.lg-mode__option {
+  display: inline-flex; align-items: center; gap: var(--space-8);
+  min-block-size: 44px; padding-inline: var(--space-16); border-radius: var(--arc-radius-pill);
+  color: var(--arc-text-2); font-weight: 600; text-decoration: none;
+}
+.lg-mode__option:hover { color: var(--arc-text); }
+.lg-mode__option[aria-current='page'] { background: var(--arc-surface-chip); color: var(--arc-text); box-shadow: inset 0 0 0 1px var(--arc-border-brand); }
+.lg-mode__option:focus-visible { outline: 2px solid var(--arc-lime); outline-offset: 2px; }
+
+/* Shared */
+.lg-wait { color: var(--arc-text-2); padding-block: var(--space-16); }
+.lg-problem { display: flex; align-items: flex-start; gap: var(--space-8); color: var(--arc-text); margin: 0; }
+.lg-problem svg { flex: none; color: var(--arc-danger); margin-block-start: 2px; }
+.lg-problem--block {
+  flex-wrap: wrap; align-items: center; padding: var(--space-12) var(--space-16); margin-block: var(--space-12);
+  background: var(--arc-surface-inset); border: 1px solid var(--arc-danger-border); border-radius: var(--arc-radius-card);
+}
+.lg-problem--block > span { flex: 1 1 14rem; }
+
+/* Player: join, restore, the code shown once */
+.lg-player {
+  display: grid; gap: var(--space-12); max-inline-size: 34rem; margin-block: var(--space-16);
+  padding: var(--space-20); background: var(--arc-surface-card); border: 1px solid var(--arc-border); border-radius: var(--arc-radius-card);
+}
+.lg-player p { margin: 0; color: var(--arc-text-2); }
+.lg-player__title { margin: 0; font-size: 20px; line-height: 30px; }
+.lg-player__form { display: grid; gap: var(--space-8); }
+.lg-player__form label { font-weight: 600; color: var(--arc-text); }
+.lg-player__form input {
+  min-block-size: 48px; padding-inline: var(--space-12); font: inherit; color: var(--arc-text);
+  background: var(--arc-surface-inset); border: 1px solid var(--arc-border-strong); border-radius: var(--arc-radius-chip);
+}
+.lg-player__form input:focus-visible { outline: 2px solid var(--arc-lime); outline-offset: 2px; }
+.lg-player__form input[aria-invalid='true'] { border-color: var(--arc-danger-border); }
+.lg-player__actions { display: flex; flex-wrap: wrap; gap: var(--space-8); margin-block-start: var(--space-4); }
+.lg-player .lg-player__code {
+  padding: var(--space-12) var(--space-16); text-align: center; font: 700 22px/32px var(--font-latin); letter-spacing: .08em;
+  color: var(--arc-text); background: var(--arc-surface-inset); border: 1px dashed var(--arc-border-brand); border-radius: var(--arc-radius-chip);
+  overflow-wrap: anywhere; user-select: all;
+}
+.lg-player__check { display: flex; align-items: center; gap: var(--space-8); min-block-size: 44px; color: var(--arc-text); }
+.lg-player__check input { inline-size: 22px; block-size: 22px; accent-color: var(--arc-green); }
+
+/* League levels on the game sheet */
+.lg-levels { margin-block: var(--space-16); }
+.lg-levels__head { display: grid; gap: var(--space-4); margin-block-end: var(--space-12); }
+.lg-levels__title { margin: 0; font-size: 20px; line-height: 30px; }
+.lg-levels__player { display: inline-flex; align-items: center; gap: var(--space-8); margin: 0; color: var(--arc-text-accent); font-weight: 600; }
+.lg-levels__note { margin: 0; color: var(--arc-text-2); }
+.lg-levels__list { display: grid; gap: var(--space-12); grid-template-columns: 1fr; margin: 0; padding: 0; list-style: none; }
+.lg-level {
+  display: grid; gap: var(--space-8); align-content: start; padding: var(--space-16);
+  background: var(--arc-surface-card); border: 1px solid var(--arc-border); border-radius: var(--arc-radius-card);
+}
+.lg-level[data-open='true'] { border-color: var(--arc-border-brand); }
+.lg-level__name { margin: 0; font-size: 18px; line-height: 28px; }
+.lg-level__meta { display: grid; gap: var(--space-4); margin: 0; color: var(--arc-text-2); }
+.lg-level__open { display: flex; align-items: center; gap: var(--space-8); margin: 0; color: var(--arc-text); }
+@media (min-width: 640px) { .lg-levels__list { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (min-width: 1024px) { .lg-levels__list { grid-template-columns: repeat(5, minmax(0, 1fr)); } }
+
+/* The gate before a round */
+.lg-gate { padding-block: var(--space-16) var(--space-40); }
+.lg-gate__head { display: flex; align-items: center; gap: var(--space-12); }
+.lg-gate__kicker { display: inline-flex; align-items: center; gap: var(--space-8); margin: 0; color: var(--arc-text-accent); font-weight: 600; }
+.lg-gate__title { margin: 0; font-size: 22px; line-height: 32px; }
+.lg-gate__panel {
+  display: grid; gap: var(--space-12); justify-items: start; max-inline-size: 40rem; margin-block-start: var(--space-16);
+  padding: var(--space-20); background: var(--arc-surface-card); border: 1px solid var(--arc-border); border-radius: var(--arc-radius-card);
+}
+.lg-gate__figures, .lg-result__figures { display: flex; flex-wrap: wrap; gap: var(--space-12) var(--space-32); margin: 0; }
+.lg-gate__figures dt, .lg-result__figures dt { color: var(--arc-text-2); font-size: 14px; }
+.lg-gate__figures dd, .lg-result__figures dd { margin: 0; font-size: 20px; font-weight: 700; color: var(--arc-text); }
+.lg-gate__rules { margin: 0; padding-inline-start: var(--space-20); color: var(--arc-text-2); display: grid; gap: var(--space-4); }
+
+/* The strip above a League round */
+.lg-strip {
+  display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-4) var(--space-16);
+  padding-block: var(--space-8); font-size: 14px; color: var(--arc-text-2);
+}
+.lg-strip__badge {
+  display: inline-flex; align-items: center; gap: var(--space-8); padding: var(--space-4) var(--space-12);
+  color: var(--arc-text); font-weight: 600; background: var(--arc-surface-chip); border: 1px solid var(--arc-border-brand); border-radius: var(--arc-radius-pill);
+}
+.lg-strip__note { flex: 1 1 16rem; }
+/* Narrow screens: the badge and the time only (the gate already said how points are worked out). */
+@media (max-width: 639.98px) { .lg-strip__note { display: none; } }
+/* Short landscape phones: the games hide the site header; keep the strip to one line. */
+@media (max-height: 480px) and (orientation: landscape) {
+  .lg-strip { flex-wrap: nowrap; padding-block: var(--space-4); }
+  .lg-strip__note { display: none; }
+}
+
+.lg-result__left { color: var(--arc-text-2); }
+
+/*
+  During a League round the strip sits above the game. The games size their play area from the
+  viewport height (100dvh less their own chrome), so here, and only in League (html.rt-league-round),
+  the strip's measured height (--lg-strip, set by LeagueStrip) is taken off the same sums. The game
+  stylesheets themselves are unchanged.
+*/
+html.rt-league-round .pairs-board { --pairs-avail: calc(100vh - var(--pairs-chrome) - var(--lg-strip, 0px)); }
+@supports (height: 100dvh) {
+  html.rt-league-round .pairs-board { --pairs-avail: calc(100dvh - var(--pairs-chrome) - var(--lg-strip, 0px)); }
+}
+html.rt-league-round .circuit-board { --circuit-max: min(600px, max(280px, calc(100dvh - var(--circuit-chrome) - var(--lg-strip, 0px)))); }
+html.rt-league-round .recall-arena { --recall-max: min(560px, max(260px, calc(100dvh - var(--recall-chrome) - var(--lg-strip, 0px)))); }
+html.rt-league-round .snake-arena { --snake-max: min(600px, max(260px, calc(100dvh - var(--snake-chrome) - var(--lg-strip, 0px)))); }
+html.rt-league-round .rf { block-size: calc(var(--rf-avail, 100dvh) - var(--lg-strip, 0px)); }
+@media (orientation: landscape) and (max-height: 599.98px) {
+  html.rt-league-round .circuit-board { inline-size: min(calc(100dvh - 20px - var(--lg-strip, 0px)), 58vw); }
+  html.rt-league-round :is(.recall-arena, .snake-arena) { inline-size: min(calc(100dvh - 20px - var(--lg-strip, 0px)), 56vw); }
+  html.rt-league-round .fl.container { block-size: calc(100dvh - var(--lg-strip, 0px)); }
+}
+@media (orientation: landscape) and (max-height: 520px) {
+  html.rt-league-round .rfn { block-size: calc(100dvh - var(--lg-strip, 0px)); }
+}

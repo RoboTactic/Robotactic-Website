@@ -31,7 +31,7 @@ const CONTENT_SCOPES = {
   sponsors: "sponsors",
 };
 
-function createApiRoutes({ pool, authTokenSecret, corsOrigins, isProduction, storage, analytics, arcadeSessionSecret, playerIdentitySecret, roundKeys, poolKeys }) {
+function createApiRoutes({ pool, authTokenSecret, corsOrigins, isProduction, storage, analytics, arcadeSessionSecret, playerIdentitySecret, roundKeys, poolKeys, leagueClock }) {
   const router = express.Router();
   const publicRouter = express.Router();
   const adminRouter = express.Router();
@@ -55,7 +55,7 @@ function createApiRoutes({ pool, authTokenSecret, corsOrigins, isProduction, sto
 
   router.use("/health", healthRoutes);
   router.use("/arcade/players", createPlayerRoutes({ pool, corsOrigins, identitySecret: playerIdentitySecret }));
-  router.use("/arcade/league", createLeagueRoutes({ pool, corsOrigins, identitySecret: playerIdentitySecret, roundKeys, poolKeys }));
+  router.use("/arcade/league", createLeagueRoutes({ pool, corsOrigins, identitySecret: playerIdentitySecret, roundKeys, poolKeys, now: leagueClock }));
   router.use("/arcade", createArcadeRoutes({ pool, corsOrigins, arcadeSessionSecret }));
 
   publicRouter.get("/section-visibility", visibilityController.get);
