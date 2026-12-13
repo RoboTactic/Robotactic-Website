@@ -4,6 +4,8 @@ import pg from "pg";
 import appModule from "./app.js";
 import analyticsModule from "./config/visitorAnalytics.js";
 import analyticsRepository from "./database/visitorAnalyticsRepository.js";
+import roundProtocolConfig from "./config/roundProtocol.js";
+import circuitPoolKeys from "./services/circuitPoolKeys.js";
 
 const { loadAnalyticsConfig, collectionPath, networkKey, isPath } = analyticsModule;
 
@@ -39,6 +41,11 @@ function apiHandler(env) {
   // League players only, the same rule: without the secret, /api/arcade/players answers 503.
   const playerIdentitySecret = Buffer.byteLength(env.PLAYER_IDENTITY_SECRET || "") >= 32
     ? env.PLAYER_IDENTITY_SECRET : undefined;
+  // League rounds: without a valid ROUND_CONTENT_SECRET, /api/arcade/league answers 503; without the
+  // Circuit pool key only Circuit Master and Legend are unavailable.
+  const roundKeys = roundProtocolConfig.loadRoundKeys(env);
+  let poolKeys = null;
+  try { poolKeys = circuitPoolKeys.loadPoolKeys(env); } catch { poolKeys = null; }
 
   const app = appModule.createApp({
     getPool: () => scope.getStore().pool,
@@ -52,6 +59,8 @@ function apiHandler(env) {
     supabaseSecretKey: env.SUPABASE_SECRET_KEY,
     arcadeSessionSecret,
     playerIdentitySecret,
+    roundKeys,
+    poolKeys,
   });
   app.listen(3000);
   handler = httpServerHandler({ port: 3000 });

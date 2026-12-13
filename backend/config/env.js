@@ -31,6 +31,16 @@ if (playerIdentitySecret && !playerIdentitySecretValid) {
   console.warn("PLAYER_IDENTITY_SECRET must contain at least 32 bytes; League players are disabled.");
 }
 
+// League rounds (stage D): without a valid ROUND_CONTENT_SECRET, /api/arcade/league answers 503.
+// Circuit Master and Legend also need the pool key (CIRCUIT_POOL_KEY…); without it only those levels are unavailable.
+const { loadRoundKeys } = require("./roundProtocol");
+const { loadPoolKeys } = require("../services/circuitPoolKeys");
+const roundKeys = loadRoundKeys(process.env);
+if (process.env.ROUND_CONTENT_SECRET && !roundKeys) console.warn("ROUND_CONTENT_SECRET is not valid; League rounds are disabled.");
+let poolKeys = null;
+try { poolKeys = loadPoolKeys(process.env); }
+catch { console.warn("The Circuit pool key is not valid; Circuit Master and Legend are unavailable in the League."); }
+
 module.exports = {
   nodeEnv: process.env.NODE_ENV || "development",
   port,
@@ -43,4 +53,6 @@ module.exports = {
   analytics: loadAnalyticsConfig(process.env),
   arcadeSessionSecret: arcadeSessionSecretValid ? arcadeSessionSecret : undefined,
   playerIdentitySecret: playerIdentitySecretValid ? playerIdentitySecret : undefined,
+  roundKeys,
+  poolKeys,
 };

@@ -23,6 +23,7 @@ const { createSponsorController } = require("../controllers/sponsorController");
 const { createRecognitionController } = require("../controllers/recognitionController");
 const { createArcadeRoutes } = require("./arcadeRoutes");
 const { createPlayerRoutes } = require("./playerRoutes");
+const { createLeagueRoutes } = require("./leagueRoutes");
 
 const CONTENT_SCOPES = {
   competitions: "competitions", teams: "teams", workshops: "workshops",
@@ -30,7 +31,7 @@ const CONTENT_SCOPES = {
   sponsors: "sponsors",
 };
 
-function createApiRoutes({ pool, authTokenSecret, corsOrigins, isProduction, storage, analytics, arcadeSessionSecret, playerIdentitySecret }) {
+function createApiRoutes({ pool, authTokenSecret, corsOrigins, isProduction, storage, analytics, arcadeSessionSecret, playerIdentitySecret, roundKeys, poolKeys }) {
   const router = express.Router();
   const publicRouter = express.Router();
   const adminRouter = express.Router();
@@ -54,6 +55,7 @@ function createApiRoutes({ pool, authTokenSecret, corsOrigins, isProduction, sto
 
   router.use("/health", healthRoutes);
   router.use("/arcade/players", createPlayerRoutes({ pool, corsOrigins, identitySecret: playerIdentitySecret }));
+  router.use("/arcade/league", createLeagueRoutes({ pool, corsOrigins, identitySecret: playerIdentitySecret, roundKeys, poolKeys }));
   router.use("/arcade", createArcadeRoutes({ pool, corsOrigins, arcadeSessionSecret }));
 
   publicRouter.get("/section-visibility", visibilityController.get);

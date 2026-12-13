@@ -36,6 +36,12 @@ import { DIRECTIONS, createSnakeGame, isFinished as snakeFinished, scoreRun, sna
 import { FACELAB_LEVELS, alreadyChecked, createFaceLabRound, faceLabReducer, indexesToRobot, starsForChecks } from '../games/facelab/rules.js';
 
 export const MAX_TIME_MS = 86_400_000;
+/*
+  The clock-driven games (Factory, Snake) also take 'pause' and 'resume'. They change nothing in the
+  game; a competitive round's server stamps when they arrive, so pausing is visible to its timing
+  (C76): a slowed clock cannot pass for pauses. The reducers ignore them (their default case).
+*/
+const PAUSE_TYPES = Object.freeze(['pause', 'resume']);
 
 const onlyKeys = (raw, keys) => Object.keys(raw).every((key) => keys.includes(key));
 const isInt = (value, min, max) => Number.isInteger(value) && value >= min && value <= max;
@@ -105,6 +111,7 @@ const factory = Object.freeze({
         ? { type: 'fit', station: raw.station, option: raw.option, progress: raw.progress ?? 0 } : null;
     }
     if (raw.type === 'clear') return onlyKeys(raw, ['n', 'type', 'station']) && TWO_PRESS_STATIONS.includes(raw.station) ? { type: 'clear', station: raw.station } : null;
+    if (PAUSE_TYPES.includes(raw.type)) return onlyKeys(raw, ['n', 'type']) ? { type: raw.type } : null;
     if (raw.type === 'advance' || raw.type === 'back') {
       const keys = raw.type === 'advance' ? ['n', 'type', 'from', 'by', 'at'] : ['n', 'type', 'from', 'at'];
       if (!onlyKeys(raw, keys) || (raw.from !== undefined && !isInt(raw.from, 0, 10_000)) || !optionalTime(raw)) return null;
@@ -160,6 +167,7 @@ const snake = Object.freeze({
   open: (levelId, draw) => ({ state: createSnakeGame(levelId, null, { orbSeeds: orbSeedsTo(draw, ORBS_AHEAD) }), hidden: null }),
   read(raw) {
     if (raw.type === 'tick') return onlyKeys(raw, ['n', 'type']) ? { type: 'tick' } : null;
+    if (PAUSE_TYPES.includes(raw.type)) return onlyKeys(raw, ['n', 'type']) ? { type: raw.type } : null;
     if (raw.type === 'turn') return onlyKeys(raw, ['n', 'type', 'dir']) && Object.hasOwn(DIRECTIONS, raw.dir) ? { type: 'turn', dir: raw.dir } : null;
     return null;
   },

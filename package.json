@@ -15,7 +15,7 @@
     "deploy": "npm --prefix frontend run deploy:cloudflare --",
     "test": "node --test backend/tests/*.test.js",
     "test:frontend": "node --test \"frontend/src/**/*.test.js\"",
-    "test:worker": "node --test tests/worker.test.mjs",
+    "test:worker": "node --test tests/worker.test.mjs tests/league-worker.test.mjs",
     "test:db-role": "node --test tests/runtime-role.test.cjs",
     "test:db-sponsors": "node --test tests/sponsors-db.test.cjs",
     "test:db-recognition": "node --test tests/recognition-db.test.cjs",
@@ -23,6 +23,7 @@
     "test:db-rounds": "node --test tests/round-storage-db.test.cjs tests/round-service-db.test.cjs",
     "test:db-pool": "node --test tests/circuit-pool-db.test.cjs",
     "test:db-players": "node --test tests/player-identity-db.test.cjs",
+    "test:db-league": "node --test tests/league-rounds-db.test.cjs",
     "typecheck:config": "tsc --project frontend/tsconfig.json"
   },
   "devDependencies": {

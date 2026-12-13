@@ -118,6 +118,26 @@ test("Workers HTTP adapter preserves API routing, authorization, body limits and
   assert.deepEqual(await players({ PLAYER_IDENTITY_SECRET: "too-short" }, "https://untrusted.example.com"), [503, "unavailable"]);
   assert.deepEqual(await players({ PLAYER_IDENTITY_SECRET: randomBytes(32).toString("hex") }, "https://untrusted.example.com"), [403, "origin_not_allowed"]);
 
+  // League rounds on the Worker: unavailable without both PLAYER_IDENTITY_SECRET and ROUND_CONTENT_SECRET;
+  // with them, the origin and the player's device cookie are checked before any database work.
+  const league = async (bindings, origin, route = "/api/arcade/league/rounds") => {
+    const worker = createRuntime({ ...runtime, scriptPath: bundle, bindings: {
+      AUTH_TOKEN_SECRET: randomBytes(32).toString("hex"), CORS_ORIGINS: "https://robotactic.example.com",
+      HYPERDRIVE: { connectionString: "unused-in-these-tests" }, ...bindings } }, true);
+    try {
+      const response = await worker.dispatchFetch(`https://robotactic.example.com${route}`, {
+        method: "POST", headers: { Origin: origin, "Content-Type": "application/json" }, body: JSON.stringify({ game: "robo-pairs", level: "trainee" }) });
+      assert.equal(response.headers.get("cache-control"), "no-store");
+      return [response.status, (await response.json()).code];
+    } finally { await worker.dispose(); }
+  };
+  const both = { PLAYER_IDENTITY_SECRET: randomBytes(32).toString("hex"), ROUND_CONTENT_SECRET: randomBytes(32).toString("hex") };
+  assert.deepEqual(await league({}, "https://robotactic.example.com"), [503, "unavailable"]);
+  assert.deepEqual(await league({ PLAYER_IDENTITY_SECRET: both.PLAYER_IDENTITY_SECRET }, "https://robotactic.example.com"), [503, "unavailable"]);
+  assert.deepEqual(await league({ ...both, ROUND_CONTENT_SECRET: "too-short" }, "https://robotactic.example.com"), [503, "unavailable"]);
+  assert.deepEqual(await league(both, "https://untrusted.example.com"), [403, "origin_not_allowed"]);
+  assert.deepEqual(await league(both, "https://robotactic.example.com"), [404, "player_not_found"]);
+
   const unconfigured = createRuntime({ ...runtime, scriptPath: bundle });
   try {
     const response = await unconfigured.dispatchFetch("https://robotactic.example.com/api/health");

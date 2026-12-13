@@ -28,6 +28,11 @@ const { PoolRecordError } = require("./circuitPoolKeys");
     createCircuit({ …create's fields, boardId })      opens the round on exactly that reservation
     quarantineBoard({ ownerKey, roundId, levelId, boardId, reason })
 
+  Every operation takes an optional `context` that the service passes to the store untouched (the
+  League store keeps its request's device and server clock there). A store may also offer
+    prepareActions(stored, round, actions, context) → actions   (before the engine applies them)
+  and receives, as commit's second argument, { previous, next, response, context, draw }.
+
   Circuit Rush Master and Legend never build a board on the server (it can take seconds): they take a
   pre-built, encrypted board from the pool, decrypt it with the pool key and check it against the rules
   before use. A record that fails is set aside and another is reserved. There is no fallback.
@@ -150,8 +155,8 @@ function createRoundProtocolService({ store, keys, poolKeys = null, newId = rand
   }
 
   // The stored round, opened: the engine's round, its content draw and what is needed to store the next step.
-  async function opened(ownerKey, roundId) {
-    const stored = await store.load(readOwner(ownerKey), readId(roundId));
+  async function opened(ownerKey, roundId, context) {
+    const stored = await store.load(readOwner(ownerKey), readId(roundId), context);
     if (!keys.knows(stored.keyVersion)) throw roundProtocolError("round_expired"); // its secret was rotated out
     const meta = { gameId: stored.gameId, levelId: stored.levelId, n: stored.n, logHash: stored.logHash };
     const round = keys.openState(stored.keyVersion, roundId, meta, stored.stateEnc);
@@ -163,12 +168,12 @@ function createRoundProtocolService({ store, keys, poolKeys = null, newId = rand
     A pool board for a Circuit Master or Legend round: reserve, decrypt, check. A record that fails is
     set aside (quarantined) and another is reserved, at most POOL_ATTEMPTS times. → { boardId, board }.
   */
-  async function poolBoard(ownerKey, roundId, levelId, draw) {
+  async function poolBoard(ownerKey, roundId, levelId, draw, context) {
     const keyIds = poolKeys ? poolKeys.usableKeyIds() : [];
     if (!keyIds.length) throw roundProtocolError("content_unavailable");
     const { readPoolBoard } = await loadPoolRules();
     for (let attempt = 0; attempt < POOL_ATTEMPTS; attempt += 1) {
-      const record = await store.reserveBoard({ ownerKey, roundId, levelId, pick: draw("board", 0), keyIds });
+      const record = await store.reserveBoard({ ownerKey, roundId, levelId, pick: draw("board", 0), keyIds }, context);
       if (record.lowWater) onPoolEvent({ type: "low_water", levelId });
       let reason;
       try {
@@ -179,7 +184,7 @@ function createRoundProtocolService({ store, keys, poolKeys = null, newId = rand
         if (!(error instanceof PoolRecordError)) throw error;
         reason = error.reason;
       }
-      await store.quarantineBoard({ ownerKey, roundId, levelId, boardId: record.boardId, reason });
+      await store.quarantineBoard({ ownerKey, roundId, levelId, boardId: record.boardId, reason }, context);
       onPoolEvent({ type: "quarantined", levelId, reason });
     }
     throw roundProtocolError("content_unavailable");
@@ -188,7 +193,7 @@ function createRoundProtocolService({ store, keys, poolKeys = null, newId = rand
   const poolCodes = ["pool_exhausted", "pool_key_unavailable", "pool_day_limit"];
 
   return {
-    async open(ownerKey, gameId, levelId) {
+    async open(ownerKey, gameId, levelId, context = {}) {
       readOwner(ownerKey);
       if (typeof gameId !== "string" || typeof levelId !== "string") throw roundProtocolError("bad_request");
       return run(async () => {
@@ -200,7 +205,7 @@ function createRoundProtocolService({ store, keys, poolKeys = null, newId = rand
         let pooled = null;
         if (fromPool) {
           try {
-            pooled = await poolBoard(ownerKey, roundId, levelId, draw);
+            pooled = await poolBoard(ownerKey, roundId, levelId, draw, context);
           } catch (error) {
             // The pool's reasons are for operators; a player only learns that the level is unavailable.
             if (poolCodes.includes(error.roundCode)) { onPoolEvent({ type: error.roundCode, levelId }); throw roundProtocolError("content_unavailable"); }
@@ -217,31 +222,33 @@ function createRoundProtocolService({ store, keys, poolKeys = null, newId = rand
         const logHash = keys.initialLogHash(roundId);
         const stateEnc = keys.sealState(version, roundId, { gameId, levelId, n: 0, logHash }, first.round);
         const row = { roundId, ownerKey, gameId, levelId, keyVersion: version, stateEnc, logHash, revealItems: revealItemsOf(first.response) };
-        if (pooled) await store.createCircuit({ ...row, boardId: pooled.boardId });
-        else await store.create(row);
+        if (pooled) await store.createCircuit({ ...row, boardId: pooled.boardId }, context);
+        else await store.create(row, context);
         return { roundId, ...first.response };
       });
     },
 
-    async play(ownerKey, roundId, actions) {
+    async play(ownerKey, roundId, actions, context = {}) {
       return run(async () => {
         const { playActions } = await loadEngine();
-        const { stored, round, draw } = await opened(ownerKey, roundId);
+        const { stored, round, draw } = await opened(ownerKey, roundId, context);
+        if (store.prepareActions && Array.isArray(actions)) actions = await store.prepareActions(stored, round, actions, context);
         const next = playActions(round, actions, draw);
         const logHash = keys.nextLogHash(stored.logHash, actions);
         const meta = { gameId: stored.gameId, levelId: stored.levelId, n: next.round.n, logHash };
         const stateEnc = keys.sealState(stored.keyVersion, roundId, meta, next.round);
         // Compare-and-set: if another request moved the round on meanwhile, the store refuses this batch.
         await store.commit({ ownerKey, roundId, expectedN: stored.n, stateEnc, logHash, actions,
-          revealItems: revealItemsOf(next.response), done: next.round.done, result: next.round.done ? next.response.result : null });
+          revealItems: revealItemsOf(next.response), done: next.round.done, result: next.round.done ? next.response.result : null },
+        { previous: round, next: next.round, response: next.response, context, draw });
         return { roundId, ...next.response };
       });
     },
 
-    async view(ownerKey, roundId) {
+    async view(ownerKey, roundId, context = {}) {
       return run(async () => {
         const { viewRound } = await loadEngine();
-        const { round } = await opened(ownerKey, roundId);
+        const { round } = await opened(ownerKey, roundId, context);
         return { roundId, ...viewRound(round) };
       });
     },
