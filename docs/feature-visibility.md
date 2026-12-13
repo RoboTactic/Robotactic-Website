@@ -2,6 +2,28 @@
 
 Visibility controls whether the public website **lists** a game. It never controls **access**.
 
+## Two settings that work together
+
+| Setting | Where | Who |
+|---|---|---|
+| **Games section** (visible or hidden) | Dashboard home → website section visibility, the "الألعاب" row, next to Competitions, Workshops, Projects, Announcements and About Us (migration 027) | Super Admin |
+| **Each game's state** (Public, Private Preview, Hidden) | Dashboard → Game visibility | Super Admin |
+
+How they combine:
+- A game is **listed** only while the Games section is visible **and** the game is Public.
+- **Hiding the Games section** removes:
+  - the Games link in the site navigation;
+  - the `/arcade` home page, which shows "not found";
+  - every game from the World Map, the leaderboard chooser and the Arcade home text;
+  - links back to the Arcade home (breadcrumb, back buttons).
+- **What hiding the section keeps:**
+  - each game's own state;
+  - every game's own pages and **direct URLs**;
+  - League rounds, results, leaderboards opened by link, and the Preview notice and `noindex` of each game.
+- **Hacker Mode** is a special feature with its own state only; the Games section does not change it.
+- **Audit:** every section change, Games included, is written to the append-only admin audit log (old value, new
+  value, who, when) in the same statement as the change.
+
 ## What each state does
 
 | | Public | Private Preview | Hidden |

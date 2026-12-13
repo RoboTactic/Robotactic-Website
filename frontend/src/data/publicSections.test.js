@@ -11,7 +11,8 @@ test('hiding a section removes navigation and registration targets while preserv
     assert.ok(!links.some(link => link.path === section.path));
     assert.ok(links.some(link => link.path === '/'));
     assert.equal(isPublicPathVisible(hidden, section.path.toUpperCase() + '/?preview=1'), false);
-    assert.equal(isPublicPathVisible(hidden, section.path + '/details'), false);
+    // An `exact` section (Games) hides only its own page: pages under it (each game's) stay reachable.
+    assert.equal(isPublicPathVisible(hidden, section.path + '/details'), section.exact === true);
     assert.equal(isPublicPathVisible(hidden, '/dashboard/' + section.resource), true);
     assert.equal(isPublicPathVisible(flags, section.path), true);
   }
@@ -58,4 +59,18 @@ test('the Sponsors page is hidden unless its setting is exactly true, and its Ho
   assert.deepEqual(navLinks.filter(link => isPublicPathVisible(off, link.path)).map(link => link.path), navLinks.map(link => link.path).filter(path => path !== '/sponsors'));
   const section = publicSections.find(item => item.key === 'sponsors');
   assert.ok(section.switchLabel.every(Boolean) && section.note.every(Boolean));
+});
+
+test('Games hides only the Arcade home and its link, never a game page (direct URLs keep working)', () => {
+  const games = publicSections.find(section => section.key === 'games');
+  assert.deepEqual([games.path, games.exact, games.resource], ['/arcade', true, 'feature-visibility']);
+  const hidden = { ...Object.fromEntries(publicSections.map(section => [section.key, true])), games: false };
+  assert.equal(isPublicPathVisible(hidden, '/arcade'), false);
+  assert.equal(isPublicPathVisible(hidden, '/Arcade/'), false);
+  for (const path of ['/arcade/robo-snake', '/arcade/robo-snake/trainee', '/arcade/face-lab/legend/league', '/arcade/league']) {
+    assert.equal(isPublicPathVisible(hidden, path), true, path);
+  }
+  assert.equal(isPublicPathVisible({ ...hidden, games: true }, '/arcade'), true);
+  assert.equal(canManageVisibility({ role_code: 'super_admin' }, games), true);
+  assert.equal(canManageVisibility({ role_code: 'competition_manager', permissions: ['feature-visibility', 'competitions'] }, games), false, 'Super Admin only');
 });

@@ -10,6 +10,9 @@ const PUBLIC_SECTIONS = Object.freeze({
   team: 'team-members',
   timeline: 'site-visibility',
   sponsors: 'sponsors',
+  // The Games section (migration 027): Super Admin only, like each game's own visibility. Works with it: a game is
+  // listed only while this is visible AND the game is Public; direct game URLs always work.
+  games: 'feature-visibility',
 });
 
 module.exports = { PUBLIC_SECTIONS };

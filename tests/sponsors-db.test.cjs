@@ -133,7 +133,7 @@ test("sponsors are managed by Super Admin only and the public sees published rec
       }
       // The other sections are untouched, and the remaining checks run with the page on.
       const others = (await owner.query("SELECT section_key FROM public_section_visibility WHERE section_key <> 'sponsors' AND is_visible ORDER BY 1")).rows.map((row) => row.section_key);
-      assert.deepEqual(others, ["about", "announcements", "competitions", "projects", "team", "timeline", "workshops"]);
+      assert.deepEqual(others, ["about", "announcements", "competitions", "games", "projects", "team", "timeline", "workshops"]);
       assert.equal((await request("PATCH", "/admin/section-visibility/sponsors", { ...turnOn, cookie: superCookie })).status, 200);
     });
 

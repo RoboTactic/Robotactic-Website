@@ -1,6 +1,7 @@
 const repository = require("../database/featureVisibilityRepository");
 const audit = require("../database/adminAuditRepository");
 const { httpError } = require("../utils/httpError");
+const sectionVisibility = require("../database/sectionVisibilityRepository");
 
 /*
   Game and Hacker Mode visibility (Private Preview, revision 5; decisions D-A to D-G). Visibility controls
@@ -12,6 +13,7 @@ const { httpError } = require("../utils/httpError");
 */
 const FEATURES = Object.freeze(["robo-factory", "robo-pairs", "face-lab", "circuit-rush", "robo-recall", "robo-snake", "hidden-protocol"]);
 const STATES = Object.freeze(["public", "private_preview", "hidden"]);
+const GAME_KEYS = FEATURES.filter((key) => key !== "hidden-protocol");
 
 const feature = (value) => { if (!FEATURES.includes(value)) throw httpError(404, "Feature not found."); return value; };
 
@@ -28,7 +30,12 @@ async function competitionOpen(pool) {
 module.exports = {
   FEATURES,
   STATES,
-  listPublic: (pool) => repository.listPublic(pool),
+  // The games the website lists: Public ones, and none while the Games section is hidden (migration 027).
+  // Hacker Mode has its own state only. Discovery only: no direct URL depends on this.
+  async listPublic(pool) {
+    const [keys, gamesShown] = await Promise.all([repository.listPublic(pool), sectionVisibility.isVisible(pool, "games")]);
+    return gamesShown ? keys : keys.filter((key) => !GAME_KEYS.includes(key));
+  },
   async stateOf(pool, value) {
     return { feature: feature(value), state: (await repository.stateOf(pool, value)) ?? "public" };
   },

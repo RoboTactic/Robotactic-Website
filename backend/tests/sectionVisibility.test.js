@@ -11,13 +11,14 @@ const service = require('../services/sectionVisibilityService');
 
 async function fixture(run) {
   const visibility = new Map(Object.keys(PUBLIC_SECTIONS).map(key => [key, true]));
-  let admin = { id: 91000, role_code: 'super_admin', permissions: [] };
+  let admin = { id: 91000, login_name: 'fixture_super', role_code: 'super_admin', permissions: [] };
   let writes = 0;
   let contentReads = 0;
   const pool = { async query(sql, params) {
     if (sql.includes('FROM admin_users')) return { rows: [admin], rowCount: 1 };
     if (sql.includes('INSERT INTO public_section_visibility')) {
-      assert.deepEqual(params.length, 2);
+      assert.deepEqual(params.length, 4, 'section, value, and the acting admin for the audit row');
+      assert.match(sql, /INSERT INTO admin_audit_log/, 'the change and its audit row are one statement');
       assert.ok(Object.hasOwn(PUBLIC_SECTIONS, params[0]));
       visibility.set(params[0], params[1]); writes++;
       return { rows: [{ section_key: params[0], is_visible: params[1] }], rowCount: 1 };

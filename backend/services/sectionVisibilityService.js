@@ -15,7 +15,7 @@ async function update(pool, section, body, admin) {
   if (!body || typeof body !== 'object' || Array.isArray(body) || Object.keys(body).length !== 1 || !Object.hasOwn(body, 'visible') || typeof body.visible !== 'boolean') {
     throw httpError(400, 'Provide a visible boolean only.');
   }
-  const row = await repository.update(pool, section, body.visible);
+  const row = await repository.update(pool, section, body.visible, admin);
   return { section: row.section_key, visible: row.is_visible };
 }
 

@@ -148,6 +148,32 @@ test("Feature visibility and the admin audit log: Super Admin only, audited atom
       assert.equal((await set("super", "robo-pairs", { state: "public", confirm: true })).status, 200);
     });
 
+    await t.test("the Games section (migration 027): Super Admin only, works with each game's state, audited, direct access kept", async () => {
+      const section = (who, visible) => request("PATCH", "/admin/section-visibility/games", { cookie: cookies[who], body: { visible } });
+      assert.equal((await section("manager", false)).status, 403, "a Competition Manager cannot hide Games");
+      assert.equal((await request("PATCH", "/admin/section-visibility/games", { body: { visible: false } })).status, 401);
+      const statesBefore = (await request("GET", "/admin/feature-visibility", { cookie: cookies.super })).body.data.map((item) => [item.feature, item.state]);
+      const listedBefore = await publicList();
+      assert.ok(listedBefore.includes("robo-pairs"));
+      assert.deepEqual((await section("super", false)).body.data, { section: "games", visible: false });
+      assert.equal((await request("GET", "/public/section-visibility", { origin: null })).body.data.games, false);
+      // No game is listed while Games is hidden; Hacker Mode follows only its own state.
+      const listed = await publicList();
+      assert.deepEqual(listed.filter((key) => key !== "hidden-protocol"), []);
+      assert.equal(listed.includes("hidden-protocol"), listedBefore.includes("hidden-protocol"));
+      // Each game's own state is kept, and a game page still reads it (Preview notice, noindex).
+      assert.deepEqual((await request("GET", "/admin/feature-visibility", { cookie: cookies.super })).body.data.map((item) => [item.feature, item.state]), statesBefore);
+      assert.equal((await request("GET", "/public/feature-visibility/robo-pairs", { origin: null })).body.data.state, "public");
+      // Direct access is not blocked: the League still answers for its games.
+      assert.equal((await request("GET", "/arcade/league/board?game=robo-pairs&level=trainee", { origin: null })).status, 200);
+      const [row] = (await owner.query("SELECT actor_login, target_type, target_id, detail FROM admin_audit_log WHERE action = 'section_visibility_changed' ORDER BY id")).rows;
+      assert.deepEqual([row.actor_login, row.target_type, row.target_id, row.detail], ["fixture_super", "section", "games", { from: true, to: false }]);
+      assert.equal((await section("super", false)).status, 200);
+      assert.equal((await owner.query("SELECT count(*)::int AS c FROM admin_audit_log WHERE action = 'section_visibility_changed'")).rows[0].c, 1, "no change: no audit row");
+      assert.equal((await section("super", true)).status, 200);
+      assert.deepEqual(await publicList(), listedBefore, "showing Games again restores exactly the earlier listing");
+    });
+
     await t.test("admin permission changes are audited in the same transaction, never with a password", async () => {
       const password = randomBytes(18).toString("base64url");
       const created = await request("POST", "/admin/users", { cookie: cookies.super, body: { full_name: "Fixture Workshops", login_name: "fixture_ws", role_code: "workshop_manager", password } });

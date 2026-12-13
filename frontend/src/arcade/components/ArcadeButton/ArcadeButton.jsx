@@ -1,6 +1,7 @@
 import { forwardRef } from 'react';
 import { Link } from 'react-router-dom';
 import ArcadeIcon from '../ArcadeIcon/ArcadeIcon';
+import { useSectionVisibility } from '../../../services/api/SectionVisibility';
 import './ArcadeButton.css';
 
 /*
@@ -13,6 +14,10 @@ const ArcadeButton = forwardRef(function ArcadeButton(
   { to, variant = 'primary', size = 'md', icon, iconClassName, label, children, className = '', type = 'button', ...rest },
   ref,
 ) {
+  // A link to a page the website hides (the Arcade home while the Games section is hidden) is not shown, like the
+  // site's own buttons; a game's own pages never depend on it.
+  const { isPathVisible } = useSectionVisibility() ?? {};
+  if (to && isPathVisible && !isPathVisible(to)) return null;
   const iconOnly = !children;
   const cls = `arc-button arc-button--${variant} arc-button--${size}${iconOnly ? ' arc-button--icon' : ''} ${className}`.trim();
   const content = (

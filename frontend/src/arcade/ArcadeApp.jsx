@@ -21,6 +21,7 @@ import { LeagueLevelRoute } from './league/LeagueScreens';
 import LeagueBoards from './league/LeagueBoards';
 import PreviewNotice from './components/PreviewNotice/PreviewNotice';
 import { useLeagueAvailable } from './league/useLeagueAvailable';
+import { useSectionVisibility } from '../services/api/SectionVisibility';
 import NotFound from '../pages/NotFound/NotFound';
 import { ARCADE_GAMES, ARCADE_LEVELS, findGame } from './data/games';
 import { ArcadeShellContext } from './hooks/useGameHooks';
@@ -116,11 +117,19 @@ function LeagueGate({ children }) {
   return available ? children : <NotFound />;
 }
 
+// The Arcade home page is the Games section (Dashboard → website sections): "not found" while it is hidden. Only this
+// page: every game's own pages and direct URLs work in every state.
+function GamesHomeGate({ children }) {
+  const { loading, isPathVisible } = useSectionVisibility();
+  if (loading) return null;
+  return isPathVisible('/arcade') ? children : <NotFound />;
+}
+
 export default function ArcadeApp() {
   return (
     <Routes>
       <Route element={<ArcadeLayout />}>
-        <Route index element={<ArcadeHub />} />
+        <Route index element={<GamesHomeGate><ArcadeHub /></GamesHomeGate>} />
         <Route path="league" element={<LeagueGate><LeagueBoards /></LeagueGate>} />
         {ARCADE_GAMES.map((game) => {
           const Sheet = PLAYABLE_SHEETS[game.id];
