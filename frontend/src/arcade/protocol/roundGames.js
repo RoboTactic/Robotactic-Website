@@ -11,8 +11,9 @@
                         sends its actions in batches (Robo Factory, Robo Snake); the server applies
                         them to its own copy and reveals the next content only when its copy has
                         reached the point where the screen shows it.
-    open(levelId, draw)          the full round, built from server sub-seeds: draw(label, index) → a
-                                 32-bit seed the device never sees. → { state, hidden }
+    open(levelId, draw, content) the full round, built from server sub-seeds: draw(label, index) → a
+                                 32-bit seed the device never sees. `content` is content the server
+                                 supplies instead (a Circuit pool board). → { state, hidden }
     read(raw, state)             a device action, checked field by field (unknown fields, types or
                                  values → null). Never trusts the device.
     step(state, action, round, draw)  the next state (the game's own reducer).
@@ -30,6 +31,7 @@ import { accuracy, createPairsGame, isFaceUp, pairsReducer, starsForTurns } from
 import { RECALL_LEVELS, SIGNAL_IDS, createRecallGame, isFinished as recallFinished, recallReducer, roundLength, scoreChallenge, starsFor as recallStars } from '../games/recall/rules.js';
 import { FACTORY_LEVELS, FACTORY_STATIONS, TWO_PRESS_STATIONS, createFactoryGame, factoryReducer, shiftResult, visibleRobotIds } from '../games/factory/rules.js';
 import { createCircuitGame, circuitReducer, generateBoard, scoreRound, starsForScore } from '../games/circuit/rules.js';
+import { validateCircuitBoard } from './circuitPool.js';
 import { DIRECTIONS, createSnakeGame, isFinished as snakeFinished, scoreRun, snakeReducer, starsFor as snakeStars, withOrbSeeds } from '../games/snake/rules.js';
 import { FACELAB_LEVELS, alreadyChecked, createFaceLabRound, faceLabReducer, indexesToRobot, starsForChecks } from '../games/facelab/rules.js';
 
@@ -118,11 +120,19 @@ const factory = Object.freeze({
   result: (state) => shiftResult(state),
 });
 
-/* ── Circuit Rush: the whole board at the start (the puzzle needs it), built on the server, not from the bundle ── */
+/*
+  ── Circuit Rush: the whole board at the start (the puzzle needs it), built on the server, not from the
+  bundle. Master and Legend take a pre-built board from the server's pool (content.board), checked
+  against the game's rules again here; the lower levels build theirs in a few milliseconds. ──
+*/
 const BOARD_ATTEMPTS = 20;
 const circuit = Object.freeze({
   mode: 'stepped',
-  open(levelId, draw) {
+  open(levelId, draw, content = {}) {
+    if (content.board !== undefined) {
+      if (!validateCircuitBoard(levelId, content.board).ok) throw new Error('The supplied Circuit Rush board breaks the rules');
+      return { state: createCircuitGame(levelId, null, null, { board: content.board }), hidden: null };
+    }
     for (let attempt = 0; attempt < BOARD_ATTEMPTS; attempt += 1) {
       let board;
       try { board = generateBoard(levelId, createRng(draw('board', attempt))); } catch { continue; }

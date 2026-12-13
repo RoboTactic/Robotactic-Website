@@ -53,12 +53,15 @@ function respond(game, round) {
   return { round: next, response };
 }
 
-/* A new round for one game and level. `draw(label, index)` → a 32-bit content seed. */
-export function openRound(gameId, levelId, draw) {
+/*
+  A new round for one game and level. `draw(label, index)` → a 32-bit content seed. `content` is content
+  the server supplies instead of drawing it (a Circuit Rush pool board: { board }).
+*/
+export function openRound(gameId, levelId, draw, content = {}) {
   const game = gameOf(gameId);
   if (!LEVEL_IDS.includes(levelId)) fail('unknown_level');
   if (typeof draw !== 'function') throw new TypeError('openRound needs a draw function');
-  const { state, hidden } = game.open(levelId, draw);
+  const { state, hidden } = game.open(levelId, draw, content);
   return respond(game, { gameId, levelId, mode: game.mode, state, hidden, n: 0, lastAt: 0, done: game.done(state), known: [] });
 }
 

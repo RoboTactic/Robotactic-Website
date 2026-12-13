@@ -11,6 +11,8 @@ const { Client, Pool } = require("../backend/node_modules/pg");
 const { createRoundProtocolService, drawFor } = require("../backend/services/roundProtocolService");
 const { createRoundKeys } = require("../backend/services/roundKeys");
 const { createPostgresRoundStore } = require("../backend/database/roundRepository");
+const { buildPoolBatches } = require("../backend/services/circuitPoolBatch");
+const { poolKeysOf } = require("../backend/tests/poolFixtures");
 
 // The round service on its durable store (migration 018), in a disposable local PostgreSQL cluster.
 // Never reads .env or DATABASE_URL; never connects anywhere but 127.0.0.1 on a free port.
@@ -57,11 +59,21 @@ test("The round service on PostgreSQL: every game and level, another instance, c
     await admin.query(`CREATE ROLE robotactic_app LOGIN NOINHERIT NOSUPERUSER NOCREATEDB NOCREATEROLE PASSWORD '${appPassword}'`);
     await admin.query(readSql("createArcadeRoundOwner.sql"));
     await admin.query(`BEGIN; ${readSql("migrations/018_arcade_round_storage.sql")} COMMIT;`);
+    await admin.query(`BEGIN; ${readSql("migrations/019_arcade_circuit_board_pool.sql")} COMMIT;`);
     await admin.query("SET ROLE arcade_round_owner");
     for (const [name, value] of Object.entries({ owner_live_rounds_max: 5, round_lifetime_seconds: 7200, stored_rounds_max: 100000,
-      retention_seconds: 86400, batch_actions_max: 200, batch_bytes_max: 32768 })) {
+      retention_seconds: 86400, batch_actions_max: 200, batch_bytes_max: 32768, owner_unopened_reservations_max: 1,
+      pool_outstanding_max: 100, pool_per_minute_max: 1000, pool_per_day_max: 10000, pool_low_water: 0, reservation_stale_seconds: 600 })) {
       await admin.query("SELECT arcade_round.set_limit($1, $2::bigint)", [name, value]);
     }
+    // A real, encrypted pool for Circuit Master and Legend, loaded through the operator's import function.
+    const poolKeys = poolKeysOf();
+    await admin.query("SELECT arcade_round.register_pool_key('p1')");
+    for (const level of ["master", "legend"]) {
+      const { files } = await buildPoolBatches({ level, count: 3, poolKeys, keyId: "p1", batchId: `service-${level}` });
+      for (const file of files) await admin.query("SELECT * FROM arcade_round.import_circuit_boards($1::jsonb)", [JSON.stringify(file)]);
+    }
+    await admin.query("SELECT arcade_round.activate_pool_key('p1')");
     await admin.query("RESET ROLE");
 
     const keys = createRoundKeys({ secrets: { 1: SECRET }, current: 1 });
@@ -69,7 +81,7 @@ test("The round service on PostgreSQL: every game and level, another instance, c
     const instance = () => {
       const pool = new Pool({ host: "127.0.0.1", port, user: "robotactic_app", password: appPassword, database: "postgres", ssl: false, max: 4 });
       pools.push(pool);
-      return createRoundProtocolService({ store: createPostgresRoundStore(pool), keys });
+      return createRoundProtocolService({ store: createPostgresRoundStore(pool), keys, poolKeys });
     };
     const [first, second] = [instance(), instance()];
     const owner = () => randomBytes(32).toString("hex");
@@ -86,7 +98,10 @@ test("The round service on PostgreSQL: every game and level, another instance, c
             openRound: (...args) => { const result = engine.openRound(...args); log.opening = result.response; return result; },
             playActions: (round, actions, draw) => { const result = engine.playActions(round, actions, draw); log.batches.push({ actions, response: result.response }); return result; },
           };
-          const reference = ROUND_BOTS[gameId](levelId, drawFor(keys.roundKey(1, roundId), gameId, levelId), () => {}, { engine: recording });
+          // A pool round's board is the pool record's board, as the service decrypted it; the reference plays the same board.
+          const poolBoard = opening.view.board && ["master", "legend"].includes(levelId) && gameId === "circuit-rush" ? opening.view.board : undefined;
+          const engineFor = poolBoard ? { ...recording, openRound: (g, l, d) => recording.openRound(g, l, d, { board: poolBoard }) } : recording;
+          const reference = ROUND_BOTS[gameId](levelId, drawFor(keys.roundKey(1, roundId), gameId, levelId), () => {}, { engine: engineFor });
           assert.deepEqual(opening, log.opening, `${gameId} ${levelId}: opening`);
           let last = opened;
           for (const [index, batch] of log.batches.entries()) {
@@ -107,6 +122,10 @@ test("The round service on PostgreSQL: every game and level, another instance, c
         }
       }
       assert.equal((await admin.query("SELECT count(*)::int AS c FROM arcade_round.rounds WHERE done")).rows[0].c, 30);
+      // The two pool levels used pool boards, each marked opened for exactly its round; no other round has a board.
+      const pooled = (await admin.query(`SELECT r.level, b.opened_at IS NOT NULL AS opened, b.reserved_round = r.round_id AS mine
+        FROM arcade_round.rounds r JOIN arcade_round.circuit_boards b USING (board_id) ORDER BY r.level`)).rows;
+      assert.deepEqual(pooled, [{ level: "legend", opened: true, mine: true }, { level: "master", opened: true, mine: true }]);
     });
 
     await t.test("nothing stored is a key, the secret or readable hidden content", async () => {

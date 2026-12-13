@@ -1,6 +1,7 @@
 const { createHmac, randomUUID } = require("node:crypto");
 const { roundProtocolError } = require("../config/roundErrors");
 const { RoundStateError } = require("./roundKeys");
+const { PoolRecordError } = require("./circuitPoolKeys");
 
 /*
   Server-held round content (COMPETITIVE-LEAGUE-DESIGN.md C80; RELEASE-PLAN.md stages 2 and A).
@@ -22,6 +23,15 @@ const { RoundStateError } = require("./roundKeys");
                                writes only if the round is still at expectedN (compare-and-set), else
                                out_of_order: two requests that read the same round can never both apply
 
+  and, for Circuit Rush Master and Legend (stage B), a board pool:
+    reserveBoard({ ownerKey, roundId, levelId, pick, keyIds }) → { boardId, keyId, level, dedupTag, iv, ct, lowWater }
+    createCircuit({ …create's fields, boardId })      opens the round on exactly that reservation
+    quarantineBoard({ ownerKey, roundId, levelId, boardId, reason })
+
+  Circuit Rush Master and Legend never build a board on the server (it can take seconds): they take a
+  pre-built, encrypted board from the pool, decrypt it with the pool key and check it against the rules
+  before use. A record that fails is set aside and another is reserved. There is no fallback.
+
   Scope: not routed yet. `ownerKey` is an opaque 64-hex owner (the arcade session's hash). Identity,
   attempts, scoring and timing come in later stages.
 */
@@ -31,6 +41,10 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{1
 
 let engine;
 const loadEngine = () => (engine ??= import("../../frontend/src/arcade/protocol/roundEngine.js"));
+let poolRules;
+const loadPoolRules = () => (poolRules ??= import("../../frontend/src/arcade/protocol/circuitPool.js"));
+const POOL_LEVELS = Object.freeze(["master", "legend"]);
+const POOL_ATTEMPTS = 3;
 
 /* The content draw for one round: label + index → a 32-bit seed. Only this service can call it. */
 function drawFor(key, gameId, levelId) {
@@ -47,6 +61,7 @@ const revealItemsOf = (response) => Object.entries(response.reveal || {})
 */
 function createMemoryRoundStore({ maxRounds = 10_000, lifetimeMs = 2 * 60 * 60 * 1000, now = Date.now } = {}) {
   const rounds = new Map();
+  const boards = new Map();
   const live = (ownerKey, roundId) => {
     const record = rounds.get(roundId);
     if (!record || record.ownerKey !== ownerKey) throw roundProtocolError("round_not_found");
@@ -77,16 +92,46 @@ function createMemoryRoundStore({ maxRounds = 10_000, lifetimeMs = 2 * 60 * 60 *
         reveals: revealItems.length ? [...record.reveals, { at: now(), n, items: revealItems }] : record.reveals });
       return { n };
     },
+    // A minimal board pool (unit tests): single use, one unopened reservation per owner, usable keys only.
+    addBoards(records) { for (const record of records) boards.set(record.boardId, { ...record, reservedRound: null, reservedOwner: null, openedAt: null, quarantined: null }); },
+    async reserveBoard({ ownerKey, roundId, levelId, pick, keyIds }) {
+      const mine = [...boards.values()].find((b) => b.reservedRound === roundId && b.reservedOwner === ownerKey && !b.openedAt && !b.quarantined && b.level === levelId);
+      if (mine) return { ...mine, lowWater: false };
+      if ([...boards.values()].some((b) => b.reservedOwner === ownerKey && !b.openedAt)) throw roundProtocolError("too_many_rounds");
+      const free = [...boards.values()].filter((b) => b.level === levelId && !b.reservedRound && !b.quarantined);
+      const usable = free.filter((b) => keyIds.includes(b.keyId)).sort((a, b) => (a.pick < pick) - (b.pick < pick) || a.pick - b.pick);
+      if (!usable.length) throw roundProtocolError(free.length ? "pool_key_unavailable" : "pool_exhausted");
+      Object.assign(usable[0], { reservedRound: roundId, reservedOwner: ownerKey });
+      return { ...usable[0], lowWater: usable.length - 1 < 2 };
+    },
+    async createCircuit({ boardId, roundId, ownerKey, ...rest }) {
+      const board = boards.get(boardId);
+      if (!board || board.reservedRound !== roundId || board.reservedOwner !== ownerKey || board.openedAt || board.quarantined) throw roundProtocolError("round_not_found");
+      const created = await this.create({ roundId, ownerKey, gameId: "circuit-rush", ...rest });
+      board.openedAt = now();
+      rounds.get(roundId).boardId = boardId;
+      return created;
+    },
+    async quarantineBoard({ ownerKey, roundId, boardId, reason }) {
+      const board = boards.get(boardId);
+      if (!board || board.reservedRound !== roundId || board.reservedOwner !== ownerKey || board.openedAt) throw roundProtocolError("round_not_found");
+      Object.assign(board, { quarantined: reason, reservedRound: null, reservedOwner: null });
+    },
     size: () => rounds.size,
     inspect: (roundId) => rounds.get(roundId) ?? null, // tests only: the stored record, as a database reader would see it
+    board: (boardId) => boards.get(boardId) ?? null, // tests only
   };
 }
 
 /*
   keys: createRoundKeys(...) (services/roundKeys.js). Required: without a server secret there is no
   round service (fail closed).
+  poolKeys: createPoolKeys(...) (services/circuitPoolKeys.js), or null: Circuit Master and Legend are
+  then unavailable (content_unavailable); every other game and level is unaffected.
+  onPoolEvent({ type, levelId, reason }): optional, for operational alerts ('low_water', 'quarantined').
+  It never receives a board, a key or a round id.
 */
-function createRoundProtocolService({ store, keys, newId = randomUUID } = {}) {
+function createRoundProtocolService({ store, keys, poolKeys = null, newId = randomUUID, onPoolEvent = () => {} } = {}) {
   if (!keys || typeof keys.roundKey !== "function") throw new Error("The round service needs its keys.");
   if (!store) throw new Error("The round service needs a store.");
   const readOwner = (ownerKey) => { if (typeof ownerKey !== "string" || !OWNER.test(ownerKey)) throw roundProtocolError("bad_request"); return ownerKey; };
@@ -114,6 +159,34 @@ function createRoundProtocolService({ store, keys, newId = randomUUID } = {}) {
     return { stored, round, draw: drawFor(keys.roundKey(stored.keyVersion, roundId), stored.gameId, stored.levelId) };
   }
 
+  /*
+    A pool board for a Circuit Master or Legend round: reserve, decrypt, check. A record that fails is
+    set aside (quarantined) and another is reserved, at most POOL_ATTEMPTS times. → { boardId, board }.
+  */
+  async function poolBoard(ownerKey, roundId, levelId, draw) {
+    const keyIds = poolKeys ? poolKeys.usableKeyIds() : [];
+    if (!keyIds.length) throw roundProtocolError("content_unavailable");
+    const { readPoolBoard } = await loadPoolRules();
+    for (let attempt = 0; attempt < POOL_ATTEMPTS; attempt += 1) {
+      const record = await store.reserveBoard({ ownerKey, roundId, levelId, pick: draw("board", 0), keyIds });
+      if (record.lowWater) onPoolEvent({ type: "low_water", levelId });
+      let reason;
+      try {
+        const read = readPoolBoard(levelId, poolKeys.decrypt(record));
+        if (read.board) return { boardId: record.boardId, board: read.board };
+        reason = read.reason;
+      } catch (error) {
+        if (!(error instanceof PoolRecordError)) throw error;
+        reason = error.reason;
+      }
+      await store.quarantineBoard({ ownerKey, roundId, levelId, boardId: record.boardId, reason });
+      onPoolEvent({ type: "quarantined", levelId, reason });
+    }
+    throw roundProtocolError("content_unavailable");
+  }
+
+  const poolCodes = ["pool_exhausted", "pool_key_unavailable", "pool_day_limit"];
+
   return {
     async open(ownerKey, gameId, levelId) {
       readOwner(ownerKey);
@@ -122,16 +195,30 @@ function createRoundProtocolService({ store, keys, newId = randomUUID } = {}) {
         const { openRound } = await loadEngine();
         const roundId = readId(newId());
         const version = keys.current;
+        const draw = drawFor(keys.roundKey(version, roundId), gameId, levelId);
+        const fromPool = gameId === "circuit-rush" && POOL_LEVELS.includes(levelId);
+        let pooled = null;
+        if (fromPool) {
+          try {
+            pooled = await poolBoard(ownerKey, roundId, levelId, draw);
+          } catch (error) {
+            // The pool's reasons are for operators; a player only learns that the level is unavailable.
+            if (poolCodes.includes(error.roundCode)) { onPoolEvent({ type: error.roundCode, levelId }); throw roundProtocolError("content_unavailable"); }
+            throw error;
+          }
+        }
         let first;
         try {
-          first = openRound(gameId, levelId, drawFor(keys.roundKey(version, roundId), gameId, levelId));
+          first = openRound(gameId, levelId, draw, pooled ? { board: pooled.board } : {});
         } catch (error) {
           if (error?.name === "RoundProtocolError") throw error;
           throw roundProtocolError("content_unavailable");
         }
         const logHash = keys.initialLogHash(roundId);
         const stateEnc = keys.sealState(version, roundId, { gameId, levelId, n: 0, logHash }, first.round);
-        await store.create({ roundId, ownerKey, gameId, levelId, keyVersion: version, stateEnc, logHash, revealItems: revealItemsOf(first.response) });
+        const row = { roundId, ownerKey, gameId, levelId, keyVersion: version, stateEnc, logHash, revealItems: revealItemsOf(first.response) };
+        if (pooled) await store.createCircuit({ ...row, boardId: pooled.boardId });
+        else await store.create(row);
         return { roundId, ...first.response };
       });
     },

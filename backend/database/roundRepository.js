@@ -38,6 +38,34 @@ function createPostgresRoundStore(pool) {
       return { n: row.n };
     },
 
+    /* Reserves a Circuit pool board for a round about to open. → its encrypted record, or a pool code. */
+    async reserveBoard({ ownerKey, roundId, levelId, pick, keyIds }) {
+      const [row] = await call(
+        "SELECT * FROM arcade_round.reserve_circuit_board($1::text, $2::uuid, $3::text, $4::bigint, $5::text[])",
+        [ownerKey, roundId, levelId, pick, keyIds]);
+      return { boardId: row.board_id, keyId: row.key_id, level: levelId, dedupTag: row.dedup_tag, iv: row.iv, ct: row.ct, lowWater: row.low_water };
+    },
+
+    /* Opens a Circuit round on the board reserved for it, and marks the board used. → the round's expiry. */
+    async createCircuit({ roundId, ownerKey, levelId, keyVersion, stateEnc, logHash, revealItems, boardId }) {
+      const [row] = await call(
+        "SELECT arcade_round.open_circuit_round($1::text, $2::uuid, $3::text, $4::smallint, $5::bytea, $6::bytea, $7::text[], $8::uuid) AS expires_at",
+        [ownerKey, roundId, levelId, keyVersion, stateEnc, logHash, revealItems, boardId]);
+      return { expiresAt: row.expires_at };
+    },
+
+    /* Sets aside the board reserved for this round because its record could not be used. */
+    async quarantineBoard({ ownerKey, roundId, levelId, boardId, reason }) {
+      await call("SELECT arcade_round.quarantine_reserved_board($1::text, $2::uuid, $3::text, $4::uuid, $5::text)",
+        [ownerKey, roundId, levelId, boardId, reason]);
+    },
+
+    /* Returns reservations that were never opened to the pool (bounded). → how many. */
+    async releaseStale(limit = 100) {
+      const [row] = await call("SELECT arcade_round.release_stale_reservations($1::integer) AS released", [limit]);
+      return { released: row.released };
+    },
+
     /* Deletes rounds past expiry + retention (bounded). → { deleted, drift }. */
     async cleanup(limit = 100) {
       const [row] = await call("SELECT * FROM arcade_round.cleanup_rounds($1::integer)", [limit]);

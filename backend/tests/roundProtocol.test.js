@@ -3,6 +3,7 @@ const assert = require("node:assert/strict");
 const { createHmac } = require("node:crypto");
 const { createRoundProtocolService, createMemoryRoundStore, drawFor, PROTOCOL } = require("../services/roundProtocolService");
 const { createRoundKeys } = require("../services/roundKeys");
+const { poolKeysOf, poolRecords } = require("./poolFixtures");
 
 const OWNER = "a".repeat(64);
 const OTHER = "b".repeat(64);
@@ -12,18 +13,20 @@ const LEVELS = ["trainee", "engineer", "expert", "master", "legend"];
 const LIFETIME = 2 * 60 * 60 * 1000;
 const keysOf = (secrets = { 1: SECRET }, current = 1) => createRoundKeys({ secrets, current });
 
-const fixed = ({ storeOptions = {}, keys = keysOf() } = {}) => {
+const fixed = ({ storeOptions = {}, keys = keysOf(), poolKeys = null } = {}) => {
   let clock = 1_000_000;
   let ids = 0;
   const store = createMemoryRoundStore({ now: () => clock, ...storeOptions });
-  const service = createRoundProtocolService({ store, keys,
+  const service = createRoundProtocolService({ store, keys, poolKeys,
     newId: () => `00000000-0000-4000-8000-${String(++ids).padStart(12, "0")}` });
   return { service, store, keys, tick: (ms) => { clock += ms; } };
 };
 const codeOf = async (promise) => { try { await promise; } catch (error) { return error.roundCode; } return null; };
 
 test("every game and level opens; no response and no stored row carries a key, a seed or readable hidden content", async () => {
-  const { service, store, keys } = fixed();
+  const poolKeys = poolKeysOf();
+  const { service, store, keys } = fixed({ poolKeys });
+  store.addBoards([...await poolRecords(poolKeys, { level: "master", count: 1 }), ...await poolRecords(poolKeys, { level: "legend", count: 1 })]);
   for (const game of GAMES) {
     for (const level of LEVELS) {
       const opened = await service.open(OWNER, game, level);
@@ -36,7 +39,8 @@ test("every game and level opens; no response and no stored row carries a key, a
       assert.equal(record.ownerKey, OWNER);
       assert.equal(record.expiresAt - record.createdAt, LIFETIME);
       // What is stored: no key field at all, and a state that is not readable JSON.
-      assert.deepEqual(Object.keys(record).sort(), ["batches", "createdAt", "done", "expiresAt", "gameId", "keyVersion", "levelId", "logHash", "n", "ownerKey", "result", "reveals", "stateEnc"]);
+      const pooled = game === "circuit-rush" && ["master", "legend"].includes(level);
+      assert.deepEqual(Object.keys(record).sort(), ["batches", ...(pooled ? ["boardId"] : []), "createdAt", "done", "expiresAt", "gameId", "keyVersion", "levelId", "logHash", "n", "ownerKey", "result", "reveals", "stateEnc"]);
       const stored = Buffer.from(record.stateEnc);
       assert.ok(!stored.includes(roundKey) && !stored.includes(Buffer.from(SECRET)));
       for (const word of ["shuffleSeed", "sequence", "orbSeeds", "answer", "cards", "robots", "levelId"]) assert.ok(!stored.includes(Buffer.from(word)), `${game}: "${word}" is not readable in the stored state`);
