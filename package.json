@@ -22,6 +22,7 @@
     "test:db-facelab": "node --test tests/face-lab-db.test.cjs",
     "test:db-rounds": "node --test tests/round-storage-db.test.cjs tests/round-service-db.test.cjs",
     "test:db-pool": "node --test tests/circuit-pool-db.test.cjs",
+    "test:db-players": "node --test tests/player-identity-db.test.cjs",
     "typecheck:config": "tsc --project frontend/tsconfig.json"
   },
   "devDependencies": {

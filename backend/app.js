@@ -7,7 +7,7 @@ const { createLocalAnalyticsLimiter } = require("./middleware/rateLimitAnalytics
 
 // Shared by the Node server and the Workers HTTP adapter; no startup I/O here.
 function createApp({ pool, getPool, getClientIp, analytics, analyticsEdgeLimited = false,
-  authTokenSecret, corsOrigins, nodeEnv, supabaseUrl, supabaseSecretKey, arcadeSessionSecret }) {
+  authTokenSecret, corsOrigins, nodeEnv, supabaseUrl, supabaseSecretKey, arcadeSessionSecret, playerIdentitySecret }) {
   const app = express();
   const analyticsSettings = analytics === undefined ? analyticsConfig({}) : analytics;
   const analyticsLimiter = analyticsSettings && !analyticsEdgeLimited
@@ -48,7 +48,7 @@ function createApp({ pool, getPool, getClientIp, analytics, analyticsEdgeLimited
     next();
   });
   const options = { pool, authTokenSecret, corsOrigins, isProduction: nodeEnv === "production",
-    analytics: analyticsSettings, arcadeSessionSecret,
+    analytics: analyticsSettings, arcadeSessionSecret, playerIdentitySecret,
     storage: { supabaseUrl, supabaseSecretKey } };
   // Workers pools belong to one request. Never share their sockets or pending queries.
   app.use("/api", getPool

@@ -24,6 +24,13 @@ if (arcadeSessionSecret && !arcadeSessionSecretValid) {
   console.warn("ARCADE_SESSION_SECRET must contain at least 32 bytes; Face Lab is disabled.");
 }
 
+// League players only: without a valid secret, /api/arcade/players answers 503 and the rest still runs.
+const playerIdentitySecret = process.env.PLAYER_IDENTITY_SECRET;
+const playerIdentitySecretValid = Boolean(playerIdentitySecret) && Buffer.byteLength(playerIdentitySecret) >= 32;
+if (playerIdentitySecret && !playerIdentitySecretValid) {
+  console.warn("PLAYER_IDENTITY_SECRET must contain at least 32 bytes; League players are disabled.");
+}
+
 module.exports = {
   nodeEnv: process.env.NODE_ENV || "development",
   port,
@@ -35,4 +42,5 @@ module.exports = {
   supabaseSecretKey: process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY,
   analytics: loadAnalyticsConfig(process.env),
   arcadeSessionSecret: arcadeSessionSecretValid ? arcadeSessionSecret : undefined,
+  playerIdentitySecret: playerIdentitySecretValid ? playerIdentitySecret : undefined,
 };

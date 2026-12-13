@@ -36,6 +36,9 @@ function apiHandler(env) {
   // answers 503 and the rest of the API still runs.
   const arcadeSessionSecret = Buffer.byteLength(env.ARCADE_SESSION_SECRET || "") >= 32
     ? env.ARCADE_SESSION_SECRET : undefined;
+  // League players only, the same rule: without the secret, /api/arcade/players answers 503.
+  const playerIdentitySecret = Buffer.byteLength(env.PLAYER_IDENTITY_SECRET || "") >= 32
+    ? env.PLAYER_IDENTITY_SECRET : undefined;
 
   const app = appModule.createApp({
     getPool: () => scope.getStore().pool,
@@ -48,6 +51,7 @@ function apiHandler(env) {
     supabaseUrl: env.SUPABASE_URL,
     supabaseSecretKey: env.SUPABASE_SECRET_KEY,
     arcadeSessionSecret,
+    playerIdentitySecret,
   });
   app.listen(3000);
   handler = httpServerHandler({ port: 3000 });

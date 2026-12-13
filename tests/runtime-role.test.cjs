@@ -49,6 +49,7 @@ test("runtime role grants are enforced by a disposable PostgreSQL database", { t
       CREATE VIEW public.unapproved_fixture_view AS SELECT id FROM auth.private_fixture`);
     await client.query(readSql("schema.sql"));
     await client.query(readSql("createArcadeFaceLabOwner.sql")); // D20: required before migration 013.
+    await client.query(readSql("createArcadeRoundOwner.sql")); // required before migration 018.
     for (const name of migrations) await client.query(readSql(`migrations/${name}`));
     await client.query(readSql("inspectRuntimeRole.sql"));
     const before = await snapshot(client);
