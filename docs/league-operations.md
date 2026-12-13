@@ -151,21 +151,33 @@ Boards are generated offline, encrypted with the pool key, imported, and each is
 - Only results above 0 from completed, not excluded rounds count. Boards show nicknames only. A hidden player
   shows as "Hidden name", a deleted player as "Deleted player".
 
-**Competition schedule** (Dashboard → Competition schedule; Super Admin only; migration 025; C85, C86):
-- **What it sets:** start, end date and the daily publication time, all in Riyadh time (`Asia/Riyadh`, UTC+03:00).
-  The approved schedule is 13 Dec 2026 00:00 to 7 Jan 2027 12:00.
-- **Activation:** saving the first schedule activates the competition (C2).
+**Competition schedule** (Dashboard → Competition schedule; Super Admin only; migrations 025, 026; spec v1.29
+C41, C66, C85, C86, C89):
+- **What it sets,** all in Riyadh time (`Asia/Riyadh`, UTC+03:00):
+  - the start (date and time);
+  - the **final day**, which is included in full: the end is 00:00 the next day;
+  - the daily publication time, in 5-minute steps, default 00:00.
+- **Approved schedule:** start 13 Dec 2026 00:00; final day 7 Jan 2027; end 8 Jan 2027 00:00. Rounds open until
+  7 Jan 23:59:59.999.
+- **Activation:** saving the first schedule on the deployed service activates the competition (C2, C89). The
+  activation time is shown on the page and recorded in the audit log. **Nothing before it counts:** no rounds,
+  results or daily copies exist for the time between the official start and activation, and none are created
+  afterwards.
 - **Rules the server keeps:**
-  - the end time is always 12:00 (C41);
-  - the publication time stays 00:00 (C66);
+  - the end is always 00:00 after a final day (C41);
   - a started competition keeps its start, and a passed end cannot change (C42);
-  - an end never moves into the past.
-- **Audit:** every change is in the admin audit log (Dashboard → Game visibility) with old and new values.
+  - an end never moves into the past;
+  - the publication time must be in 5-minute steps (also checked in the database).
+- **Audit:** every change is in the admin audit log (Dashboard → Game visibility) with old and new values, who and
+  when.
 
-**Daily publication** (migrations 023 and 025; C63, C66, C86):
+**Daily publication** (migrations 023, 025, 026; C63, C66, C86):
 - **When:** the boards change once a day. Every 5 minutes (Worker cron `*/5 * * * *`) the Worker asks the database
-  whether today's copy is due: due means the schedule's publication time (default 00:00 Riyadh) has come and is
-  inside the competition window. The first copy is the first publication time after the start.
+  whether today's copy is due: due means the saved publication time (default 00:00 Riyadh) has come and is inside
+  the competition window. The first copy is the first publication time after activation. The public board shows
+  that time ("Updated daily at HH:MM").
+- **Why every 5 minutes:** Cloudflare cron triggers are fixed at deploy time and cannot follow a time saved in the
+  Dashboard. A 5-minute check with 5-minute publication steps means a saved time is always met by a check.
 - **What it takes:** an immutable copy of every level's ranking and every game's totals; readers always see the
   latest copy.
 - **One copy per day:** each Riyadh date has one copy, which is never replaced or changed.

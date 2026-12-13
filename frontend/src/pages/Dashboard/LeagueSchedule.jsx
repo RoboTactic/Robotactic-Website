@@ -6,11 +6,11 @@ import './LeagueAdmin.css'; // the shared admin styles (la-*)
 /*
   Competition schedule (/dashboard/league-schedule), Super Admin only (the server enforces the same, scope
   "league-schedule"). All times are Riyadh time (Asia/Riyadh, UTC+03:00, no daylight saving).
-    - Start: date and time. Saving the first schedule activates the competition; once it has started, the start
-      cannot change.
-    - End: the date only. The time is always 12:00 (approved rule C41). An end that has passed cannot change.
-    - Daily leaderboard update: 00:00 (approved rule C66). Another time needs a specification change; the server
-      refuses it.
+    - Start: date and time. Saving the first schedule activates the competition (C2, C89); once it has started, the
+      start cannot change. Nothing before activation counts and nothing is back-filled.
+    - Final day: the last day of the competition, included in full (C41, v1.29): the competition ends at 00:00 Riyadh
+      on the following day. An end that has passed cannot change (C42).
+    - Daily leaderboard update: any time in 5-minute steps (C66, v1.29), default 00:00; the scheduler publishes from it.
   Every change asks for confirmation and is written to the admin audit log (old and new values, who and when).
 */
 const t = (pair, language) => pair[language === 'ar' ? 0 : 1];
@@ -18,14 +18,17 @@ const OFFSET_MS = 3 * 60 * 60 * 1000;
 // A UTC instant as Riyadh wall time: { date: 'YYYY-MM-DD', time: 'HH:MM' }.
 const riyadh = (iso) => { const local = new Date(new Date(iso).getTime() + OFFSET_MS).toISOString(); return { date: local.slice(0, 10), time: local.slice(11, 16) }; };
 const toInstant = (date, time) => `${date}T${time}:00+03:00`;
+const DAY_MS = 24 * 60 * 60 * 1000;
+// The end instant for a final day: 00:00 Riyadh of the following day (C41, v1.29).
+const endAfter = (finalDay) => toInstant(riyadh(new Date(Date.parse(`${finalDay}T00:00:00+03:00`) + DAY_MS).toISOString()).date, '00:00');
 // The server's refusals in the page's language (matched on its message; anything else: the standard message).
 const REFUSALS = [
   [/has started/, ['بدأت المسابقة؛ لم يعد بالإمكان تغيير بدايتها.', 'The competition has started; its start can no longer change.']],
   [/has ended/, ['انتهت المسابقة؛ لم يعد بالإمكان تغيير نهايتها (C42).', 'The competition has ended; its end can no longer change (C42).']],
   [/in the past/, ['لا يمكن أن تكون النهاية في الماضي.', 'The end cannot be in the past.']],
   [/after the start/, ['يجب أن تكون النهاية بعد البداية.', 'The end must be after the start.']],
-  [/C41/, ['تنتهي المسابقة الساعة 12:00 بتوقيت الرياض (C41)؛ اختر تاريخ النهاية فقط.', 'The competition ends at 12:00 Riyadh time (C41); choose the end date only.']],
-  [/C66/, ['تُحدَّث لوحات الصدارة الساعة 00:00 بتوقيت الرياض (C66). أي وقت آخر يحتاج تعديلًا في المواصفات أولًا.', 'The leaderboards update at 00:00 Riyadh time (C66). Another time needs a specification change first.']],
+  [/C41/, ['تنتهي المسابقة الساعة 00:00 بتوقيت الرياض بعد اليوم الأخير (C41)؛ اختر اليوم الأخير فقط.', 'The competition ends at 00:00 Riyadh time after its final day (C41); choose the final day only.']],
+  [/5-minute/, ['اختر وقت التحديث بخطوات من 5 دقائق، مثل 00:00 أو 06:05 أو 23:55.', 'Choose the update time in 5-minute steps, for example 00:00, 06:05 or 23:55.']],
   [/not a valid date|with its UTC offset/, ['تاريخ أو وقت غير صالح.', 'An invalid date or time.']],
 ];
 const refusal = (issue, language) => {
@@ -44,8 +47,8 @@ export default function LeagueSchedule({ language, notify }) {
   const load = useCallback((forceRefresh = false) => {
     apiRequest('/admin/league/schedule', { forceRefresh }).then((data) => {
       setState({ data, error: null });
-      const start = riyadh(data.startsAt); const end = riyadh(data.endsAt);
-      const loaded = { startDate: start.date, startTime: start.time, endDate: end.date, publishTime: data.publishTime };
+      const start = riyadh(data.startsAt);
+      const loaded = { startDate: start.date, startTime: start.time, finalDay: data.finalDay, publishTime: data.publishTime };
       setForm({ ...loaded, loaded });
     }, (issue) => setState({ data: null, error: issue }));
   }, []);
@@ -60,16 +63,17 @@ export default function LeagueSchedule({ language, notify }) {
     try {
       // A field left as loaded sends the stored instant exactly (it may carry seconds), so it never counts as a change.
       const startSame = form.startDate === form.loaded.startDate && form.startTime === form.loaded.startTime;
-      const endSame = form.endDate === form.loaded.endDate;
+      const endSame = form.finalDay === form.loaded.finalDay;
       const result = await apiRequest('/admin/league/schedule', { method: 'PUT', body: JSON.stringify({
         startsAt: startSame ? state.data.startsAt : toInstant(form.startDate, form.startTime),
-        endsAt: endSame && state.data.configured ? state.data.endsAt : toInstant(form.endDate, state.data.endTime),
+        // An end saved before v1.29 (for example at 12:00) is replaced by the boundary of its final day.
+        endsAt: endSame && state.data.configured && riyadh(state.data.endsAt).time === '00:00' ? state.data.endsAt : endAfter(form.finalDay),
         publishTime: form.publishTime, confirm: true }) });
       notify?.(result.changed ? t(['حُفظ الجدول وسُجّل التغيير.', 'Schedule saved and logged.'], language) : t(['لا تغيير.', 'Nothing changed.'], language));
       setConfirming(false);
       load(true);
     } catch (issue) {
-      setError(refusal(issue, language));
+      setError(issue); // worded at render, in the current language
     } finally { setBusy(false); }
   };
 
@@ -88,27 +92,28 @@ export default function LeagueSchedule({ language, notify }) {
         <form className="dash-card la-section" onSubmit={save} noValidate aria-describedby="ls-zone">
           <p id="ls-zone" className="la-chip">{t(['المنطقة الزمنية: الرياض (Asia/Riyadh، UTC+03:00)', 'Time zone: Riyadh (Asia/Riyadh, UTC+03:00)'], language)}</p>
           <p className="la-muted">{data.configured
-            ? t([`المسابقة: من ${shown(data.startsAt, 'ar')} إلى ${shown(data.endsAt, 'ar')}.`, `Competition: ${shown(data.startsAt, 'en')} to ${shown(data.endsAt, 'en')}.`], language)
+            ? t([`المسابقة: من ${shown(data.startsAt, 'ar')} حتى نهاية يوم ${data.finalDay} (تنتهي ${shown(data.endsAt, 'ar')}).`, `Competition: ${shown(data.startsAt, 'en')} through ${data.finalDay} (ends ${shown(data.endsAt, 'en')}).`], language)
             : t(['لم يُحفظ جدول بعد: المعروض هو الجدول المعتمد. الحفظ يفعّل المسابقة.', 'No schedule saved yet: the approved schedule is shown. Saving activates the competition.'], language)}</p>
+          {data.activatedAt && <p className="la-muted">{t([`فُعّلت المسابقة في ${shown(data.activatedAt, 'ar')}. لا يُحتسب أي شيء قبل ذلك.`, `Activated ${shown(data.activatedAt, 'en')}. Nothing before it counts.`], language)}</p>}
           <fieldset className="la-field ls-group">
             <legend>{t(['البداية', 'Start'], language)}</legend>
             <label className="la-field"><span>{t(['التاريخ', 'Date'], language)}</span><input type="date" required value={form.startDate} onChange={set('startDate')} /></label>
             <label className="la-field"><span>{t(['الوقت', 'Time'], language)}</span><input type="time" required value={form.startTime} onChange={set('startTime')} /></label>
           </fieldset>
           <fieldset className="la-field ls-group">
-            <legend>{t(['النهاية', 'End'], language)}</legend>
-            <label className="la-field"><span>{t(['التاريخ', 'Date'], language)}</span><input type="date" required value={form.endDate} onChange={set('endDate')} /></label>
-            <p className="la-muted">{t([`الوقت ${data.endTime} دائمًا (القاعدة المعتمدة C41).`, `Always at ${data.endTime} (approved rule C41).`], language)}</p>
+            <legend>{t(['اليوم الأخير', 'Final day'], language)}</legend>
+            <label className="la-field"><span>{t(['التاريخ', 'Date'], language)}</span><input type="date" required value={form.finalDay} onChange={set('finalDay')} aria-describedby="ls-final-help" /></label>
+            <p id="ls-final-help" className="la-muted">{t(['يُحتسب اليوم الأخير كاملًا: تنتهي المسابقة الساعة 00:00 من اليوم التالي (C41).', 'The final day counts in full: the competition ends at 00:00 the next day (C41).'], language)}</p>
           </fieldset>
           <label className="la-field ls-group">
             <span>{t(['وقت تحديث لوحات الصدارة اليومي', 'Daily leaderboard update time'], language)}</span>
             <input type="time" step="300" required value={form.publishTime} onChange={set('publishTime')} aria-describedby="ls-publish-help" />
-            <span id="ls-publish-help" className="la-muted">{t(['القاعدة المعتمدة C66: 00:00. أي وقت آخر يحتاج تعديلًا في المواصفات أولًا.', 'Approved rule C66: 00:00. Any other time needs a specification change first.'], language)}</span>
+            <span id="ls-publish-help" className="la-muted">{t(['بخطوات من 5 دقائق (الافتراضي 00:00). يُنشر تحديث اليوم مرة واحدة عند هذا الوقت أو بعده بقليل؛ لا تُضاف أيام فائتة.', 'In 5-minute steps (default 00:00). Each day’s update is published once, at or shortly after this time; missed days are not added.'], language)}</span>
           </label>
           {confirming && (
             <p className="la-error" role="alert">{t(['تأكيد: سيُطبَّق هذا الجدول فورًا على الدوري. اضغط «حفظ» مرة أخرى للمتابعة.', 'Confirm: this schedule applies to the League at once. Press Save again to continue.'], language)}</p>
           )}
-          {error && <p className="la-error" role="alert">{error}</p>}
+          {error && <p className="la-error" role="alert">{refusal(error, language)}</p>}
           <div className="la-item__actions">
             <button type="submit" className="dash-action dash-action--primary" disabled={busy}>
               {busy ? t(['جارٍ الحفظ…', 'Saving…'], language) : confirming ? t(['حفظ', 'Save'], language) : t(['مراجعة وحفظ', 'Review and save'], language)}

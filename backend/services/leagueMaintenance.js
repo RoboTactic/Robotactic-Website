@@ -6,7 +6,7 @@
                                 reservation_stale_seconds (10 min) to the pool; without it a player whose
                                 open failed after the reservation could not reserve again.
     cleanup_rate_counters       deletes attempt counters older than a day.
-    publication (catch-up)      takes today's leaderboard copy if the 00:00 Riyadh run failed (RD-5); reports the
+    publication (catch-up)      takes today's leaderboard copy if it is due and still missing (RD-5); reports the
                                 copies' size against the 15 GB alert and 20 GB ceiling (P-3).
   Each call is its own statement (its own transaction) in bounded batches, so one failing step (for example
   `not_configured` while the operator has not set the limits) never stops the others or the caller.

@@ -4,7 +4,8 @@ import { ARCADE_LEVELS } from '../data/games.js';
   The leaderboard page's wording and choices (Stage F-1; owner decisions OD-1, OD-2, RD-5, TQ-1 to TQ-3). Pure:
   no React, so the rules are tested on their own (boardView.test.js).
     - One leaderboard per game: the five levels only, Trainee first. There is no all-levels board.
-    - Boards are the daily copy taken at 00:00 Riyadh; a late copy shows its real time.
+    - Boards are the daily copy taken at the schedule's publication time (the server's publishTime, Riyadh;
+      default 00:00, C66 v1.29); a late copy shows its real time.
     - Play time in seconds with one decimal, cut to the tenth the ranking compares (C75, C78).
 */
 export const BOARD_LEVELS = ARCADE_LEVELS;
@@ -47,25 +48,30 @@ export function formatPublished(iso, language) {
 }
 
 // The line under the board's title: when this copy was taken, or why there is none yet.
+// The publication time the server reports (HH:MM Riyadh), or the default 00:00.
+export const publishTimeOf = (value) => (typeof value?.publishTime === 'string' && /^\d{2}:\d{2}$/.test(value.publishTime) ? value.publishTime : '00:00');
+
 export function updateLine(board, language) {
   if (!board) return null;
+  const time = publishTimeOf(board);
   if (!board.publishedAt) {
     return board.windowState === 'open' || board.windowState === 'upcoming'
-      ? ['أول تحديث للوحة الصدارة عند الساعة 00:00 بتوقيت الرياض.', 'The first leaderboard update is at 00:00 Riyadh time.']
+      ? [`أول تحديث للوحة الصدارة عند الساعة ${time} بتوقيت الرياض.`, `The first leaderboard update is at ${time} Riyadh time.`]
       : ['لا توجد لوحة صدارة منشورة بعد.', 'No leaderboard has been published yet.'];
   }
   const when = formatPublished(board.publishedAt, language);
   if (board.windowState === 'ended') {
     return [`انتهت المسابقة · آخر تحديث ${when} · النتائج النهائية بعد التحقق`, `The competition has ended · last update ${when} · final results after verification`];
   }
-  return [`تُحدَّث يوميًا عند 00:00 بتوقيت الرياض · آخر تحديث ${when}`, `Updated daily at 00:00 Riyadh time · last update ${when}`];
+  return [`تُحدَّث يوميًا عند ${time} بتوقيت الرياض · آخر تحديث ${when}`, `Updated daily at ${time} Riyadh time · last update ${when}`];
 }
 
 // The player's own standing in the game (OD-2): a line to show, or null when there is no player here.
 export function standingLine(standing, gameName) {
   if (!standing || standing.status === 'no_player') return null;
   if (standing.status === 'not_published') {
-    return { text: ['يظهر ترتيبك في اللعبة بعد أول تحديث يومي عند 00:00 بتوقيت الرياض.', 'Your standing appears after the first daily update at 00:00 Riyadh time.'] };
+    const time = publishTimeOf(standing);
+    return { text: [`يظهر ترتيبك في اللعبة بعد أول تحديث يومي عند ${time} بتوقيت الرياض.`, `Your standing appears after the first daily update at ${time} Riyadh time.`] };
   }
   if (standing.status !== 'ok') {
     return { text: [`العب جولة في الدوري في «${gameName[0]}» ليكون لك ترتيب فيها.`, `Play a League round in ${gameName[1]} to get a standing in it.`] };

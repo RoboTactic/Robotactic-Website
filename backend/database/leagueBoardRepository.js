@@ -7,7 +7,9 @@ const ms = (value) => (value === null || value === undefined ? null : Number(val
 // The latest daily copy (migration 023): its time and source, and where the competition stands now.
 async function latestPublication(pool) {
   const { rows: [row] } = await pool.query("SELECT * FROM arcade_round.league_publication_latest()");
-  return { publishedAt: row.published_at ?? null, source: row.source ?? null, windowState: row.window_state };
+  const minute = row.publish_minute ?? 0; // no schedule yet: the default, 00:00 Riyadh
+  return { publishedAt: row.published_at ?? null, source: row.source ?? null, windowState: row.window_state,
+    publishTime: `${String(Math.floor(minute / 60)).padStart(2, "0")}:${String(minute % 60).padStart(2, "0")}` };
 }
 
 // One game and level of the latest copy: places up to 10 (ties at 10th included) and this device's own row.
@@ -24,7 +26,8 @@ async function standing(pool, { game, deviceHash }) {
   return { status: "ok", place: Number(row.place), totalPoints: row.total_points, playTimeMs: ms(row.play_time_ms), levelsPlayed: row.levels_played, movement: row.movement };
 }
 
-// Takes today's copy if it is due and missing (source: midnight | catch_up). Counts and dates only.
+// Takes today's copy if it is due and missing (the trigger: scheduled | catch_up; the stored source is decided by
+// the database). Counts and dates only.
 async function publish(pool, source) {
   const { rows: [row] } = await pool.query("SELECT riyadh_date::text AS riyadh_date, published_at, created, snapshot_bytes FROM arcade_round.league_publish($1::text)", [source]);
   return { riyadhDate: row.riyadh_date, publishedAt: row.published_at, created: row.created, snapshotBytes: Number(row.snapshot_bytes) };

@@ -19,7 +19,7 @@ import snakeIcon from '../assets/world3d/snake-base.webp';
 /*
   League leaderboards (Stage F-1), /arcade/league: one leaderboard per game, with a level selector (the five
   levels, Trainee first) and the Top 10 of the chosen level, all players tied at 10th included (OD-1, C49,
-  C51). The board is the daily copy taken at 00:00 Riyadh (C63, C66), ranked by the server: points, then play
+  C51). The board is the daily copy taken at the schedule's publication time (C63, C66; default 00:00 Riyadh), ranked by the server: points, then play
   time in 0.1 s; equal on both is the same place. Each row shows its movement since the previous copy.
   Nicknames only; a hidden or deleted player shows a neutral label. The player on this device is marked "You",
   with their place below the Top 10 when they are not in it, and sees their own overall standing and game

@@ -11,12 +11,13 @@ const { logServerError } = require("../middleware/errorHandler");
   League player's device cookie (stage C); the database finds the player from it.
     GET  /availability                        → 200 { available } (the League is configured on this server; no cookie needed)
     GET  /status                              → 200 { levels: [{ game, level, attemptsLeft, best, openRound }] }
-    GET  /board?game=&level=                  → 200 { game, level, publishedAt, windowState, rows: [{ place, nickname, hidden, deleted,
+    GET  /board?game=&level=                  → 200 { game, level, publishedAt, windowState, publishTime, rows: [{ place, nickname, hidden, deleted,
                                                 points, playTimeMs, movement, you }], you }
                                                 one game at one of the five levels (required: there is no all-levels board), from the
-                                                latest daily copy taken at 00:00 Riyadh (migration 023): places up to 10, all ties at 10th
+                                                latest daily copy, taken at the schedule's publication time (publishTime, Riyadh; migrations
+                                                023, 025, 026): places up to 10, all ties at 10th
                                                 included; public, nicknames only; `you` is this device's player's row even below
-    GET  /standing?game=                      → 200 { game, publishedAt, status: ok | no_player | not_published | no_result,
+    GET  /standing?game=                      → 200 { game, publishedAt, publishTime, status: ok | no_player | not_published | no_result,
                                                 place, totalPoints, playTimeMs, levelsPlayed, movement }
                                                 this device's player's own overall place and game total in the same copy (OD-2);
                                                 never another player's
@@ -52,14 +53,14 @@ function createLeagueRoutes({ pool, corsOrigins, identitySecret, roundKeys, pool
       const { game, level } = request.query;
       if (!GAMES.includes(game) || !LEVELS.includes(level)) throw leagueError("bad_request");
       const [latest, rows] = await Promise.all([boards.latestPublication(pool), boards.publishedBoard(pool, { game, level, deviceHash: device(request) })]);
-      response.json({ game, level, publishedAt: latest.publishedAt, windowState: latest.windowState,
+      response.json({ game, level, publishedAt: latest.publishedAt, windowState: latest.windowState, publishTime: latest.publishTime,
         rows: rows.filter((row) => row.place <= 10), you: rows.find((row) => row.you) ?? null });
     }));
     router.get("/standing", handle(async (request, response) => {
       const { game } = request.query;
       if (!GAMES.includes(game)) throw leagueError("bad_request");
       const [latest, mine] = await Promise.all([boards.latestPublication(pool), boards.standing(pool, { game, deviceHash: device(request) })]);
-      response.json({ game, publishedAt: latest.publishedAt, ...mine });
+      response.json({ game, publishedAt: latest.publishedAt, publishTime: latest.publishTime, ...mine });
     }));
     router.post("/rounds", checkOrigin, handle(async (request, response) => {
       response.status(201).json(await service.open(device(request), request.body));
