@@ -5,6 +5,7 @@ import ArcadeIcon from '../components/ArcadeIcon/ArcadeIcon';
 import { ARCADE_GAMES } from '../data/games';
 import { useArcadeTitle } from '../hooks/useArcadeTitle';
 import { useLanguage } from '../../services/api/publicContentLanguage';
+import { useFeatureVisibility } from '../../services/api/FeatureVisibility';
 import { leagueBoard, leagueStanding } from './leagueApi';
 import { BOARD_LEVELS, formatPlaySeconds, movementOf, pickLevel, rowName, standingLine, updateLine } from './boardView';
 import { LEAGUE, problemText } from './leagueText';
@@ -79,7 +80,12 @@ export default function LeagueBoards() {
   const { t, language } = useLanguage();
   useArcadeTitle(['لوحة الصدارة · الدوري | RoboTactic', 'Leaderboards · League | RoboTactic']);
   const [params, setParams] = useSearchParams();
-  const game = GAMES.some((item) => item.id === params.get('game')) ? params.get('game') : GAMES[0].id;
+  // The chooser offers the games the website lists (Private Preview: discovery only). A board reached by its
+  // direct link (?game=) works for any game, listed or not; with no game in the link, the first listed one.
+  const { isListed, status } = useFeatureVisibility();
+  const linked = GAMES.some((item) => item.id === params.get('game')) ? params.get('game') : null;
+  const listedGames = GAMES.filter((item) => isListed(item.id) || item.id === linked);
+  const game = linked ?? listedGames[0]?.id ?? null;
   const level = pickLevel(params.get('level'));
   const [state, setState] = useState({ board: null, problem: null });
   const [standing, setStanding] = useState(null);
@@ -87,6 +93,7 @@ export default function LeagueBoards() {
   const choose = (next) => setParams({ game, level, ...next }, { replace: true });
 
   useEffect(() => {
+    if (!game) return undefined;
     let active = true;
     setState({ board: null, problem: null });
     leagueBoard(game, level).then((board) => { if (active) setState({ board, problem: null }); },
@@ -95,6 +102,7 @@ export default function LeagueBoards() {
   }, [game, level, attempt]);
 
   useEffect(() => {
+    if (!game) return undefined;
     let active = true;
     setStanding(null);
     // A standing that cannot load is simply not shown: the board stays usable.
@@ -103,6 +111,17 @@ export default function LeagueBoards() {
   }, [game, attempt]);
 
   const gameInfo = GAMES.find((item) => item.id === game);
+  if (!gameInfo) {
+    return (
+      <div className="container lg-boards">
+        <header className="lg-boards__head">
+          <ArcadeButton to="/arcade" variant="quiet" icon="back" iconClassName="arc-flip-rtl" label={t('العودة إلى الألعاب', 'Back to the Arcade')} />
+          <h1 className="lg-boards__title">{t('لوحة الصدارة', 'Leaderboards')}</h1>
+        </header>
+        <p className="lg-wait" role="status">{status === 'loading' ? t('جارٍ التحميل…', 'Loading…') : t('لا توجد ألعاب معروضة الآن.', 'No games are listed right now.')}</p>
+      </div>
+    );
+  }
   const youBelow = state.board?.you && !state.board.rows.some((row) => row.you) ? state.board.you : null;
   const update = updateLine(state.board, language);
 
@@ -117,7 +136,7 @@ export default function LeagueBoards() {
       </header>
 
       <nav className="lg-boards__games" aria-label={t('اختر لعبة', 'Choose a game')}>
-        {GAMES.map((item) => (
+        {listedGames.map((item) => (
           <button key={item.id} type="button" className="lg-boards__game" aria-pressed={item.id === game} onClick={() => choose({ game: item.id })}>
             <img src={GAME_ICONS[item.id]} alt="" width="44" height="44" loading="lazy" />
             <span>{t(item.name)}</span>

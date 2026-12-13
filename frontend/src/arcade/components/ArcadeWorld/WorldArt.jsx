@@ -100,8 +100,10 @@ const LIFE = {
   ),
 };
 
-function Buildings({ composition, stars = {} }) {
-  const ids = Object.keys(composition.buildings).sort((a, b) => composition.buildings[a].y - composition.buildings[b].y);
+// `shown(id)`: whether a game's building is drawn. A game the website does not list (Private Preview, Hidden)
+// leaves an empty lot: discovery only, its page still opens by direct link.
+function Buildings({ composition, stars = {}, shown = () => true }) {
+  const ids = Object.keys(composition.buildings).filter((id) => shown(id)).sort((a, b) => composition.buildings[a].y - composition.buildings[b].y);
   return ids.map((id) => {
     const b = composition.buildings[id]; const h = b.w * RATIO;
     return (
@@ -167,7 +169,7 @@ export function WorldDefs() {
   );
 }
 
-function WideScene({ composition: c, mascot: m, stars }) {
+function WideScene({ composition: c, mascot: m, stars, shown }) {
   return (
     <>
       <rect width="1440" height="920" fill="url(#aw-g-sky)"/>
@@ -177,7 +179,7 @@ function WideScene({ composition: c, mascot: m, stars }) {
       <image href={groundWide} width="1440" height="920" />
       <use href="#aw-e-tree" x="-24" y="196" width="124" height="159"/><use href="#aw-e-tree" x="402" y="150" width="108" height="139"/><use href="#aw-e-tree" x="1372" y="204" width="104" height="134"/><use href="#aw-e-tree" x="90" y="446" width="96" height="123"/><use href="#aw-e-tree" x="1236" y="470" width="96" height="123"/>
       <RouteGlow route={c.route} />
-      <Buildings composition={c} stars={stars} />
+      <Buildings composition={c} stars={stars} shown={shown} />
       <rect width="1440" height="920" fill="url(#aw-g-vignette)"/>
       <use href="#aw-e-bush" x="620" y="566" width="64" height="32"/><use href="#aw-e-bush" x="808" y="694" width="60" height="30"/><use href="#aw-e-bush" x="1210" y="704" width="70" height="35"/><use href="#aw-e-bush" x="1296" y="640" width="60" height="30"/><use href="#aw-e-bush" x="24" y="596" width="64" height="32"/><use href="#aw-e-bush" x="470" y="424" width="56" height="28"/><use href="#aw-e-bush" x="934" y="418" width="56" height="28"/><use href="#aw-e-bush" x="640" y="846" width="70" height="35"/><use href="#aw-e-bush" x="1110" y="856" width="80" height="40"/>
       <use href="#aw-e-rock" x="880" y="852" width="64" height="38"/><use href="#aw-e-rock" x="520" y="864" width="56" height="34"/><use href="#aw-e-rock" x="1330" y="864" width="60" height="36"/><use href="#aw-e-rock" x="404" y="450" width="46" height="28"/>
@@ -188,7 +190,7 @@ function WideScene({ composition: c, mascot: m, stars }) {
   );
 }
 
-function TallScene({ composition: c, mascot: m, stars }) {
+function TallScene({ composition: c, mascot: m, stars, shown }) {
   return (
     <>
       <rect width={c.width} height={c.height} fill="url(#aw-g-sky)"/>
@@ -197,7 +199,7 @@ function TallScene({ composition: c, mascot: m, stars }) {
       <image href={groundTall} width={c.width} height={c.height} />
       <use href="#aw-e-tree" x="214" y="150" width="70" height="90"/><use href="#aw-e-tree" x="556" y="396" width="80" height="103"/><use href="#aw-e-tree" x="108" y="648" width="76" height="98"/><use href="#aw-e-tree" x="556" y="996" width="80" height="103"/><use href="#aw-e-tree" x="130" y="1250" width="76" height="98"/><use href="#aw-e-tree" x="252" y="1336" width="60" height="77"/>
       <RouteGlow route={c.route} />
-      <Buildings composition={c} stars={stars} />
+      <Buildings composition={c} stars={stars} shown={shown} />
       <rect width={c.width} height={c.height} fill="url(#aw-g-vignette)"/>
       <use href="#aw-e-bush" x="640" y="486" width="54" height="27"/><use href="#aw-e-bush" x="336" y="640" width="54" height="27"/><use href="#aw-e-bush" x="640" y="1086" width="54" height="27"/><use href="#aw-e-bush" x="300" y="1296" width="56" height="28"/><use href="#aw-e-bush" x="700" y="1836" width="66" height="33"/><use href="#aw-e-bush" x="36" y="1844" width="60" height="30"/>
       <use href="#aw-e-lamp" x="410" y="392" width="26" height="78"/><use href="#aw-e-lamp" x="384" y="700" width="26" height="78"/><use href="#aw-e-lamp" x="410" y="992" width="26" height="78"/><use href="#aw-e-lamp" x="384" y="1300" width="26" height="78"/><use href="#aw-e-lamp" x="410" y="1592" width="26" height="78"/>
@@ -208,7 +210,7 @@ function TallScene({ composition: c, mascot: m, stars }) {
   );
 }
 
-function TrailScene({ composition: c, mascot: m, stars }) {
+function TrailScene({ composition: c, mascot: m, stars, shown }) {
   return (
     <>
       <rect width={c.width} height={c.height} fill="url(#aw-g-sky)"/>
@@ -216,7 +218,7 @@ function TrailScene({ composition: c, mascot: m, stars }) {
       <image href={groundTrail} width={c.width} height={c.height} />
       <use href="#aw-e-tree" x="326" y="520" width="66" height="85"/><use href="#aw-e-tree" x="328" y="1178" width="66" height="85"/>
       <RouteGlow route={c.route} />
-      <Buildings composition={c} stars={stars} />
+      <Buildings composition={c} stars={stars} shown={shown} />
       <rect width={c.width} height={c.height} fill="url(#aw-g-vignette)" opacity=".7"/>
       <use href="#aw-e-bush" x="286" y="378" width="50" height="25"/><use href="#aw-e-bush" x="300" y="704" width="56" height="28"/><use href="#aw-e-bush" x="16" y="1030" width="54" height="27"/><use href="#aw-e-bush" x="300" y="1360" width="56" height="28"/><use href="#aw-e-bush" x="16" y="1686" width="54" height="27"/>
       <use href="#aw-e-lamp" x="262" y="1040" width="22" height="66"/><use href="#aw-e-lamp" x="262" y="1696" width="22" height="66"/>
@@ -230,7 +232,7 @@ function TrailScene({ composition: c, mascot: m, stars }) {
 const SCENES = { wide: WideScene, tall: TallScene, trail: TrailScene };
 
 /* One composition's art: sky, ground, path, buildings and details (layout units, see worldGeometry.js). */
-export function WorldScene({ kind, composition, mascot, stars }) {
+export function WorldScene({ kind, composition, mascot, stars, shown }) {
   const Scene = SCENES[kind];
-  return <Scene composition={composition} mascot={mascot} stars={stars} />;
+  return <Scene composition={composition} mascot={mascot} stars={stars} shown={shown} />;
 }

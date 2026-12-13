@@ -53,7 +53,7 @@ async function get(pool, id) {
   return repository.get(pool, id);
 }
 
-async function create(pool, body) {
+async function create(pool, actor, body) {
   validateObject(body, ["full_name", "login_name", "email", "phone", "role_code", "permissions", "password"]);
   const role = validateRole(body.role_code);
   return repository.create(pool, {
@@ -64,10 +64,10 @@ async function create(pool, body) {
     role_code: role,
     permissions: validatePermissions(body.permissions ?? (role === "super_admin" ? [] : ROLE_DEFAULTS[role]), role),
     password_hash: await hashPassword(validatePassword(body.password)),
-  });
+  }, actor);
 }
 
-async function update(pool, actorId, id, body) {
+async function update(pool, actor, id, body) {
   validateObject(body, ["full_name", "login_name", "email", "phone", "role_code", "permissions", "is_active", "password"]);
   if (!Object.keys(body).length) throw httpError(400, "Provide supported user fields to update.");
   const values = {};
@@ -82,11 +82,11 @@ async function update(pool, actorId, id, body) {
     values.is_active = body.is_active;
   }
   if (body.password !== undefined) values.password_hash = await hashPassword(validatePassword(body.password));
-  return repository.update(pool, actorId, id, values);
+  return repository.update(pool, actor, id, values);
 }
 
-async function remove(pool, actorId, id) {
-  return repository.remove(pool, actorId, id);
+async function remove(pool, actor, id) {
+  return repository.remove(pool, actor, id);
 }
 
 module.exports = { list, get, create, update, remove };

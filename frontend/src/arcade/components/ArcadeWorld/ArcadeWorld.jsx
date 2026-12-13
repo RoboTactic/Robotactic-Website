@@ -5,6 +5,7 @@ import ArcadeControls from '../ArcadeBar/ArcadeControls';
 import Mascot from '../Mascot/Mascot';
 import Stars from '../Stars/Stars';
 import { ARCADE_GAMES, ARCADE_LEVELS } from '../../data/games';
+import { useFeatureVisibility } from '../../../services/api/FeatureVisibility';
 import { MAX_STARS_PER_LEVEL, MAX_TOTAL_STARS, getGameStars, getLevelStates, getTotalStars } from '../../domain/progress';
 import { useArcade, useReducedMotion } from '../../state/useArcade';
 import { useArcadeShell } from '../../hooks/useGameHooks';
@@ -169,6 +170,10 @@ export default function ArcadeWorld() {
   const { t, language } = useLanguage();
   const { record } = useArcade();
   const reduceMotion = useReducedMotion();
+  // Only games the website lists get a building and a link (Private Preview, revision 5). Stars and totals are
+  // unchanged (D-F). Until the list loads, or if it cannot, no game is shown (D-D).
+  const { isListed } = useFeatureVisibility();
+  const listedHere = (id) => !ARCADE_GAMES.some((game) => game.id === id) || isListed(id);
   const total = getTotalStars(record);
   const starsByGame = Object.fromEntries(ARCADE_GAMES.map((game) => [game.id, getGameStars(record, game.id)]));
   // Choosing a building: the view moves into it for a moment, then the game's page opens (at once with reduced motion).
@@ -273,7 +278,7 @@ export default function ArcadeWorld() {
   const enterBox = entering ? hitBox(plan.kind, entering) : null;
   const enterOrigin = enterBox ? { '--enter-x': pct(enterBox.x + enterBox.w / 2, composition.width), '--enter-y': pct(enterBox.y + enterBox.h * 0.6 - view.y, view.h) } : null;
   const showBubble = plan.bubble && !plan.short;
-  const places = placesFor(plan.kind);
+  const places = placesFor(plan.kind).filter(({ id }) => listedHere(id));
   // Every text the bubble can show, stacked in one cell: the bubble always has the size of the longest,
   // so swapping texts on hover or focus never changes its size.
   const bubbleTexts = [
@@ -290,7 +295,7 @@ export default function ArcadeWorld() {
         <div className="arc-world__stage" ref={stageRef} data-kind={plan.kind} data-short={plan.short} data-entering={entering || undefined} style={{ inlineSize: `${Math.floor(plan.width)}px`, ...enterOrigin }}>
           <svg className="arc-world__art" viewBox={`0 ${view.y} ${composition.width} ${view.h}`} style={{ aspectRatio: `${composition.width} / ${view.h}` }} aria-hidden="true" focusable="false">
             <WorldDefs />
-            <WorldScene kind={plan.kind} composition={composition} mascot={mascot} stars={starsByGame} />
+            <WorldScene kind={plan.kind} composition={composition} mascot={mascot} stars={starsByGame} shown={listedHere} />
           </svg>
           <div className="arc-world__ui">
             {headingMode === 'sky' && <Heading mode="sky" total={total} />}

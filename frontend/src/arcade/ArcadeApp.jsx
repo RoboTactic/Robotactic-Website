@@ -19,6 +19,7 @@ import RecallGame from './games/recall/RecallGame';
 import SnakeGame from './games/snake/SnakeGame';
 import { LeagueLevelRoute } from './league/LeagueScreens';
 import LeagueBoards from './league/LeagueBoards';
+import PreviewNotice from './components/PreviewNotice/PreviewNotice';
 import NotFound from '../pages/NotFound/NotFound';
 import { ARCADE_GAMES, ARCADE_LEVELS, findGame } from './data/games';
 import { ArcadeShellContext } from './hooks/useGameHooks';
@@ -96,7 +97,9 @@ function ArcadeLayout() {
       <div className="arcade" lang={language} dir={dir} data-motion={reduceMotion ? 'reduce' : 'full'} data-screen={playing ? 'play' : 'page'} data-hub={game ? undefined : 'true'}>
         {/* The Hub has no bar: its World Map fills the page and carries sound and settings over the world. */}
         {game && !playing && <ArcadeBar ref={settingsButtonRef} crumbs={crumbs} onOpenSettings={(event) => openSettings(event?.currentTarget)} />}
-        <div className="container arcade__notices"><PersistenceNotice /></div>
+        <div className="container arcade__notices"><PersistenceNotice />{game && !playing && <PreviewNotice feature={game.id} />}</div>
+        {/* During a round the notice is not shown (it never covers play), but the page stays noindex. */}
+        {game && playing && <PreviewNotice feature={game.id} showNotice={false} />}
         <Outlet />
         <SettingsDialog open={settingsOpen} onClose={closeSettings} />
       </div>

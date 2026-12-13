@@ -8,7 +8,8 @@ const ROLE_DEFAULTS = Object.freeze({
 
 function hasScope(admin, scope) {
   if (!admin) return false;
-  if (["about", "team", "team-members", "site-visibility", "sponsors", "recognition"].includes(scope)) return admin.role_code === "super_admin";
+  // Super Admin only. "feature-visibility": game and Hacker Mode visibility; "audit": the admin audit log.
+  if (["about", "team", "team-members", "site-visibility", "sponsors", "recognition", "feature-visibility", "audit"].includes(scope)) return admin.role_code === "super_admin";
   if (scope === "dashboard") return true;
   if (scope === "users") return admin.role_code === "super_admin";
   // League admin tools (stage F): the competition's managers only.

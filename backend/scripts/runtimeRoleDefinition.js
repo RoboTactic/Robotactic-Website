@@ -29,6 +29,8 @@ Object.assign(tables, {
   recognition_period_members: { insert: ["period_id", "member_id", "department_id", "display_order"], update: [], delete: true },
   recognition_department_rules: { insert: [], update: [], delete: false },
   public_section_visibility: { insert: ["section_key", "is_visible"], update: ["is_visible", "updated_at"], delete: false },
+  feature_visibility: { insert: [], update: ["state", "updated_at", "updated_by"], delete: false },
+  admin_audit_log: { insert: ["actor_id", "actor_login", "action", "target_type", "target_id", "target_label", "detail"], update: [], delete: false },
   project_categories: { insert: [], update: [], delete: false },
   timeline_events: { insert: [], update: [], delete: false },
   faqs: { insert: [], update: [], delete: false },

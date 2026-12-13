@@ -1,0 +1,60 @@
+# Game and Hacker Mode visibility (Private Preview)
+
+Visibility controls whether the public website **lists** a game. It never controls **access**.
+
+## What each state does
+
+| | Public | Private Preview | Hidden |
+|---|---|---|---|
+| Listed on the website | Yes | No | No |
+| Direct link works for anyone who has it | Yes | Yes | Yes |
+| Game, Practice, progress, League rounds, results and leaderboards | Unchanged | Unchanged | Unchanged |
+| Search engines asked not to index the game's pages (`noindex`) | No | Yes | Yes |
+| Small notice on the game's pages: "Preview — this game is not listed on the public website yet." | — | Yes (never during play) | — |
+
+**Private Preview is not confidential.** It is a way to share an unlisted link, for example with testers. Anyone
+who has the link can play.
+
+### Where listing applies
+
+The lists that follow visibility:
+- World Map buildings and their links; a game that isn't listed leaves an empty lot;
+- the Arcade home's development notice;
+- the leaderboard game chooser;
+- the footer `>_ ???` entry for Hacker Mode.
+
+What visibility never changes:
+- **Links:** routes and direct links are not removed or changed.
+- **Game files:** the game itself is never moved or locked.
+- **Stars:** the star total "x / 90" is unchanged.
+- **Leaderboards by link:** a leaderboard opened by its link (`/arcade/league?game=…`) works for any game, and the
+  chooser then shows that game too.
+
+### When the list cannot load
+
+- No game is listed: the World Map shows no buildings and a short notice. It never falls back to all six, and it
+  never uses a saved copy.
+- Direct links keep working.
+- The list reloads automatically on navigation, when the window regains focus, when the tab becomes visible, and
+  every 30 s.
+
+## Changing a state (Super Admin only)
+
+1. Open **Dashboard → Game visibility**, choose the state and press **Apply**, then confirm.
+2. If a game leaves the public lists while a League competition is open, a second warning asks you to confirm again.
+   Nothing in the League changes: rounds, results and leaderboards stay as they are.
+3. Use **Copy direct link** to share a game: `/arcade/<game>`, or `/#hidden-protocol` for Hacker Mode.
+
+## Audit log
+
+The same page shows the admin audit log (`admin_audit_log`, migration 024).
+
+| What it records | Detail |
+|---|---|
+| Visibility changes | Who, the game, from and to, and when |
+| Admin account changes | Creation and deletion, role, section permissions, activation, and password resets (only that a reset happened) |
+
+How the log behaves:
+- Every row is written in the same transaction as its change.
+- The log is append-only: the application can only add rows, and the database refuses any update, delete or
+  truncate.

@@ -1,5 +1,22 @@
 const { httpError } = require("../utils/httpError");
 const { ROLE_DEFAULTS } = require("../config/roleScopes");
+const audit = require("./adminAuditRepository");
+
+/*
+  Admin accounts. Every change to who can do what is written to the admin audit log in the same transaction
+  (Private Preview decision D-G): creation and deletion, role, section permissions, activation and password
+  resets (that a reset happened, never the password or its hash).
+*/
+const permissionsOf = async (client, id) => (await client.query("SELECT scope FROM admin_user_permissions WHERE user_id = $1 ORDER BY scope", [id])).rows.map((row) => row.scope);
+async function auditPermissionChanges(client, actor, target, before, after) {
+  const base = { actor, targetType: "admin_user", targetId: target.id, targetLabel: target.login_name };
+  if (before.role_code !== after.role_code) await audit.record(client, { ...base, action: "admin_role_changed", detail: { from: before.role_code, to: after.role_code } });
+  const granted = after.permissions.filter((scope) => !before.permissions.includes(scope));
+  const revoked = before.permissions.filter((scope) => !after.permissions.includes(scope));
+  if (granted.length) await audit.record(client, { ...base, action: "admin_permission_granted", detail: { scopes: granted } });
+  if (revoked.length) await audit.record(client, { ...base, action: "admin_permission_revoked", detail: { scopes: revoked } });
+  if (before.is_active !== after.is_active) await audit.record(client, { ...base, action: after.is_active ? "admin_activated" : "admin_deactivated" });
+}
 
 const USER_FIELDS = "id, full_name, login_name, email, phone, role_code, is_active, created_at, updated_at";
 const RETURN_FIELDS = `${USER_FIELDS}, COALESCE((SELECT array_agg(scope ORDER BY scope) FROM admin_user_permissions WHERE user_id = admin_users.id), ARRAY[]::varchar[]) AS permissions`;
@@ -17,7 +34,7 @@ async function get(pool, idValue) {
   return rows[0];
 }
 
-async function create(pool, values) {
+async function create(pool, values, actor) {
   const client = await pool.connect();
   try {
     await client.query("BEGIN");
@@ -28,6 +45,8 @@ async function create(pool, values) {
     const id = rows[0].id;
     await replacePermissions(client, id, values.permissions);
     const created = await client.query(`SELECT ${RETURN_FIELDS} FROM admin_users WHERE id = $1`, [id]);
+    await audit.record(client, { actor, action: "admin_created", targetType: "admin_user", targetId: id, targetLabel: values.login_name,
+      detail: { role: values.role_code, scopes: values.permissions } });
     await client.query("COMMIT");
     return created.rows[0];
   } catch (error) {
@@ -49,7 +68,8 @@ function safeId(value) {
   return id;
 }
 
-async function update(pool, actorId, idValue, values) {
+async function update(pool, actor, idValue, values) {
+  const actorId = actor.id;
   const id = safeId(idValue);
   const { permissions, ...columns } = values;
   const entries = Object.entries(columns);
@@ -62,8 +82,9 @@ async function update(pool, actorId, idValue, values) {
   try {
     await client.query("BEGIN");
     await client.query("SELECT pg_advisory_xact_lock(725184301)");
-    const existing = await client.query("SELECT role_code, is_active FROM admin_users WHERE id = $1 FOR UPDATE", [id]);
+    const existing = await client.query("SELECT login_name, role_code, is_active FROM admin_users WHERE id = $1 FOR UPDATE", [id]);
     if (!existing.rowCount) throw httpError(404, "User not found.");
+    const before = { ...existing.rows[0], permissions: await permissionsOf(client, id) };
     const nextRole = values.role_code ?? existing.rows[0].role_code;
     const nextActive = values.is_active ?? existing.rows[0].is_active;
     if (existing.rows[0].is_active && existing.rows[0].role_code === "super_admin" && (nextRole !== "super_admin" || !nextActive)) {
@@ -77,6 +98,10 @@ async function update(pool, actorId, idValue, values) {
       await replacePermissions(client, id, nextRole === "super_admin" ? [] : permissions ?? ROLE_DEFAULTS[nextRole]);
     }
     const { rows } = await client.query(`SELECT ${RETURN_FIELDS} FROM admin_users WHERE id = $1`, [id]);
+    const after = rows[0];
+    await auditPermissionChanges(client, actor, { id, login_name: after.login_name }, before,
+      { role_code: after.role_code, is_active: after.is_active, permissions: [...after.permissions] });
+    if (values.password_hash !== undefined) await audit.record(client, { actor, action: "admin_password_reset", targetType: "admin_user", targetId: id, targetLabel: after.login_name });
     await client.query("COMMIT");
     return rows[0];
   } catch (error) {
@@ -87,20 +112,23 @@ async function update(pool, actorId, idValue, values) {
   }
 }
 
-async function remove(pool, actorId, idValue) {
+async function remove(pool, actor, idValue) {
+  const actorId = actor.id;
   const id = safeId(idValue);
   if (Number(actorId) === id) throw httpError(400, "You cannot delete your own account.");
   const client = await pool.connect();
   try {
     await client.query("BEGIN");
     await client.query("SELECT pg_advisory_xact_lock(725184301)");
-    const target = await client.query("SELECT role_code, is_active FROM admin_users WHERE id = $1 FOR UPDATE", [id]);
+    const target = await client.query("SELECT login_name, role_code, is_active FROM admin_users WHERE id = $1 FOR UPDATE", [id]);
     if (!target.rowCount) throw httpError(404, "User not found.");
     if (target.rows[0].role_code === "super_admin" && target.rows[0].is_active) {
       const count = await client.query("SELECT COUNT(*)::int AS count FROM admin_users WHERE role_code = 'super_admin' AND is_active = TRUE");
       if (count.rows[0].count <= 1) throw httpError(400, "At least one active Super Admin must remain.");
     }
     await client.query("DELETE FROM admin_users WHERE id = $1", [id]);
+    await audit.record(client, { actor, action: "admin_deleted", targetType: "admin_user", targetId: id, targetLabel: target.rows[0].login_name,
+      detail: { role: target.rows[0].role_code } });
     await client.query("COMMIT");
   } catch (error) {
     await client.query("ROLLBACK");

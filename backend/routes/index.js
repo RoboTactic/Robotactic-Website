@@ -25,6 +25,7 @@ const { createArcadeRoutes } = require("./arcadeRoutes");
 const { createPlayerRoutes } = require("./playerRoutes");
 const { createLeagueRoutes } = require("./leagueRoutes");
 const { createLeagueAdminController } = require("../controllers/leagueAdminController");
+const { createFeatureVisibilityController } = require("../controllers/featureVisibilityController");
 
 const CONTENT_SCOPES = {
   competitions: "competitions", teams: "teams", workshops: "workshops",
@@ -60,6 +61,11 @@ function createApiRoutes({ pool, authTokenSecret, corsOrigins, isProduction, sto
   router.use("/arcade", createArcadeRoutes({ pool, corsOrigins, arcadeSessionSecret }));
 
   publicRouter.get("/section-visibility", visibilityController.get);
+  // Which games (and Hacker Mode) the website lists: discovery only. A game's own page asks for its state to show
+  // the Private Preview notice and noindex; no game's direct URL depends on either answer.
+  const featureVisibility = createFeatureVisibilityController(pool);
+  publicRouter.get("/feature-visibility", featureVisibility.publicList);
+  publicRouter.get("/feature-visibility/:feature", featureVisibility.publicState);
   publicRouter.get("/about", requirePublicSection(pool, "about"), aboutController.publicGet);
   publicRouter.get("/team", requirePublicSection(pool, "team"), teamController.publicGet);
   publicRouter.get("/team-members", requirePublicSection(pool, "team"), publicController.teamMembers);
@@ -91,6 +97,9 @@ function createApiRoutes({ pool, authTokenSecret, corsOrigins, isProduction, sto
   adminRouter.get("/stats", authorize("dashboard"), statsController.get);
   adminRouter.get("/visitor-analytics", authorize("visitor-analytics"), visitorAnalytics.report);
   adminRouter.get("/section-visibility", authorize("dashboard"), visibilityController.get);
+  adminRouter.get("/feature-visibility", authorize("feature-visibility"), featureVisibility.list);
+  adminRouter.patch("/feature-visibility/:feature", authorize("feature-visibility"), featureVisibility.update);
+  adminRouter.get("/audit", authorize("audit"), featureVisibility.audit);
   adminRouter.patch("/section-visibility/:section", authorize("dashboard"), visibilityController.update);
   adminRouter.get("/site-settings", authorize("site-visibility"), eventSettingsController.getStart);
   adminRouter.patch("/site-settings/event-start", authorize("site-visibility"), eventSettingsController.updateStart);

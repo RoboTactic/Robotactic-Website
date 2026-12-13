@@ -1,0 +1,7 @@
+/* Private Preview notice: small, never in the way of play. */
+.arc-preview-notice {
+  display: flex; align-items: flex-start; gap: var(--space-8); margin: 0; margin-block-start: var(--space-8);
+  padding: var(--space-8) var(--space-12); color: var(--arc-text); font-size: 14px; line-height: 20px;
+  background: var(--arc-surface-chip); border: 1px solid var(--arc-border-brand); border-radius: var(--arc-radius-chip);
+}
+.arc-preview-notice svg { flex: none; margin-block-start: 2px; color: var(--arc-text-accent); }

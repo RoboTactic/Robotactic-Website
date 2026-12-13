@@ -1,0 +1,7 @@
+/* Private Preview badge over Hacker Mode: small, at the bottom, never takes a click. */
+.hp-preview-badge {
+  position: fixed; inset-block-end: 12px; inset-inline: 0; z-index: 1001; inline-size: fit-content; max-inline-size: calc(100% - 24px);
+  margin-inline: auto; padding: 6px 12px; pointer-events: none;
+  color: #E6F2EC; font-size: 13px; line-height: 18px; text-align: center;
+  background: rgb(11 61 46 / .92); border: 1px solid rgb(22 166 106 / .7); border-radius: 999px;
+}

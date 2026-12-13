@@ -120,6 +120,13 @@ GRANT SELECT ON TABLE public."public_section_visibility" TO robotactic_app;
 GRANT INSERT ("section_key", "is_visible") ON TABLE public."public_section_visibility" TO robotactic_app;
 GRANT UPDATE ("is_visible", "updated_at") ON TABLE public."public_section_visibility" TO robotactic_app;
 
+GRANT SELECT ON TABLE public."feature_visibility" TO robotactic_app;
+GRANT UPDATE ("state", "updated_at", "updated_by") ON TABLE public."feature_visibility" TO robotactic_app;
+
+-- Append-only: the runtime role reads and adds audit rows, never changes or removes them.
+GRANT SELECT ON TABLE public."admin_audit_log" TO robotactic_app;
+GRANT INSERT ("actor_id", "actor_login", "action", "target_type", "target_id", "target_label", "detail") ON TABLE public."admin_audit_log" TO robotactic_app;
+
 GRANT SELECT ON TABLE public."project_categories" TO robotactic_app;
 
 GRANT SELECT ON TABLE public."timeline_events" TO robotactic_app;
@@ -183,6 +190,8 @@ BEGIN
         {"table":"team_committees","commands":["SELECT","INSERT","UPDATE","DELETE"],"insert":["department_id","name_ar","name_en","is_general","display_order"]},
         {"table":"team_committee_members","commands":["SELECT","INSERT","UPDATE","DELETE"],"insert":["committee_id","name_ar","name_en","role_ar","role_en","is_lead","display_order"]},
         {"table":"public_section_visibility","commands":["SELECT","INSERT","UPDATE"],"insert":["section_key","is_visible"]},
+        {"table":"feature_visibility","commands":["SELECT","UPDATE"],"insert":[]},
+        {"table":"admin_audit_log","commands":["SELECT","INSERT"],"insert":["actor_id","actor_login","action","target_type","target_id","target_label","detail"]},
         {"table":"project_categories","commands":["SELECT"],"insert":[]},
         {"table":"timeline_events","commands":["SELECT"],"insert":[]},
         {"table":"sponsors","commands":["SELECT","INSERT","UPDATE","DELETE"],"insert":["name_ar","name_en","description_ar","description_en","logo_url","website_url","category","sponsorship_tier_ar","sponsorship_tier_en","display_order","is_published","is_featured","is_demo"]},
