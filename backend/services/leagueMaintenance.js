@@ -6,11 +6,16 @@
                                 reservation_stale_seconds (10 min) to the pool; without it a player whose
                                 open failed after the reservation could not reserve again.
     cleanup_rate_counters       deletes attempt counters older than a day.
+    publication (catch-up)      takes today's leaderboard copy if the 00:00 Riyadh run failed (RD-5); reports the
+                                copies' size against the 15 GB alert and 20 GB ceiling (P-3).
   Each call is its own statement (its own transaction) in bounded batches, so one failing step (for example
   `not_configured` while the operator has not set the limits) never stops the others or the caller.
-  → { rounds: { deleted, drift } | { error }, reservations: { released } | { error }, counters: { deleted } | { error } }.
+  → { rounds: { deleted, drift } | { error }, reservations: { released } | { error }, counters: { deleted } | { error },
+      publication: { riyadhDate, created, snapshotBytes, storage } | { error } }.
   Only counts and error codes: never a round, a board or a player.
 */
+const publication = require("./leaguePublicationService");
+
 const BATCH = 500;
 const MAX_ROUND_BATCHES = 4; // at most 2,000 rounds an hour; the rest wait for the next run
 
@@ -37,6 +42,10 @@ async function runLeagueMaintenance(pool) {
     const { rows: [row] } = await pool.query("SELECT arcade_round.cleanup_rate_counters($1::integer) AS deleted", [5000]);
     report.counters = { deleted: row.deleted };
   } catch (error) { report.counters = { error: codeOf(error) }; }
+  try {
+    const { riyadhDate, created, snapshotBytes, storage } = await publication.catchUp(pool);
+    report.publication = { riyadhDate, created, snapshotBytes, storage };
+  } catch (error) { report.publication = { error: codeOf(error) }; }
   return report;
 }
 

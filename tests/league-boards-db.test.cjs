@@ -8,7 +8,7 @@ const { randomBytes, randomUUID } = require("node:crypto");
 const { execFileSync } = require("node:child_process");
 const { Client, Pool } = require("../backend/node_modules/pg");
 
-// League leaderboards and admin tools (RELEASE-PLAN.md stage F), end to end: the real Express app on a
+// League leaderboards (read from the daily copies of migration 023, Stage F-1) and admin tools (stage F), end to end: the real Express app on a
 // disposable local PostgreSQL built from the project's schema and every migration, the restricted runtime
 // role, real admin sign-in for three roles. League results are inserted as the round owner (the round
 // lifecycle itself is covered by the Stage D and E suites). Never reads .env or DATABASE_URL.
@@ -136,6 +136,13 @@ test("League boards and admin tools: ranking, privacy, permissions, audit and co
       return result.setCookie.split(";")[0];
     };
     const cookies = { super: await login("fixture_super", passwords.super), manager: await login("fixture_manager", passwords.manager), workshops: await login("fixture_workshops", passwords.workshops) };
+    const standing = (game, nickname) => request("GET", `/arcade/league/standing?game=${game}`, { origin: null, cookie: nickname ? `rt_player=${players[nickname].device.cookie}` : undefined });
+    // The competition runs from yesterday for a month. Today's copy is taken by the runtime call (the database's
+    // clock); later copies are the following days' 00:00 Riyadh, through the owner-only league_publish_at.
+    await asOwner("SELECT arcade_round.set_league_window(now() - interval '1 day', now() + interval '30 days')");
+    let day = 0;
+    const nextDay = async () => { day += 1; return (await asOwner(`SELECT * FROM arcade_round.league_publish_at('midnight',
+      ((arcade_round.pool_day(now()) + $1::integer)::timestamp AT TIME ZONE 'Asia/Riyadh'))`, [day])).rows[0]; };
     const board = (game, level, nickname) => request("GET", `/arcade/league/board?game=${game}&level=${level}`, { origin: null, cookie: nickname ? `rt_player=${players[nickname].device.cookie}` : undefined });
     const adminAs = (who, method, route, body) => request(method, `/admin/league${route}`, { cookie: cookies[who], body });
     const adminRefOf = async (login) => String((await owner.query("SELECT id FROM admin_users WHERE login_name = $1", [login])).rows[0].id);
@@ -151,6 +158,15 @@ test("League boards and admin tools: ranking, privacy, permissions, audit and co
       await assert.rejects(pool.query("INSERT INTO arcade_round.league_admin_audit (admin_ref, action) VALUES ('1', 'hide_player')"), { code: "42501" });
     });
 
+    await t.test("before the first copy: no rows and no time; the runtime role then takes today's copy", async () => {
+      const empty = await board("robo-pairs", "trainee");
+      assert.deepEqual([empty.status, empty.body.rows, empty.body.publishedAt, empty.body.windowState], [200, [], null, "open"]);
+      assert.equal((await standing("robo-pairs", "Lima")).body.status, "not_published");
+      const { rows: [first] } = await pool.query("SELECT created, published_at, now() AS db_now FROM arcade_round.league_publish('midnight')");
+      assert.equal(first.created, true);
+      assert.equal((await board("robo-pairs", "trainee")).body.publishedAt, first.published_at.toISOString());
+    });
+
     await t.test("Top 10 by points, then play time in 0.1 s; equal places shared; 0 points and rejected rounds left out", async () => {
       const { status, body } = await board("robo-pairs", "trainee");
       assert.equal(status, 200);
@@ -163,7 +179,7 @@ test("League boards and admin tools: ranking, privacy, permissions, audit and co
 
     await t.test("nicknames only: no id, code, device or round in any board response", async () => {
       const { raw, body } = await board("robo-pairs", "trainee", "Kilo");
-      for (const row of [...body.rows, body.you]) assert.deepEqual(Object.keys(row).sort(), ["hidden", "nickname", "place", "playTimeMs", "points", "you"]);
+      for (const row of [...body.rows, body.you]) assert.deepEqual(Object.keys(row).sort(), ["deleted", "hidden", "movement", "nickname", "place", "playTimeMs", "points", "you"]);
       for (const player of Object.values(players)) {
         assert.ok(!raw.includes(player.id) && !raw.includes(player.device.hash), "no player id or device hash");
       }
@@ -184,14 +200,21 @@ test("League boards and admin tools: ranking, privacy, permissions, audit and co
       assert.equal((await request("GET", "/arcade/league/board?game=robo-pairs&level=trainee", { origin: null, cookie: "rt_player=forged.1.x" })).body.you, null);
     });
 
-    await t.test("game totals add each player's level bests (L17, C76) and rank the same way", async () => {
-      const { body } = await board("robo-pairs", "all");
+    await t.test("no all-levels board; game totals (L17, C76) only as each player's own standing (OD-1, OD-2)", async () => {
+      assert.equal((await board("robo-pairs", "all")).status, 400);
       // Lima: 870 (Trainee, 45 s) + 700 (Engineer, 80 s); Alpha: 990 (40 s) + 100 (80 s).
-      assert.deepEqual(body.rows.slice(0, 2).map((row) => [row.place, row.nickname, row.points, row.playTimeMs]), [[1, "Lima", 1570, 125_000], [2, "Alpha", 1090, 120_000]]);
+      const lima = (await standing("robo-pairs", "Lima")).body;
+      assert.deepEqual([lima.status, lima.place, lima.totalPoints, lima.playTimeMs, lima.levelsPlayed], ["ok", 1, 1570, 125_000, 2]);
+      assert.equal((await standing("robo-pairs", "Alpha")).body.place, 2);
+      assert.equal((await standing("robo-pairs", "ZeroPlayer")).body.status, "no_result");
+      assert.equal((await standing("robo-pairs")).body.status, "no_player", "no cookie: no standing");
+      const raw = (await standing("robo-pairs", "Lima")).raw;
+      assert.ok(!raw.includes("Alpha") && !raw.includes(players.Lima.id), "only the caller's own numbers");
+      assert.equal((await request("GET", "/arcade/league/standing?game=tetris", { origin: null })).status, 400);
     });
 
     await t.test("bad requests are refused without detail", async () => {
-      for (const route of ["?game=tetris&level=trainee", "?game=robo-pairs&level=grandmaster", "?level=trainee"]) {
+      for (const route of ["?game=tetris&level=trainee", "?game=robo-pairs&level=grandmaster", "?level=trainee", "?game=robo-pairs", "?game=robo-pairs&level=all"]) {
         const result = await request("GET", `/arcade/league/board${route}`, { origin: null });
         assert.deepEqual([result.status, result.body.code], [400, "bad_request"], route);
       }
@@ -271,6 +294,8 @@ test("League boards and admin tools: ranking, privacy, permissions, audit and co
       assert.equal((await exclude("manager", randomUUID(), "no such round here")).status, 404);
       assert.equal((await exclude("manager", ids.alpha, "  Replay on a shared tablet  ")).status, 200);
       assert.equal((await exclude("super", ids.alpha, "a second time is refused")).status, 409);
+      assert.equal((await board("robo-pairs", "trainee")).body.rows[0].nickname, "Alpha", "the published copy is unchanged until the next day");
+      await nextDay();
       // Alpha's best falls back to 900 in 50 s (more points beats the faster 800).
       const best = (await asOwner("SELECT points, play_time_ms, round_id FROM arcade_round.league_bests WHERE player_id = $1 AND game = 'robo-pairs' AND level = 'trainee'", [players.Alpha.id])).rows[0];
       assert.deepEqual([best.points, Number(best.play_time_ms), best.round_id], [900, 50_000, ids.alphaSecond]);
@@ -287,6 +312,7 @@ test("League boards and admin tools: ranking, privacy, permissions, audit and co
       // Excluding the last counted result removes the best: the player leaves the board.
       const sara = (await adminAs("manager", "GET", "/results?filter=flagged")).body.data[0];
       assert.equal((await exclude("manager", sara.roundId, "Flagged fits checked")).status, 200);
+      await nextDay();
       assert.equal((await board("robo-pairs", "trainee", "سارة")).body.you, null);
     });
 
@@ -309,7 +335,10 @@ test("League boards and admin tools: ranking, privacy, permissions, audit and co
     await t.test("hourly upkeep: expired round state, stale reservations and old counters go; League results stay", async () => {
       const { runLeagueMaintenance } = require("../backend/services/leagueMaintenance");
       // Until the operator sets the limits, every step reports not_configured and nothing throws.
-      assert.deepEqual(await runLeagueMaintenance(pool), { rounds: { error: "not_configured" }, reservations: { error: "not_configured" }, counters: { deleted: 0 } });
+      const { publication: firstPublication, ...first } = await runLeagueMaintenance(pool);
+      assert.deepEqual(first, { rounds: { error: "not_configured" }, reservations: { error: "not_configured" }, counters: { deleted: 0 } });
+      assert.deepEqual([firstPublication.created, firstPublication.storage], [false, "ok"], "today's copy exists: the catch-up does nothing");
+      assert.ok(firstPublication.snapshotBytes > 0);
       for (const [name, value] of Object.entries({ owner_live_rounds_max: 5, round_lifetime_seconds: 7200, stored_rounds_max: 1000, retention_seconds: 60,
         reservation_stale_seconds: 600 })) await asOwner("SELECT arcade_round.set_limit($1, $2::bigint)", [name, value]);
       const open = (owner) => pool.query("SELECT arcade_round.open_round($1, $2::uuid, 'robo-pairs', 'trainee', 1::smallint, $3, $4, '{}')",
@@ -322,14 +351,15 @@ test("League boards and admin tools: ranking, privacy, permissions, audit and co
       await asOwner("INSERT INTO arcade_round.rate_counters (name, window_start, value) VALUES ('fixture:old', now() - interval '3 days', 1), ('fixture:new', date_trunc('minute', now()), 1)");
       const boardBefore = (await board("robo-pairs", "trainee")).body;
       const leagueBefore = (await asOwner("SELECT count(*)::int AS c FROM arcade_round.league_rounds")).rows[0].c;
-      const report = await runLeagueMaintenance(pool);
+      const { publication: _p1, ...report } = await runLeagueMaintenance(pool);
       assert.deepEqual(report, { rounds: { deleted: 2, drift: false }, reservations: { released: 0 }, counters: { deleted: 1 } });
       assert.equal((await asOwner("SELECT count(*)::int AS c FROM arcade_round.rounds")).rows[0].c, 1, "the round within retention stays");
       assert.equal((await asOwner("SELECT value::int FROM arcade_round.usage WHERE name = 'stored_rounds'")).rows[0].value, 1, "the counter follows");
       assert.equal((await asOwner("SELECT count(*)::int AS c FROM arcade_round.league_rounds")).rows[0].c, leagueBefore, "League results are not touched");
       assert.deepEqual((await board("robo-pairs", "trainee")).body, boardBefore, "the leaderboard is unchanged");
       assert.deepEqual((await asOwner("SELECT name FROM arcade_round.rate_counters WHERE name LIKE 'fixture:%'")).rows, [{ name: "fixture:new" }]);
-      assert.deepEqual(await runLeagueMaintenance(pool), { rounds: { deleted: 0, drift: false }, reservations: { released: 0 }, counters: { deleted: 0 } }, "a second run finds nothing");
+      const { publication: _p2, ...again } = await runLeagueMaintenance(pool);
+      assert.deepEqual(again, { rounds: { deleted: 0, drift: false }, reservations: { released: 0 }, counters: { deleted: 0 } }, "a second run finds nothing");
     });
 
     await t.test("the audit list shows the action log to managers", async () => {

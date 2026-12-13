@@ -140,14 +140,19 @@ test("Workers HTTP adapter preserves API routing, authorization, body limits and
 
   // The hourly trigger: League upkeep runs only with the League configured, and a database it cannot reach
   // makes each upkeep step report an error code instead of failing the run (analytics off here to isolate it).
-  const hourly = async (bindings) => {
+  const scheduled = async (cron, bindings) => {
     const worker = createRuntime({ ...runtime, scriptPath: bundle, bindings: {
       AUTH_TOKEN_SECRET: randomBytes(32).toString("hex"), CORS_ORIGINS: "https://robotactic.example.com", ANALYTICS_TIMEZONE: "not a zone!",
       HYPERDRIVE: { connectionString: "postgresql://nobody@127.0.0.1:9/none" }, ...bindings } });
-    try { return (await (await worker.getWorker()).scheduled({ cron: "17 * * * *" })).outcome; } finally { await worker.dispose(); }
+    try { return (await (await worker.getWorker()).scheduled({ cron })).outcome; } finally { await worker.dispose(); }
   };
-  assert.equal(await hourly({}), "ok");
-  assert.equal(await hourly({ ROUND_CONTENT_SECRET: randomBytes(32).toString("hex") }), "ok");
+  const leagueOn = { ROUND_CONTENT_SECRET: randomBytes(32).toString("hex") };
+  assert.equal(await scheduled("17 * * * *", {}), "ok");
+  assert.equal(await scheduled("17 * * * *", leagueOn), "ok", "upkeep, the catch-up included, reports errors without failing");
+  // The 00:00 Riyadh trigger only publishes the leaderboards: nothing to do without the League; a database it
+  // cannot reach fails the run (logged), and the hourly catch-up takes the copy later (RD-5).
+  assert.equal(await scheduled("0 21 * * *", {}), "ok");
+  assert.notEqual(await scheduled("0 21 * * *", leagueOn), "ok");
 
   const unconfigured = createRuntime({ ...runtime, scriptPath: bundle });
   try {

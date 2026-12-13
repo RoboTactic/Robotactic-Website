@@ -1,14 +1,33 @@
 /*
-  League boards and admin tools (migration 022): calls of the arcade_round functions, EXECUTE only.
+  League boards (migration 023) and admin tools (migration 022): calls of the arcade_round functions, EXECUTE only.
   Refusals the admin should read come back as a status; anything else is a fault.
 */
 const ms = (value) => (value === null || value === undefined ? null : Number(value));
 
-async function board(pool, { game, level, deviceHash, limit }) {
-  const { rows } = await pool.query("SELECT * FROM arcade_round.league_board($1::text, $2::text, $3::text, $4::integer)",
-    [game, level, deviceHash, limit]);
-  return rows.map((row) => ({ place: Number(row.place), nickname: row.nickname, hidden: row.hidden, points: Number(row.points),
-    playTimeMs: ms(row.play_time_ms), you: row.is_you === true }));
+// The latest daily copy (migration 023): its time and source, and where the competition stands now.
+async function latestPublication(pool) {
+  const { rows: [row] } = await pool.query("SELECT * FROM arcade_round.league_publication_latest()");
+  return { publishedAt: row.published_at ?? null, source: row.source ?? null, windowState: row.window_state };
+}
+
+// One game and level of the latest copy: places up to 10 (ties at 10th included) and this device's own row.
+async function publishedBoard(pool, { game, level, deviceHash }) {
+  const { rows } = await pool.query("SELECT * FROM arcade_round.league_published_board($1::text, $2::text, $3::text)", [game, level, deviceHash]);
+  return rows.map((row) => ({ place: Number(row.place), nickname: row.nickname, hidden: row.hidden, deleted: row.deleted, points: row.points,
+    playTimeMs: ms(row.play_time_ms), movement: row.movement, you: row.is_you === true }));
+}
+
+// This device's player's own overall standing in a game (latest copy); never another player's.
+async function standing(pool, { game, deviceHash }) {
+  const { rows: [row] } = await pool.query("SELECT * FROM arcade_round.league_published_standing($1::text, $2::text)", [game, deviceHash]);
+  if (row.status !== "ok") return { status: row.status };
+  return { status: "ok", place: Number(row.place), totalPoints: row.total_points, playTimeMs: ms(row.play_time_ms), levelsPlayed: row.levels_played, movement: row.movement };
+}
+
+// Takes today's copy if it is due and missing (source: midnight | catch_up). Counts and dates only.
+async function publish(pool, source) {
+  const { rows: [row] } = await pool.query("SELECT riyadh_date::text AS riyadh_date, published_at, created, snapshot_bytes FROM arcade_round.league_publish($1::text)", [source]);
+  return { riyadhDate: row.riyadh_date, publishedAt: row.published_at, created: row.created, snapshotBytes: Number(row.snapshot_bytes) };
 }
 
 async function players(pool, { query, limit }) {
@@ -36,4 +55,4 @@ async function audit(pool, { limit }) {
   return rows.map((row) => ({ at: row.at, adminRef: row.admin_ref, action: row.action, nickname: row.nickname, roundId: row.round_id, detail: row.detail }));
 }
 
-module.exports = { board, players, results, setHidden, rename, exclude, audit };
+module.exports = { latestPublication, publishedBoard, standing, publish, players, results, setHidden, rename, exclude, audit };

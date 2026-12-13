@@ -15,7 +15,8 @@ export default defineConfig({
       notFoundHandling: "single-page-application",
       runWorkerFirst: ["/api", "/api/*"],
     },
-    triggers: [triggers.scheduled({ schedule: "17 * * * *" })],
+    // Hourly upkeep (analytics and League), and the League's daily leaderboard publication at 00:00 Riyadh.
+    triggers: [triggers.scheduled({ schedule: "17 * * * *" }), triggers.scheduled({ schedule: "0 21 * * *" })],
     // Custom CPU limits require Workers Paid. Keep password hashing unchanged on Free.
     ...(settings.WORKERS_PAID_PLAN === "true" ? { limits: { cpuMs: 1000 } } : {}),
     observability: {

@@ -2,11 +2,11 @@ import { useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import ArcadeButton from '../components/ArcadeButton/ArcadeButton';
 import ArcadeIcon from '../components/ArcadeIcon/ArcadeIcon';
-import { ARCADE_GAMES, ARCADE_LEVELS } from '../data/games';
-import { formatDuration } from '../services/stopwatch';
+import { ARCADE_GAMES } from '../data/games';
 import { useArcadeTitle } from '../hooks/useArcadeTitle';
 import { useLanguage } from '../../services/api/publicContentLanguage';
-import { leagueBoard } from './leagueApi';
+import { leagueBoard, leagueStanding } from './leagueApi';
+import { BOARD_LEVELS, formatPlaySeconds, movementOf, pickLevel, rowName, standingLine, updateLine } from './boardView';
 import { LEAGUE, problemText } from './leagueText';
 import factoryIcon from '../assets/world3d/factory-base.webp';
 import pairsIcon from '../assets/world3d/pairs-base.webp';
@@ -16,40 +16,73 @@ import recallIcon from '../assets/world3d/recall-base.webp';
 import snakeIcon from '../assets/world3d/snake-base.webp';
 
 /*
-  League leaderboards (RELEASE-PLAN.md stage F), /arcade/league: the Top 10 of each game, at one level or
-  over all five (the sum of each player's level bests). Ranked by the server: points, then play time in
-  0.1 s; equal on both is the same place. Nicknames only; a hidden nickname shows as hidden. The player on
-  this device is marked "You", with their place below the Top 10 when they are not in it.
+  League leaderboards (Stage F-1), /arcade/league: one leaderboard per game, with a level selector (the five
+  levels, Trainee first) and the Top 10 of the chosen level, all players tied at 10th included (OD-1, C49,
+  C51). The board is the daily copy taken at 00:00 Riyadh (C63, C66), ranked by the server: points, then play
+  time in 0.1 s; equal on both is the same place. Each row shows its movement since the previous copy.
+  Nicknames only; a hidden or deleted player shows a neutral label. The player on this device is marked "You",
+  with their place below the Top 10 when they are not in it, and sees their own overall standing and game
+  total in the same copy (OD-2): never anyone else's. There is no all-levels board.
   The layout follows the leaderboard prototype (prototypes/league/LeaguePreview.jsx): the World Map's
   buildings as game choices and gold, silver and bronze for the first three; its sample data is not used.
 */
 const GAME_ICONS = Object.freeze({ 'robo-factory': factoryIcon, 'robo-pairs': pairsIcon, 'face-lab': labIcon, 'circuit-rush': circuitIcon, 'robo-recall': recallIcon, 'robo-snake': snakeIcon });
 const GAMES = ARCADE_GAMES.filter((game) => Object.hasOwn(GAME_ICONS, game.id));
-const LEVEL_CHOICES = [{ id: 'all', name: ['كل المستويات', 'All levels'] }, ...ARCADE_LEVELS];
 const TONES = ['gold', 'silver', 'bronze'];
+
+function Movement({ value }) {
+  const { t } = useLanguage();
+  const movement = movementOf(value);
+  if (!movement) return null;
+  return <span className="lg-board__move" data-move={value} title={t(movement.label)}><span aria-hidden="true">{movement.sign}</span><span className="sr-only">{t(movement.label)}</span></span>;
+}
 
 function BoardRow({ row }) {
   const { t } = useLanguage();
+  const name = rowName(row);
   return (
     <li className="lg-board__row" data-tone={TONES[row.place - 1]} data-you={row.you || undefined}>
       <span className="lg-board__place"><span className="sr-only">{t('المركز', 'Place')} </span><bdi>{row.place}</bdi></span>
       <span className="lg-board__name">
-        {row.hidden ? <em>{t('اسم مخفي', 'Hidden name')}</em> : <bdi>{row.nickname}</bdi>}
+        {name.nickname ? <bdi>{name.nickname}</bdi> : <em>{t(name.label)}</em>}
         {row.you && <span className="lg-board__you">{t('أنت', 'You')}</span>}
+        <Movement value={row.movement} />
       </span>
       <span className="lg-board__points"><bdi dir="ltr">{row.points.toLocaleString('en-US')}</bdi><span className="sr-only"> {t('نقطة', 'points')}</span></span>
-      <span className="lg-board__time"><bdi>{formatDuration(row.playTimeMs)}</bdi></span>
+      <span className="lg-board__time"><bdi dir="ltr">{formatPlaySeconds(row.playTimeMs)}</bdi> {t('ث', 's')}<span className="sr-only"> {t('زمن اللعب', 'play time')}</span></span>
     </li>
   );
 }
 
-export default function LeagueBoards() {
+// The player's own overall standing in this game (OD-2): only shown to a player on this device.
+function Standing({ standing, gameInfo }) {
   const { t } = useLanguage();
+  const line = standingLine(standing, gameInfo.name);
+  if (!line) return null;
+  return (
+    <section className="lg-standing" aria-labelledby="lg-standing-title">
+      <h2 id="lg-standing-title" className="lg-standing__title">{t(`ترتيبك في «${t(gameInfo.name)}»`, `Your standing in ${t(gameInfo.name)}`)}</h2>
+      {line.text ? <p className="lg-standing__text">{t(line.text)}</p> : (
+        <dl className="lg-standing__facts">
+          <div><dt>{t('المركز', 'Place')}</dt><dd><bdi dir="ltr">{line.place.toLocaleString('en-US')}</bdi> <Movement value={standing.movement} /></dd></div>
+          <div><dt>{t('مجموع اللعبة', 'Game total')}</dt><dd><bdi dir="ltr">{line.total.toLocaleString('en-US')} / 5,000</bdi></dd></div>
+          <div><dt>{t('زمن اللعب', 'Play time')}</dt><dd><bdi dir="ltr">{line.seconds}</bdi> {t('ث', 's')}</dd></div>
+          <div><dt>{t('المستويات', 'Levels')}</dt><dd><bdi dir="ltr">{line.levels} / 5</bdi></dd></div>
+        </dl>
+      )}
+      <p className="lg-standing__note">{t('مجموع أفضل نتيجة لك في المستويات الخمسة، من آخر تحديث. يحدّد المجموع الترتيب النهائي في اللعبة.', 'The sum of your best result at each of the five levels, from the latest update. The game total decides the final standings.')}</p>
+    </section>
+  );
+}
+
+export default function LeagueBoards() {
+  const { t, language } = useLanguage();
   useArcadeTitle(['لوحة الصدارة · الدوري | RoboTactic', 'Leaderboards · League | RoboTactic']);
   const [params, setParams] = useSearchParams();
   const game = GAMES.some((item) => item.id === params.get('game')) ? params.get('game') : GAMES[0].id;
-  const level = LEVEL_CHOICES.some((item) => item.id === params.get('level')) ? params.get('level') : 'all';
+  const level = pickLevel(params.get('level'));
   const [state, setState] = useState({ board: null, problem: null });
+  const [standing, setStanding] = useState(null);
   const [attempt, setAttempt] = useState(0);
   const choose = (next) => setParams({ game, level, ...next }, { replace: true });
 
@@ -61,9 +94,17 @@ export default function LeagueBoards() {
     return () => { active = false; };
   }, [game, level, attempt]);
 
+  useEffect(() => {
+    let active = true;
+    setStanding(null);
+    // A standing that cannot load is simply not shown: the board stays usable.
+    leagueStanding(game).then((value) => { if (active) setStanding(value); }, () => { if (active) setStanding(null); });
+    return () => { active = false; };
+  }, [game, attempt]);
+
   const gameInfo = GAMES.find((item) => item.id === game);
   const youBelow = state.board?.you && !state.board.rows.some((row) => row.you) ? state.board.you : null;
-  const maxPoints = level === 'all' ? 5000 : 1000;
+  const update = updateLine(state.board, language);
 
   return (
     <div className="container lg-boards">
@@ -84,19 +125,18 @@ export default function LeagueBoards() {
         ))}
       </nav>
       <div className="lg-boards__levels" role="group" aria-label={t('المستوى', 'Level')}>
-        {LEVEL_CHOICES.map((item) => (
+        {BOARD_LEVELS.map((item) => (
           <button key={item.id} type="button" className="lg-boards__level" aria-pressed={item.id === level} onClick={() => choose({ level: item.id })}>{t(item.name)}</button>
         ))}
       </div>
 
       <section className="lg-board" aria-labelledby="lg-board-title" aria-busy={!state.board && !state.problem}>
         <h2 id="lg-board-title" className="lg-board__title">
-          {t(gameInfo.name)} · {t(LEVEL_CHOICES.find((item) => item.id === level).name)} · {t('أفضل 10', 'Top 10')}
+          {t(gameInfo.name)} · {t(BOARD_LEVELS.find((item) => item.id === level).name)} · {t('أفضل 10', 'Top 10')}
         </h2>
+        {update && <p className="lg-board__update"><ArcadeIcon name="clock" size={16} /><span>{t(update)}</span></p>}
         <p className="lg-board__note">
-          {level === 'all'
-            ? t(`مجموع أفضل نتيجة في كل مستوى (حتى ${maxPoints.toLocaleString('en-US')} نقطة). عند التعادل يتقدّم الأقل زمن لعب.`, `The sum of each level’s best result (up to ${maxPoints.toLocaleString('en-US')} points). On equal points, the shorter play time goes first.`)
-            : t('أفضل نتيجة لكل لاعب في هذا المستوى (حتى 1000 نقطة). عند التعادل يتقدّم الأقل زمن لعب.', 'Each player’s best result at this level (up to 1000 points). On equal points, the shorter play time goes first.')}
+          {t('أفضل نتيجة لكل لاعب في هذا المستوى (حتى 1000 نقطة). عند التعادل يتقدّم الأقل زمن لعب.', 'Each player’s best result at this level (up to 1000 points). On equal points, the shorter play time goes first.')}
         </p>
         {state.problem && (
           <div className="lg-problem lg-problem--block" role="alert">
@@ -106,14 +146,16 @@ export default function LeagueBoards() {
         )}
         {!state.board && !state.problem && <p className="lg-wait" role="status">{t('جارٍ التحميل…', 'Loading…')}</p>}
         {state.board && state.board.rows.length === 0 && (
-          <p className="lg-board__empty">{t('لا نتائج بعد. كن أول من يدخل اللوحة!', 'No results yet. Be the first on the board!')}</p>
+          <p className="lg-board__empty">{state.board.publishedAt
+            ? t('لا نتائج في هذا المستوى في آخر تحديث. كن أول من يدخل اللوحة!', 'No results at this level in the latest update. Be the first on the board!')
+            : t('لا توجد لوحة منشورة بعد.', 'No leaderboard has been published yet.')}</p>
         )}
         {state.board && state.board.rows.length > 0 && (
           <>
             <div className="lg-board__cols" aria-hidden="true">
               <span>#</span><span>{t('اللاعب', 'Player')}</span><span>{t('النقاط', 'Points')}</span><span>{t('زمن اللعب', 'Play time')}</span>
             </div>
-            <ol className="lg-board__list">{state.board.rows.map((row) => <BoardRow key={`${row.place}-${row.nickname ?? 'hidden'}-${row.points}`} row={row} />)}</ol>
+            <ol className="lg-board__list">{state.board.rows.map((row, index) => <BoardRow key={`${row.place}-${index}`} row={row} />)}</ol>
           </>
         )}
         {youBelow && (
@@ -123,6 +165,7 @@ export default function LeagueBoards() {
           </div>
         )}
       </section>
+      <Standing standing={standing} gameInfo={gameInfo} />
       <p className="lg-boards__play">
         <Link to={`/arcade/${game}?mode=league`} className="lg-boards__link">{t(`العب ${t(gameInfo.name)} في الدوري`, `Play ${t(gameInfo.name)} in the League`)}</Link>
       </p>

@@ -39,7 +39,7 @@ Object.assign(tables, {
 
 /*
   The reviewed SECURITY DEFINER functions the runtime role may EXECUTE: Face Lab (migrations 013, 017,
-  D20) and the League (018–022). Each runs as its schema's non-login owner role with a pinned search_path;
+  D20) and the League (018–023). Each runs as its schema's non-login owner role with a pinned search_path;
   the role audit refuses any other executable SECURITY DEFINER function, and these too unless their owner,
   search_path and PUBLIC access are as reviewed. Exact signatures (regprocedure text, no spaces).
   Changes here grant nothing: the migrations' own GRANT lists do.
@@ -62,7 +62,9 @@ const definerFunctions = Object.freeze({
       "arcade_round.league_admin_audit_list(integer)", "arcade_round.league_admin_exclude(text,uuid,text)",
       "arcade_round.league_admin_players(text,integer)", "arcade_round.league_admin_rename(text,uuid,text)",
       "arcade_round.league_admin_results(text,integer)", "arcade_round.league_admin_set_hidden(text,uuid,boolean)",
-      "arcade_round.league_board(text,text,text,integer)", "arcade_round.league_status(text,timestamp with time zone)",
+      "arcade_round.league_publication_latest()", "arcade_round.league_publish(text)",
+      "arcade_round.league_published_board(text,text,text)", "arcade_round.league_published_standing(text,text)",
+      "arcade_round.league_status(text,timestamp with time zone)",
       "arcade_round.load_league_round(text,uuid)", "arcade_round.load_round(text,uuid)",
       "arcade_round.open_circuit_round(text,uuid,text,smallint,bytea,bytea,text[],uuid)",
       "arcade_round.open_league_round(text,uuid,text,text,smallint,bytea,bytea,text[],uuid,timestamp with time zone)",

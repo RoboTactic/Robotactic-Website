@@ -7,6 +7,7 @@ import analyticsRepository from "./database/visitorAnalyticsRepository.js";
 import roundProtocolConfig from "./config/roundProtocol.js";
 import circuitPoolKeys from "./services/circuitPoolKeys.js";
 import leagueMaintenance from "./services/leagueMaintenance.js";
+import leaguePublication from "./services/leaguePublicationService.js";
 
 const { loadAnalyticsConfig, collectionPath, networkKey, isPath } = analyticsModule;
 
@@ -80,6 +81,17 @@ function apiError(status, message) {
   } });
 }
 
+// The daily leaderboard publication's trigger (00:00 Riyadh = 21:00 UTC; Riyadh keeps no daylight saving).
+const LEAGUE_PUBLICATION_CRON = "0 21 * * *";
+const codeOf = (error) => (error?.code === "P0001" && /^[a-z_]{1,40}$/.test(error.message) ? error.message : error?.code || "error");
+// Counts, the date and the copies' size only. The 15 GB alert and 20 GB ceiling (P-3) are logged as errors.
+function logPublication(event, report) {
+  console.log(JSON.stringify({ event, ...report }));
+  if (report.storage === "alert" || report.storage === "ceiling") {
+    console.error(JSON.stringify({ event: "league_snapshot_storage_" + report.storage, snapshotBytes: report.snapshotBytes }));
+  }
+}
+
 export default {
   async fetch(request, env, ctx) {
     const { pathname } = new URL(request.url);
@@ -123,11 +135,25 @@ export default {
       }));
     }
   },
-  async scheduled(_controller, env) {
+  async scheduled(controller, env) {
+    const league = Boolean(roundProtocolConfig.loadRoundKeys(env));
+    // The 00:00 Riyadh trigger publishes the day's leaderboard copy (Stage F-1), and only that. A failure is
+    // logged and fails the run; the hourly upkeep then takes the missed copy (RD-5).
+    if (controller?.cron === LEAGUE_PUBLICATION_CRON) {
+      if (!league) return;
+      const pool = createPool(env);
+      try {
+        const report = await leaguePublication.publishMidnight(pool);
+        logPublication("league_publication", report);
+      } catch (error) {
+        console.error(JSON.stringify({ event: "league_publication_failed", code: codeOf(error) }));
+        throw error;
+      } finally { await pool.end(); }
+      return;
+    }
     const settings = settingsForAnalytics(env);
     // League upkeep runs only where the League is configured (its round secret is set); it never
     // stops the analytics cleanup, and the analytics cleanup never stops it.
-    const league = Boolean(roundProtocolConfig.loadRoundKeys(env));
     if (!settings && !league) return;
     const pool = createPool(env);
     let analyticsFailure = null;
@@ -135,7 +161,11 @@ export default {
       if (settings) {
         try { await analyticsRepository.cleanup(pool, settings); } catch (error) { analyticsFailure = error; }
       }
-      if (league) console.log(JSON.stringify({ event: "league_maintenance", ...(await leagueMaintenance.runLeagueMaintenance(pool)) }));
+      if (league) {
+        const report = await leagueMaintenance.runLeagueMaintenance(pool);
+        console.log(JSON.stringify({ event: "league_maintenance", ...report }));
+        if (report.publication && !report.publication.error) logPublication("league_publication_catch_up", report.publication);
+      }
     } finally { await pool.end(); }
     if (analyticsFailure) throw analyticsFailure; // as before: a failed analytics cleanup fails the run
   },

@@ -53,8 +53,10 @@ export const currentPlayer = (options) => request('/players/me', options).then((
 export const createPlayer = (nickname, options) => request('/players', { ...options, method: 'POST', body: { nickname } });
 export const restorePlayer = (nickname, playerCode, options) => request('/players/restore', { ...options, method: 'POST', body: { nickname, playerCode } }).then((data) => data.player);
 
-/* ── Leaderboards (stage F): public; `you` is this device's player's place, when there is one ── */
+/* ── Leaderboards (stage F-1): the daily copy of one game at one level; `you` is this device's player's row ── */
 export const leagueBoard = (game, level, options) => request(`/league/board?game=${encodeURIComponent(game)}&level=${encodeURIComponent(level)}`, options);
+/* This device's player's own overall standing in a game, from the same daily copy (status no_player: none here). */
+export const leagueStanding = (game, options) => request(`/league/standing?game=${encodeURIComponent(game)}`, options);
 
 /* ── Competitive rounds (stage D) ── */
 export const leagueStatus = (options) => request('/league/status', options);

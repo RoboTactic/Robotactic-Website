@@ -191,6 +191,23 @@ html.rt-league-round .rf { block-size: calc(var(--rf-avail, 100dvh) - var(--lg-s
 .lg-board__time { color: var(--arc-text-2); }
 .lg-board__mine { display: grid; gap: var(--space-4); margin-block-start: var(--space-8); padding-block-start: var(--space-8); border-block-start: 1px dashed var(--arc-border-strong); }
 .lg-board__mine p { margin: 0; color: var(--arc-text-2); font-size: 14px; }
+.lg-board__update { display: flex; align-items: flex-start; gap: var(--space-8); margin: 0; color: var(--arc-text); font-size: 14px; }
+.lg-board__update svg { flex: none; margin-block-start: 2px; color: var(--arc-text-accent); }
+/* Movement since the previous daily copy: a sign with words for screen readers (never colour alone). */
+.lg-board__move { flex: none; font-size: 12px; line-height: 1; color: var(--arc-text-2); }
+.lg-board__move[data-move='up'] { color: var(--arc-text-accent); }
+/* The player's own standing in the game (OD-2). */
+.lg-standing {
+  display: grid; gap: var(--space-8); margin-block-start: var(--space-16); padding: var(--space-16);
+  background: var(--arc-surface-card); border: 1px solid var(--arc-border-brand); border-radius: var(--arc-radius-card);
+}
+.lg-standing__title { margin: 0; font-size: 16px; line-height: 24px; }
+.lg-standing__text, .lg-standing__note { margin: 0; color: var(--arc-text-2); font-size: 14px; }
+.lg-standing__facts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-8); margin: 0; }
+@media (min-width: 600px) { .lg-standing__facts { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+.lg-standing__facts div { display: grid; gap: 2px; padding: var(--space-8) var(--space-12); background: var(--arc-surface-chip); border-radius: var(--arc-radius-chip); }
+.lg-standing__facts dt { color: var(--arc-text-2); font-size: 13px; }
+.lg-standing__facts dd { display: flex; align-items: center; gap: var(--space-4); margin: 0; font-size: 18px; font-weight: 700; color: var(--arc-text); }
 .lg-boards__play { margin-block-start: var(--space-16); }
 .lg-boards__link { display: inline-flex; align-items: center; min-block-size: 44px; color: var(--arc-text-accent); font-weight: 600; }
 /* Narrow phones: the play time goes under the name, so the name keeps its room. */

@@ -197,11 +197,11 @@ test("runtime role grants are enforced by a disposable PostgreSQL database", { t
           CREATE FUNCTION arcade_round.unreviewed_probe() RETURNS integer LANGUAGE sql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS 'SELECT 1';
           REVOKE ALL ON FUNCTION arcade_round.unreviewed_probe() FROM PUBLIC;
           GRANT EXECUTE ON FUNCTION arcade_round.unreviewed_probe() TO robotactic_app;
-          GRANT EXECUTE ON FUNCTION arcade_round.league_board(text, text, text, integer) TO PUBLIC;
+          GRANT EXECUTE ON FUNCTION arcade_round.league_published_board(text, text, text) TO PUBLIC;
           RESET ROLE`);
         const probed = await auditRuntimeRole(neon);
         assert.deepEqual(probed.findings.filter(finding => /SECURITY DEFINER/.test(finding)).sort(), [
-          "Executable SECURITY DEFINER function requires review: arcade_round.league_board(text,text,text,integer).",
+          "Executable SECURITY DEFINER function requires review: arcade_round.league_published_board(text,text,text).",
           "Executable SECURITY DEFINER function requires review: arcade_round.unreviewed_probe().",
         ]);
       } finally { await neon.end(); }

@@ -10,17 +10,21 @@ const { logServerError } = require("../middleware/errorHandler");
   Competitive League rounds (RELEASE-PLAN.md stage D), under /api/arcade/league. Every route needs the
   League player's device cookie (stage C); the database finds the player from it.
     GET  /status                              → 200 { levels: [{ game, level, attemptsLeft, best, openRound }] }
-    GET  /board?game=&level=                  → 200 { game, level, rows: [{ place, nickname, hidden, points, playTimeMs, you }], you }
-                                                the Top 10 of a game at a level, or over all levels (level=all); public, nicknames only;
-                                                `you` is this device's player's place even below the Top 10 (no cookie: null)
+    GET  /board?game=&level=                  → 200 { game, level, publishedAt, windowState, rows: [{ place, nickname, hidden, deleted,
+                                                points, playTimeMs, movement, you }], you }
+                                                one game at one of the five levels (required: there is no all-levels board), from the
+                                                latest daily copy taken at 00:00 Riyadh (migration 023): places up to 10, all ties at 10th
+                                                included; public, nicknames only; `you` is this device's player's row even below
+    GET  /standing?game=                      → 200 { game, publishedAt, status: ok | no_player | not_published | no_result,
+                                                place, totalPoints, playTimeMs, levelsPlayed, movement }
+                                                this device's player's own overall place and game total in the same copy (OD-2);
+                                                never another player's
     POST /rounds               { game, level }  → 201 the round's first view, { roundId, league: { attemptsLeft } }
     GET  /rounds/:roundId                     → 200 the round again, { league: { status, points, playTimeMs, reason } }
     POST /rounds/:roundId/actions { actions, rttMs? } → 200 the next view; at the end, { league: { status, points, playTimeMs, reason } }
   Without PLAYER_IDENTITY_SECRET or ROUND_CONTENT_SECRET every route answers 503 unavailable. The
   competition itself stays closed until an operator sets its window (migration 021). No-store responses.
 */
-const BOARD_SIZE = 10; // C49: a leaderboard shows the Top 10
-
 function createLeagueRoutes({ pool, corsOrigins, identitySecret, roundKeys, poolKeys = null, now }) {
   const router = express.Router();
   router.use((_request, response, next) => { response.set("Cache-Control", "no-store"); next(); });
@@ -36,10 +40,17 @@ function createLeagueRoutes({ pool, corsOrigins, identitySecret, roundKeys, pool
 
     router.get("/status", handle(async (request, response) => { response.json(await service.status(device(request))); }));
     router.get("/board", handle(async (request, response) => {
-      const { game, level = "all" } = request.query;
-      if (!GAMES.includes(game) || (level !== "all" && !LEVELS.includes(level))) throw leagueError("bad_request");
-      const rows = await boards.board(pool, { game, level: level === "all" ? null : level, deviceHash: device(request), limit: BOARD_SIZE });
-      response.json({ game, level, rows: rows.filter((row) => row.place <= BOARD_SIZE), you: rows.find((row) => row.you) ?? null });
+      const { game, level } = request.query;
+      if (!GAMES.includes(game) || !LEVELS.includes(level)) throw leagueError("bad_request");
+      const [latest, rows] = await Promise.all([boards.latestPublication(pool), boards.publishedBoard(pool, { game, level, deviceHash: device(request) })]);
+      response.json({ game, level, publishedAt: latest.publishedAt, windowState: latest.windowState,
+        rows: rows.filter((row) => row.place <= 10), you: rows.find((row) => row.you) ?? null });
+    }));
+    router.get("/standing", handle(async (request, response) => {
+      const { game } = request.query;
+      if (!GAMES.includes(game)) throw leagueError("bad_request");
+      const [latest, mine] = await Promise.all([boards.latestPublication(pool), boards.standing(pool, { game, deviceHash: device(request) })]);
+      response.json({ game, publishedAt: latest.publishedAt, ...mine });
     }));
     router.post("/rounds", checkOrigin, handle(async (request, response) => {
       response.status(201).json(await service.open(device(request), request.body));

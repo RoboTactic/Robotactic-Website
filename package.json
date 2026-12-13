@@ -23,7 +23,7 @@
     "test:db-rounds": "node --test tests/round-storage-db.test.cjs tests/round-service-db.test.cjs",
     "test:db-pool": "node --test tests/circuit-pool-db.test.cjs",
     "test:db-players": "node --test tests/player-identity-db.test.cjs",
-    "test:db-league": "node --test tests/league-rounds-db.test.cjs tests/league-client-db.test.cjs tests/league-boards-db.test.cjs",
+    "test:db-league": "node --test tests/league-rounds-db.test.cjs tests/league-client-db.test.cjs tests/league-boards-db.test.cjs tests/league-publication-db.test.cjs",
     "typecheck:config": "tsc --project frontend/tsconfig.json"
   },
   "devDependencies": {

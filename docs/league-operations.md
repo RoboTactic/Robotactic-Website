@@ -107,7 +107,8 @@ Values marked *owner* have no approved number yet and must be decided before act
 **Hourly upkeep** (Worker cron `17 * * * *`, only when the League is configured):
 - deletes round state past retention;
 - releases stale reservations;
-- deletes counters older than a day.
+- deletes counters older than a day;
+- takes today's leaderboard copy if the 00:00 Riyadh run failed (§5).
 
 It logs `league_maintenance` with counts or error codes only. `not_configured` there means a limit is unset.
 
@@ -139,13 +140,76 @@ Boards are generated offline, encrypted with the pool key, imported, and each is
 
 ## 5. Leaderboards
 
-- `GET /api/arcade/league/board?game=&level=` (or `level=all`) returns the Top 10 by points, then play time in
-  whole tenths of a second.
-- Only results above 0 from completed, not excluded rounds count, and boards show nicknames only.
-- Boards are **live**: they change as soon as a best changes. There is no scheduled daily publication. See the
-  open decision in `robotactic-league-snapshots/2026-12-14-stageG/STAGE-G-REPORT.md`.
-- **Admin** (Super Admin and Competition Manager) works under Dashboard → League. Every action is in the audit
-  log. An exclusion cannot be undone.
+**One leaderboard per game** (owner decisions OD-1 to OD-5):
+- `GET /api/arcade/league/board?game=&level=` needs one of the five levels; there is no all-levels board
+  (`level=all` answers 400).
+- It returns the chosen level's places up to 10 (every player tied at 10th included), ranked by points, then
+  play time in whole tenths of a second, with movement since the previous copy and the caller's own row.
+- `GET /api/arcade/league/standing?game=` returns only the caller's own overall place and game total (the sum of
+  their five level bests). Game totals are never a public list; they decide the final standings (F-2).
+- Only results above 0 from completed, not excluded rounds count. Boards show nicknames only. A hidden player
+  shows as "Hidden name", a deleted player as "Deleted player".
+
+**Daily publication** (migration 023; C63, C66):
+- **When:** the boards change once a day. At **00:00 Riyadh** (Worker cron `0 21 * * *`) the Worker takes an
+  immutable copy of every level's ranking and every game's totals; readers always see the latest copy.
+- **Scope:** copies are taken only while the competition window is open and its 00:00 was inside the window, so
+  the first copy is the first midnight after the start.
+- **One copy per day:** each Riyadh date has one copy, which is never replaced or changed.
+- **Missed midnight:** the boards keep the last copy. The next hourly upkeep takes the day's copy once, stamped
+  with its real time (`source = catch_up`). A day the scheduler missed completely is not back-filled.
+- **Moderation and exclusions:**
+  - Hide and rename change the displayed name at once; places and points wait for the next copy.
+  - An excluded result leaves the boards at the next copy (release decision 11).
+- **Logs:** `league_publication` (midnight), `league_publication_failed` (with a code), and
+  `league_publication_catch_up`; counts and dates only.
+- **Reports:**
+  - `SELECT riyadh_date, published_at, source FROM arcade_round.league_publications ORDER BY riyadh_date DESC;`
+  - `SELECT arcade_round.league_snapshot_bytes();`
+
+**Storage** (owner decision P-3):
+- **Limits:** daily copies have a **20 GB ceiling**, with an **alert at 15 GB**. Each run logs `snapshotBytes`;
+  reaching 15 GB logs `league_snapshot_storage_alert` and 20 GB logs `league_snapshot_storage_ceiling`, as errors.
+- **What to do:** reaching either limit means stopping and asking the owner. **Never delete or shorten copies to
+  save space.**
+- **Retention:** copies are deleted only after final results are fixed, on the C43 date (30 days after the
+  collection day), by the Super Admin's checked deletion that F-2 adds. No automatic deletion exists.
+- **Measured locally** (PostgreSQL 17 on a Mac, Stage F-1):
+
+  | Players | Size per copy | Publication time |
+  |---|---|---|
+  | 15,000 | ≈ 24 MB | ≈ 0.8 s |
+  | 50,000 | ≈ 87 MB | ≈ 3.3 s |
+
+**Admin** (Super Admin and Competition Manager) works under Dashboard → League. Every action is in the audit log.
+An exclusion cannot be undone.
+
+### Deleting a player on request (manual procedure until F-2; owner decision P-2)
+
+**Before finalisation** (C44: the player leaves the competition; their results are deleted, they leave the
+boards and cannot win):
+
+1. **Verify the request.** The event team verifies that the request comes from the player, as for any
+   personal-data request: through the team's own channel, never through a League screen. Record the date and the
+   nickname in the team's request log. Never record the Player Code.
+2. **Delete the player.** As the database administrator, in one transaction:
+
+   ```sql
+   BEGIN;
+   SET LOCAL ROLE arcade_round_owner;
+   DELETE FROM arcade_round.players WHERE nickname_key = arcade_round.nickname_key('<nickname>') RETURNING player_id;
+   COMMIT;
+   ```
+
+   Exactly one row must be returned; otherwise roll back and check the nickname. The player's rounds and bests
+   are deleted with them (`ON DELETE CASCADE`), and their device no longer finds a player.
+3. **Do not touch the daily copies.** The current copy keeps every place and shows the row as "Deleted player".
+   The next 00:00 copy no longer has the player, and the players below move up.
+4. **Audit log:** the League admin audit keeps the player's id, and a rename's old and new nicknames, for one
+   year (C43). F-2 reviews this with C40.
+
+**After finalisation** (C40: anonymise the final archive): the final archive does not exist until F-2. Do not use
+this procedure after finalisation.
 
 ## 6. Safe staging verification
 
@@ -162,5 +226,6 @@ Run only on a staging Worker and a staging database, never production:
    - leaderboard and "You";
    - admin hide, rename and exclude;
    - audit log.
-5. Check the next hourly run's `league_maintenance` log.
+5. Check the next hourly run's `league_maintenance` log, and the next 00:00 Riyadh `league_publication` log
+   (only the deployed cron can show it; local tests cover the database and the Worker dispatch).
 6. Close the window (`set_league_window(NULL, NULL)`) and confirm new rounds answer `competition_closed`.
