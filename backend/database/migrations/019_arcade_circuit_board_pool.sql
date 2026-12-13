@@ -5,8 +5,9 @@
 -- played by one round at most (single use). Requires migration 018.
 DO $require_018$
 BEGIN
+    -- Catalog lookups, not to_regclass: the administrator applying this need not have USAGE on the owner's schema (Neon).
     IF NOT EXISTS (SELECT 1 FROM pg_catalog.pg_roles WHERE rolname = 'arcade_round_owner')
-       OR pg_catalog.to_regclass('arcade_round.rounds') IS NULL THEN
+       OR NOT EXISTS (SELECT 1 FROM pg_catalog.pg_class AS c JOIN pg_catalog.pg_namespace AS n ON n.oid = c.relnamespace WHERE n.nspname = 'arcade_round' AND c.relname = 'rounds') THEN
         RAISE EXCEPTION 'Run database/createArcadeRoundOwner.sql and migration 018 before migration 019.';
     END IF;
 END

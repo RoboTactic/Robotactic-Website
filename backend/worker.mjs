@@ -6,6 +6,7 @@ import analyticsModule from "./config/visitorAnalytics.js";
 import analyticsRepository from "./database/visitorAnalyticsRepository.js";
 import roundProtocolConfig from "./config/roundProtocol.js";
 import circuitPoolKeys from "./services/circuitPoolKeys.js";
+import leagueMaintenance from "./services/leagueMaintenance.js";
 
 const { loadAnalyticsConfig, collectionPath, networkKey, isPath } = analyticsModule;
 
@@ -124,9 +125,18 @@ export default {
   },
   async scheduled(_controller, env) {
     const settings = settingsForAnalytics(env);
-    if (!settings) return;
+    // League upkeep runs only where the League is configured (its round secret is set); it never
+    // stops the analytics cleanup, and the analytics cleanup never stops it.
+    const league = Boolean(roundProtocolConfig.loadRoundKeys(env));
+    if (!settings && !league) return;
     const pool = createPool(env);
-    try { await analyticsRepository.cleanup(pool, settings); }
-    finally { await pool.end(); }
+    let analyticsFailure = null;
+    try {
+      if (settings) {
+        try { await analyticsRepository.cleanup(pool, settings); } catch (error) { analyticsFailure = error; }
+      }
+      if (league) console.log(JSON.stringify({ event: "league_maintenance", ...(await leagueMaintenance.runLeagueMaintenance(pool)) }));
+    } finally { await pool.end(); }
+    if (analyticsFailure) throw analyticsFailure; // as before: a failed analytics cleanup fails the run
   },
 };

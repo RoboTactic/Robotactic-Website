@@ -36,8 +36,25 @@ export default defineConfig({
       ...(settings.ENABLE_IMAGE_UPLOADS === "true" ? { SUPABASE_SECRET_KEY: bindings.secret() } : {}),
       // Arcade Face Lab sessions. Without the secret only Face Lab answers 503; never supply a placeholder.
       ...(settings.ENABLE_FACE_LAB === "true" ? { ARCADE_SESSION_SECRET: bindings.secret() } : {}),
-      // League players (nickname and Player Code). Without the secret only /api/arcade/players answers 503.
-      ...(settings.ENABLE_LEAGUE === "true" ? { PLAYER_IDENTITY_SECRET: bindings.secret() } : {}),
+      // League (players, competitive rounds, Circuit pool, leaderboards). Names only: every value is set as a
+      // Worker secret or a build variable, never here. Without a secret its part answers 503 (fail closed);
+      // scripts/checkCloudflareConfig.mjs refuses to deploy an incomplete League configuration.
+      ...(settings.ENABLE_LEAGUE === "true" ? {
+        PLAYER_IDENTITY_SECRET: bindings.secret(),
+        ROUND_CONTENT_SECRET: bindings.secret(),
+        ROUND_CONTENT_KEY_VERSION: bindings.text(settings.ROUND_CONTENT_KEY_VERSION || "1"),
+        // Only during a round-secret rotation (version above 1): the previous secret, for one round lifetime.
+        ...(Number(settings.ROUND_CONTENT_KEY_VERSION || "1") > 1 ? { ROUND_CONTENT_SECRET_PREVIOUS: bindings.secret() } : {}),
+        CIRCUIT_POOL_KEY: bindings.secret(),
+        CIRCUIT_POOL_KEY_ID: bindings.text(settings.CIRCUIT_POOL_KEY_ID || ""),
+        CIRCUIT_POOL_KEY_CHECK: bindings.text(settings.CIRCUIT_POOL_KEY_CHECK || ""),
+        // Only during a pool-key rotation: the previous key, until its boards are used or retired.
+        ...(settings.CIRCUIT_POOL_PREVIOUS_KEY_ID ? {
+          CIRCUIT_POOL_PREVIOUS_KEY: bindings.secret(),
+          CIRCUIT_POOL_PREVIOUS_KEY_ID: bindings.text(settings.CIRCUIT_POOL_PREVIOUS_KEY_ID),
+          CIRCUIT_POOL_PREVIOUS_KEY_CHECK: bindings.text(settings.CIRCUIT_POOL_PREVIOUS_KEY_CHECK || ""),
+        } : {}),
+      } : {}),
       LOGIN_RATE_LIMITER: bindings.rateLimit({ namespace: "1001", simple: { limit: 5, period: 60 } }),
       ADMIN_RATE_LIMITER: bindings.rateLimit({ namespace: "1002", simple: { limit: 60, period: 60 } }),
       ANALYTICS_NETWORK_LIMITER: bindings.rateLimit({ namespace: "1003",

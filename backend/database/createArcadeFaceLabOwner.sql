@@ -25,6 +25,9 @@ END
 $creator_access$;
 
 CREATE SCHEMA arcade AUTHORIZATION arcade_facelab_owner;
+-- As the owner: a non-superuser administrator (Neon) may not revoke on a schema it does not own.
+SET LOCAL ROLE arcade_facelab_owner;
 REVOKE ALL ON SCHEMA arcade FROM PUBLIC;
+RESET ROLE;
 
 COMMIT;

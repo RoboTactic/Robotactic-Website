@@ -8,10 +8,16 @@ function buildNeonInitialization() {
   const unwrap = sql => sql.replace(/^\s*(?:BEGIN|COMMIT);\s*$/gm, "");
   const migrations = fs.readdirSync(path.join(directory, "migrations"))
     .filter(name => /^\d+_[\w-]+\.sql$/.test(name)).sort();
+  // The non-login owner roles of the arcade schemas, each created right before the migration that needs it
+  // (013: Face Lab, D20; 018: competitive rounds, decision 16), exactly as their reviewed scripts define them.
+  const owners = { "013_arcade_face_lab.sql": "createArcadeFaceLabOwner.sql", "018_arcade_round_storage.sql": "createArcadeRoundOwner.sql" };
+  const ownerStep = name => owners[name] ? `\n-- Owner role: ${owners[name]}\n${unwrap(read(owners[name]))}` : "";
   return `-- GENERATED REVIEW COPY: npm --prefix backend run db:neon:prepare
 -- Requires explicit approval. This file is NOT run by build/deploy/CI.
 -- Target: a completely empty Neon public schema and an absent robotactic_app role.
--- Creates schema, existing project migration defaults, and a NOLOGIN runtime role.
+-- Creates schema, existing project migration defaults, the arcade schemas' non-login owner roles,
+-- and a NOLOGIN runtime role. The runtime role exists before the migrations, so each migration's own
+-- reviewed GRANT list (arcade functions, EXECUTE only) applies exactly as written.
 -- No passwords, participant records, sample users, or destructive reset commands.
 BEGIN;
 SET LOCAL lock_timeout = '5s';
@@ -35,10 +41,11 @@ $empty_neon_guard$;
 ${read("schema.sql")}
 
 CREATE TABLE public.schema_migrations (name TEXT PRIMARY KEY, applied_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP);
-${migrations.map(name => `\n-- Migration: ${name}\n${read(`migrations/${name}`)}\nINSERT INTO public.schema_migrations(name) VALUES ('${name}');`).join("\n")}
 
 -- Runtime login remains disabled until reviewed and a password is set privately.
 ${unwrap(read("createRuntimeRole.sql"))}
+${migrations.map(name => `${ownerStep(name)}\n-- Migration: ${name}\n${read(`migrations/${name}`)}\nINSERT INTO public.schema_migrations(name) VALUES ('${name}');`).join("\n")}
+
 ${unwrap(read("runtimePermissions.sql"))}
 COMMIT;
 `;

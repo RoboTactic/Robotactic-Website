@@ -138,6 +138,17 @@ test("Workers HTTP adapter preserves API routing, authorization, body limits and
   assert.deepEqual(await league(both, "https://untrusted.example.com"), [403, "origin_not_allowed"]);
   assert.deepEqual(await league(both, "https://robotactic.example.com"), [404, "player_not_found"]);
 
+  // The hourly trigger: League upkeep runs only with the League configured, and a database it cannot reach
+  // makes each upkeep step report an error code instead of failing the run (analytics off here to isolate it).
+  const hourly = async (bindings) => {
+    const worker = createRuntime({ ...runtime, scriptPath: bundle, bindings: {
+      AUTH_TOKEN_SECRET: randomBytes(32).toString("hex"), CORS_ORIGINS: "https://robotactic.example.com", ANALYTICS_TIMEZONE: "not a zone!",
+      HYPERDRIVE: { connectionString: "postgresql://nobody@127.0.0.1:9/none" }, ...bindings } });
+    try { return (await (await worker.getWorker()).scheduled({ cron: "17 * * * *" })).outcome; } finally { await worker.dispose(); }
+  };
+  assert.equal(await hourly({}), "ok");
+  assert.equal(await hourly({ ROUND_CONTENT_SECRET: randomBytes(32).toString("hex") }), "ok");
+
   const unconfigured = createRuntime({ ...runtime, scriptPath: bundle });
   try {
     const response = await unconfigured.dispatchFetch("https://robotactic.example.com/api/health");

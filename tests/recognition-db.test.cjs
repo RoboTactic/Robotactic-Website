@@ -47,6 +47,9 @@ test("recognition periods are chosen from registered members, published complete
     await owner.connect();
     await owner.query("CREATE ROLE anon; CREATE ROLE authenticated;");
     await owner.query(readSql("schema.sql"));
+    // The arcade schemas' non-login owner roles, created before migrations 013 and 018 as the operator procedure does.
+    await owner.query(readSql("createArcadeFaceLabOwner.sql"));
+    await owner.query(readSql("createArcadeRoundOwner.sql"));
     for (const name of migrations) await owner.query(readSql(`migrations/${name}`));
     await owner.query(readSql("createRuntimeRole.sql"));
     await owner.query(readSql("runtimePermissions.sql"));

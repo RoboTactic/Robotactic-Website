@@ -37,4 +37,42 @@ Object.assign(tables, {
   analytics_coverage: { insert: [], update: ["started_at", "started_bucket", "pruned_through"], delete: false },
 });
 
-module.exports = { roleName: "robotactic_app", tables };
+/*
+  The reviewed SECURITY DEFINER functions the runtime role may EXECUTE: Face Lab (migrations 013, 017,
+  D20) and the League (018–022). Each runs as its schema's non-login owner role with a pinned search_path;
+  the role audit refuses any other executable SECURITY DEFINER function, and these too unless their owner,
+  search_path and PUBLIC access are as reviewed. Exact signatures (regprocedure text, no spaces).
+  Changes here grant nothing: the migrations' own GRANT lists do.
+*/
+const definerFunctions = Object.freeze({
+  arcade: Object.freeze({
+    owner: "arcade_facelab_owner",
+    functions: Object.freeze([
+      "arcade.facelab_check(text,uuid,integer,smallint[])", "arcade.facelab_cleanup()",
+      "arcade.facelab_create_round(text,text)", "arcade.facelab_get_round(text,uuid,text)",
+    ]),
+  }),
+  arcade_round: Object.freeze({
+    owner: "arcade_round_owner",
+    functions: Object.freeze([
+      "arcade_round.cleanup_rate_counters(integer)", "arcade_round.cleanup_rounds(integer)",
+      "arcade_round.commit_batch(text,uuid,integer,bytea,bytea,jsonb,text[],boolean,jsonb)",
+      "arcade_round.commit_league_batch(text,uuid,integer,bytea,bytea,jsonb,text[],boolean,jsonb,jsonb)",
+      "arcade_round.create_player(text,text,bytea,text)", "arcade_round.current_player(text)", "arcade_round.forget_device(text)",
+      "arcade_round.league_admin_audit_list(integer)", "arcade_round.league_admin_exclude(text,uuid,text)",
+      "arcade_round.league_admin_players(text,integer)", "arcade_round.league_admin_rename(text,uuid,text)",
+      "arcade_round.league_admin_results(text,integer)", "arcade_round.league_admin_set_hidden(text,uuid,boolean)",
+      "arcade_round.league_board(text,text,text,integer)", "arcade_round.league_status(text,timestamp with time zone)",
+      "arcade_round.load_league_round(text,uuid)", "arcade_round.load_round(text,uuid)",
+      "arcade_round.open_circuit_round(text,uuid,text,smallint,bytea,bytea,text[],uuid)",
+      "arcade_round.open_league_round(text,uuid,text,text,smallint,bytea,bytea,text[],uuid,timestamp with time zone)",
+      "arcade_round.open_round(text,uuid,text,text,smallint,bytea,bytea,text[])",
+      "arcade_round.quarantine_league_board(text,uuid,text,uuid,text)", "arcade_round.quarantine_reserved_board(text,uuid,text,uuid,text)",
+      "arcade_round.release_stale_reservations(integer)", "arcade_round.reserve_circuit_board(text,uuid,text,bigint,text[])",
+      "arcade_round.reserve_league_board(text,uuid,text,bigint,text[],timestamp with time zone)",
+      "arcade_round.restore_player(text,text,bytea,text)",
+    ]),
+  }),
+});
+
+module.exports = { roleName: "robotactic_app", tables, definerFunctions };

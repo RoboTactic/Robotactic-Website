@@ -7,9 +7,10 @@
 -- Requires migrations 018, 019 and 020.
 DO $require$
 BEGIN
+    -- Catalog lookups, not to_regclass: the administrator applying this need not have USAGE on the owner's schema (Neon).
     IF NOT EXISTS (SELECT 1 FROM pg_catalog.pg_roles WHERE rolname = 'arcade_round_owner')
-       OR pg_catalog.to_regclass('arcade_round.players') IS NULL
-       OR pg_catalog.to_regclass('arcade_round.circuit_boards') IS NULL THEN
+       OR NOT EXISTS (SELECT 1 FROM pg_catalog.pg_class AS c JOIN pg_catalog.pg_namespace AS n ON n.oid = c.relnamespace WHERE n.nspname = 'arcade_round' AND c.relname = 'players')
+       OR NOT EXISTS (SELECT 1 FROM pg_catalog.pg_class AS c JOIN pg_catalog.pg_namespace AS n ON n.oid = c.relnamespace WHERE n.nspname = 'arcade_round' AND c.relname = 'circuit_boards') THEN
         RAISE EXCEPTION 'Run migrations 018, 019 and 020 before migration 021.';
     END IF;
 END

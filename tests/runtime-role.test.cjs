@@ -166,7 +166,11 @@ test("runtime role grants are enforced by a disposable PostgreSQL database", { t
 
     await t.test("fresh Neon proposal works under a non-superuser CREATEROLE owner and refuses to overwrite it", async () => {
       // Only this isolated cluster: free the test role for a second fresh DB.
+      // A fresh Neon project has none of the roles the earlier steps created here (roles are cluster-wide).
       await client.query("DROP OWNED BY robotactic_app; DROP ROLE robotactic_app; CREATE ROLE neon_superuser; CREATE ROLE fixture_admin CREATEROLE");
+      for (const owner of ["arcade_facelab_owner", "arcade_round_owner"]) {
+        if ((await client.query("SELECT 1 FROM pg_roles WHERE rolname = $1", [owner])).rowCount) await client.query(`DROP OWNED BY ${owner}; DROP ROLE ${owner}`);
+      }
       await client.query("CREATE DATABASE neon_fixture OWNER fixture_admin");
       const neon = new Client({ host: "127.0.0.1", port, user: "fixture_owner", password, database: "neon_fixture", ssl: false });
       try {
@@ -187,6 +191,19 @@ test("runtime role grants are enforced by a disposable PostgreSQL database", { t
         await assert.rejects(neon.query(sql), { code: "P0001" });
         await neon.query("ROLLBACK");
         assert.deepEqual(await snapshot(neon), beforeRetry);
+        // The audit accepts only the reviewed SECURITY DEFINER functions, exactly as reviewed: an extra one the
+        // runtime role can execute, or a reviewed one opened to PUBLIC, is a finding.
+        await neon.query(`SET ROLE arcade_round_owner;
+          CREATE FUNCTION arcade_round.unreviewed_probe() RETURNS integer LANGUAGE sql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS 'SELECT 1';
+          REVOKE ALL ON FUNCTION arcade_round.unreviewed_probe() FROM PUBLIC;
+          GRANT EXECUTE ON FUNCTION arcade_round.unreviewed_probe() TO robotactic_app;
+          GRANT EXECUTE ON FUNCTION arcade_round.league_board(text, text, text, integer) TO PUBLIC;
+          RESET ROLE`);
+        const probed = await auditRuntimeRole(neon);
+        assert.deepEqual(probed.findings.filter(finding => /SECURITY DEFINER/.test(finding)).sort(), [
+          "Executable SECURITY DEFINER function requires review: arcade_round.league_board(text,text,text,integer).",
+          "Executable SECURITY DEFINER function requires review: arcade_round.unreviewed_probe().",
+        ]);
       } finally { await neon.end(); }
     });
   } finally {

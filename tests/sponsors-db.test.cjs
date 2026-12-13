@@ -47,6 +47,9 @@ test("sponsors are managed by Super Admin only and the public sees published rec
     await owner.query("CREATE ROLE anon; CREATE ROLE authenticated;");
     await owner.query(readSql("schema.sql"));
     // A sponsor from before migration 014 must survive it (name, type, level and state are kept).
+    // The arcade schemas' non-login owner roles, created before migrations 013 and 018 as the operator procedure does.
+    await owner.query(readSql("createArcadeFaceLabOwner.sql"));
+    await owner.query(readSql("createArcadeRoundOwner.sql"));
     const migrationsBefore = migrations.filter((name) => name < "014");
     for (const name of migrationsBefore) await owner.query(readSql(`migrations/${name}`));
     await owner.query("INSERT INTO sponsors (name, logo_url, sponsor_type, level, display_order, is_active) VALUES ('راعٍ قديم', 'https://cdn.example.com/old.png', 'partner', 'مستوى قديم', 3, TRUE)");

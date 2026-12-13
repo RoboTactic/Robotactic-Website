@@ -1,7 +1,9 @@
 -- GENERATED REVIEW COPY: npm --prefix backend run db:neon:prepare
 -- Requires explicit approval. This file is NOT run by build/deploy/CI.
 -- Target: a completely empty Neon public schema and an absent robotactic_app role.
--- Creates schema, existing project migration defaults, and a NOLOGIN runtime role.
+-- Creates schema, existing project migration defaults, the arcade schemas' non-login owner roles,
+-- and a NOLOGIN runtime role. The runtime role exists before the migrations, so each migration's own
+-- reviewed GRANT list (arcade functions, EXECUTE only) applies exactly as written.
 -- No passwords, participant records, sample users, or destructive reset commands.
 BEGIN;
 SET LOCAL lock_timeout = '5s';
@@ -732,6 +734,43 @@ ON CONFLICT (section_key) DO NOTHING;
 
 CREATE TABLE public.schema_migrations (name TEXT PRIMARY KEY, applied_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP);
 
+-- Runtime login remains disabled until reviewed and a password is set privately.
+-- REVIEWED PROPOSAL ONLY. Run manually as the database administrator AFTER approval.
+-- No password, data changes, administrative role grants, or automatic migration hook.
+-- Existing role => fail; never silently modify an existing identity.
+
+SET LOCAL lock_timeout = '5s';
+SET LOCAL statement_timeout = '30s';
+
+CREATE ROLE robotactic_app
+    NOLOGIN
+    NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS NOINHERIT
+    PASSWORD NULL;
+
+ALTER ROLE robotactic_app SET search_path = public, pg_temp;
+
+-- PostgreSQL 16+ gives a CREATEROLE creator ADMIN on its new role, but no SET
+-- permission by default. Let that administrator verify the new role using SET
+-- ROLE. Direction is runtime -> administrator, NEVER administrator -> runtime.
+-- The application receives no membership in the administrator or neon_superuser.
+DO $creator_access$
+BEGIN
+    IF current_setting('server_version_num')::integer >= 160000
+       AND NOT (SELECT rolsuper FROM pg_roles WHERE rolname = current_user) THEN
+        EXECUTE format('GRANT robotactic_app TO %I WITH SET TRUE', current_user);
+        EXECUTE format('GRANT robotactic_app TO %I WITH INHERIT FALSE', current_user);
+    END IF;
+END
+$creator_access$;
+
+-- Keep NOLOGIN while grants and effective permissions are reviewed.
+-- Then, in psql over verified TLS, use these interactively AFTER approval:
+--   SET password_encryption = 'scram-sha-256';
+--   \password robotactic_app
+--   ALTER ROLE robotactic_app LOGIN;
+-- Never put the password in a SQL statement, connection CLI argument, or Git.
+
+
 -- Migration: 001_workshop_speakers.sql
 -- Additive migration. Existing workshop and participant records are preserved.
 ALTER TABLE workshops ALTER COLUMN presenter_name DROP NOT NULL;
@@ -1370,6 +1409,283 @@ ALTER TABLE public.admin_user_permissions
 
 INSERT INTO public.schema_migrations(name) VALUES ('012_visitor_analytics_permission.sql');
 
+-- Owner role: createArcadeFaceLabOwner.sql
+-- REVIEWED PROPOSAL (D20). Run manually as the database administrator BEFORE migration 013,
+-- and only on a database where that step has been approved (approved so far: the local playtest database).
+-- Creates the non-login owner of the Face Lab objects and the `arcade` schema it owns.
+-- No password, no data, no runtime grants. An existing role or schema makes the script fail.
+
+SET LOCAL lock_timeout = '5s';
+SET LOCAL statement_timeout = '30s';
+
+CREATE ROLE arcade_facelab_owner
+    NOLOGIN
+    NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS NOINHERIT
+    PASSWORD NULL;
+
+-- PostgreSQL 16+ gives a CREATEROLE creator ADMIN on its new role, but no SET permission by default.
+-- Let that administrator act as the owner when it applies migration 013 (SET ROLE), without
+-- inheriting the owner's rights. Direction is administrator -> owner, never the reverse.
+DO $creator_access$
+BEGIN
+    IF current_setting('server_version_num')::integer >= 160000
+       AND NOT (SELECT rolsuper FROM pg_roles WHERE rolname = current_user) THEN
+        EXECUTE format('GRANT arcade_facelab_owner TO %I WITH SET TRUE', current_user);
+        EXECUTE format('GRANT arcade_facelab_owner TO %I WITH INHERIT FALSE', current_user);
+    END IF;
+END
+$creator_access$;
+
+CREATE SCHEMA arcade AUTHORIZATION arcade_facelab_owner;
+-- As the owner: a non-superuser administrator (Neon) may not revoke on a schema it does not own.
+SET LOCAL ROLE arcade_facelab_owner;
+REVOKE ALL ON SCHEMA arcade FROM PUBLIC;
+RESET ROLE;
+
+-- Migration: 013_arcade_face_lab.sql
+-- Face Lab server-side scanner (approved design D12, D12a–m).
+-- The hidden robot is generated, stored and compared only inside PostgreSQL. The application
+-- (robotactic_app) can only EXECUTE the four functions below; it has no table privileges.
+-- Requires the owner role and schema from database/createArcadeFaceLabOwner.sql (D20).
+DO $require_owner$
+BEGIN
+    IF NOT EXISTS (SELECT 1 FROM pg_catalog.pg_roles WHERE rolname = 'arcade_facelab_owner')
+       OR NOT EXISTS (SELECT 1 FROM pg_catalog.pg_namespace WHERE nspname = 'arcade') THEN
+        RAISE EXCEPTION 'Run database/createArcadeFaceLabOwner.sql (D20) before migration 013.';
+    END IF;
+END
+$require_owner$;
+
+-- Everything below is created as, and owned by, the non-login owner role.
+SET LOCAL ROLE arcade_facelab_owner;
+
+CREATE TABLE arcade.facelab_rounds (
+    round_id uuid PRIMARY KEY DEFAULT pg_catalog.gen_random_uuid(),
+    session_hash text NOT NULL CHECK (session_hash ~ '^[0-9a-f]{64}$'),
+    level text NOT NULL CHECK (level IN ('trainee', 'engineer', 'expert')),
+    answer smallint[] NOT NULL,
+    start_robot smallint[] NOT NULL,
+    history jsonb NOT NULL DEFAULT '[]'::jsonb,
+    checks_used integer NOT NULL DEFAULT 0 CHECK (checks_used BETWEEN 0 AND 60),
+    solved boolean NOT NULL DEFAULT false,
+    created_at timestamptz NOT NULL DEFAULT pg_catalog.now(),
+    expires_at timestamptz NOT NULL DEFAULT pg_catalog.now() + interval '2 hours',
+    last_check_at timestamptz
+);
+CREATE INDEX facelab_rounds_session_idx ON arcade.facelab_rounds (session_hash, created_at);
+CREATE INDEX facelab_rounds_expiry_idx ON arcade.facelab_rounds (expires_at);
+ALTER TABLE arcade.facelab_rounds ENABLE ROW LEVEL SECURITY; -- no policies: only the owner's functions reach rows
+REVOKE ALL ON TABLE arcade.facelab_rounds FROM PUBLIC;
+
+-- Options per part, in part order (must match backend/config/faceLabLevels.js and the game).
+CREATE FUNCTION arcade.facelab_option_counts(p_level text) RETURNS smallint[]
+LANGUAGE sql IMMUTABLE SET search_path = pg_catalog, pg_temp AS $$
+    SELECT CASE p_level
+        WHEN 'trainee' THEN ARRAY[3, 3, 3]::smallint[]
+        WHEN 'engineer' THEN ARRAY[4, 4, 4, 4]::smallint[]
+        WHEN 'expert' THEN ARRAY[5, 5, 5, 5, 5]::smallint[]
+    END
+$$;
+
+-- One uniformly random option per part. Bytes come from gen_random_uuid(); bytes 6 and 8 carry the
+-- UUID version and variant bits, so only the other 14 bytes are used, with rejection sampling.
+CREATE FUNCTION arcade.facelab_random_robot(p_counts smallint[]) RETURNS smallint[]
+LANGUAGE plpgsql VOLATILE SET search_path = pg_catalog, pg_temp AS $$
+DECLARE
+    v_bytes bytea := ''::bytea;
+    v_pos integer := 16;
+    v_result smallint[] := '{}';
+    v_count integer;
+    v_byte integer;
+    v_limit integer;
+BEGIN
+    FOREACH v_count IN ARRAY p_counts LOOP
+        v_limit := 256 - (256 % v_count);
+        LOOP
+            IF v_pos >= 16 THEN
+                v_bytes := pg_catalog.uuid_send(pg_catalog.gen_random_uuid());
+                v_pos := 0;
+            END IF;
+            IF v_pos IN (6, 8) THEN
+                v_pos := v_pos + 1;
+                CONTINUE;
+            END IF;
+            v_byte := pg_catalog.get_byte(v_bytes, v_pos);
+            v_pos := v_pos + 1;
+            EXIT WHEN v_byte < v_limit;
+        END LOOP;
+        v_result := pg_catalog.array_append(v_result, (v_byte % v_count)::smallint);
+    END LOOP;
+    RETURN v_result;
+END
+$$;
+
+-- POST /rounds. At most 5 active rounds per session [Proposed default]: older active rounds are retired.
+CREATE FUNCTION arcade.facelab_create_round(p_session_hash text, p_level text)
+RETURNS TABLE (new_round_id uuid, start_choice smallint[])
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+DECLARE
+    v_counts smallint[];
+    v_answer smallint[];
+    v_start smallint[];
+    v_id uuid;
+BEGIN
+    IF p_session_hash IS NULL OR p_session_hash !~ '^[0-9a-f]{64}$' THEN
+        RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'bad_request';
+    END IF;
+    v_counts := arcade.facelab_option_counts(p_level);
+    IF v_counts IS NULL THEN
+        RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'bad_request';
+    END IF;
+    UPDATE arcade.facelab_rounds AS old SET expires_at = pg_catalog.now()
+     WHERE old.round_id IN (
+        SELECT active.round_id FROM arcade.facelab_rounds AS active
+         WHERE active.session_hash = p_session_hash AND active.expires_at > pg_catalog.now() AND NOT active.solved
+         ORDER BY active.created_at DESC OFFSET 4);
+    v_answer := arcade.facelab_random_robot(v_counts);
+    LOOP
+        v_start := arcade.facelab_random_robot(v_counts);
+        EXIT WHEN v_start IS DISTINCT FROM v_answer; -- the start robot never equals the answer
+    END LOOP;
+    INSERT INTO arcade.facelab_rounds AS fresh (session_hash, level, answer, start_robot)
+    VALUES (p_session_hash, p_level, v_answer, v_start)
+    RETURNING fresh.round_id INTO v_id;
+    new_round_id := v_id;
+    start_choice := v_start;
+    RETURN NEXT;
+END
+$$;
+
+-- POST /rounds/:id/checks. Answers only the count. Atomic per round (row lock).
+CREATE FUNCTION arcade.facelab_check(p_session_hash text, p_round_id uuid, p_check_number integer, p_robot smallint[])
+RETURNS smallint
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+DECLARE
+    v_round arcade.facelab_rounds%ROWTYPE;
+    v_counts smallint[];
+    v_parts integer;
+    v_existing jsonb;
+    v_correct smallint := 0;
+    i integer;
+BEGIN
+    SELECT * INTO v_round FROM arcade.facelab_rounds AS r WHERE r.round_id = p_round_id FOR UPDATE;
+    IF NOT FOUND OR v_round.session_hash IS DISTINCT FROM p_session_hash THEN
+        RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'round_not_found';
+    END IF;
+    IF v_round.expires_at <= pg_catalog.now() THEN
+        RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'round_expired';
+    END IF;
+    v_counts := arcade.facelab_option_counts(v_round.level);
+    v_parts := pg_catalog.array_length(v_counts, 1);
+    IF p_check_number IS NULL OR p_check_number < 1 OR p_robot IS NULL
+       OR pg_catalog.array_length(p_robot, 1) IS DISTINCT FROM v_parts THEN
+        RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'bad_request';
+    END IF;
+    FOR i IN 1 .. v_parts LOOP
+        IF p_robot[i] IS NULL OR p_robot[i] < 0 OR p_robot[i] >= v_counts[i] THEN
+            RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'bad_request';
+        END IF;
+    END LOOP;
+    -- A retry of a recorded check: exactly the same robot gets the stored answer; any other robot is a conflict.
+    SELECT entry INTO v_existing FROM pg_catalog.jsonb_array_elements(v_round.history) AS entry
+     WHERE (entry ->> 'n')::integer = p_check_number;
+    IF FOUND THEN
+        IF v_existing -> 'robot' = pg_catalog.to_jsonb(p_robot) THEN
+            RETURN (v_existing ->> 'correct')::smallint;
+        END IF;
+        RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'check_conflict';
+    END IF;
+    IF v_round.solved THEN
+        RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'round_solved';
+    END IF;
+    IF v_round.checks_used >= 60 THEN
+        RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'check_limit';
+    END IF;
+    IF p_check_number <> v_round.checks_used + 1 THEN
+        RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'out_of_order';
+    END IF;
+    IF v_round.last_check_at IS NOT NULL
+       AND v_round.last_check_at > pg_catalog.clock_timestamp() - interval '300 milliseconds' THEN
+        RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'too_fast';
+    END IF;
+    IF EXISTS (SELECT 1 FROM pg_catalog.jsonb_array_elements(v_round.history) AS entry
+                WHERE entry -> 'robot' = pg_catalog.to_jsonb(p_robot)) THEN
+        RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'repeat_robot';
+    END IF;
+    FOR i IN 1 .. v_parts LOOP
+        IF p_robot[i] = v_round.answer[i] THEN
+            v_correct := v_correct + 1;
+        END IF;
+    END LOOP;
+    UPDATE arcade.facelab_rounds AS r
+       SET checks_used = v_round.checks_used + 1,
+           last_check_at = pg_catalog.clock_timestamp(),
+           solved = (v_correct = v_parts),
+           history = v_round.history || pg_catalog.jsonb_build_array(pg_catalog.jsonb_build_object(
+               'n', p_check_number, 'robot', pg_catalog.to_jsonb(p_robot), 'correct', v_correct))
+     WHERE r.round_id = p_round_id;
+    RETURN v_correct;
+END
+$$;
+
+-- GET /rounds/:id?level=… (resume after a reload): the start robot and the checks so far, never the answer.
+CREATE FUNCTION arcade.facelab_get_round(p_session_hash text, p_round_id uuid, p_level text)
+RETURNS TABLE (start_choice smallint[], check_history jsonb)
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+DECLARE
+    v_round arcade.facelab_rounds%ROWTYPE;
+BEGIN
+    SELECT * INTO v_round FROM arcade.facelab_rounds AS r WHERE r.round_id = p_round_id;
+    IF NOT FOUND OR v_round.session_hash IS DISTINCT FROM p_session_hash OR v_round.level IS DISTINCT FROM p_level THEN
+        RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'round_not_found';
+    END IF;
+    IF v_round.expires_at <= pg_catalog.now() THEN
+        RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'round_expired';
+    END IF;
+    start_choice := v_round.start_robot;
+    SELECT COALESCE(pg_catalog.jsonb_agg(pg_catalog.jsonb_build_object('robot', entry -> 'robot', 'correct', entry -> 'correct')
+                                         ORDER BY (entry ->> 'n')::integer), '[]'::jsonb)
+      INTO check_history
+      FROM pg_catalog.jsonb_array_elements(v_round.history) AS entry;
+    RETURN NEXT;
+END
+$$;
+
+-- Deletes rounds past their expiry. Scheduling it is D19 (not needed for the local playtest).
+CREATE FUNCTION arcade.facelab_cleanup() RETURNS integer
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+DECLARE
+    v_deleted integer;
+BEGIN
+    DELETE FROM arcade.facelab_rounds AS r WHERE r.expires_at < pg_catalog.now();
+    GET DIAGNOSTICS v_deleted = ROW_COUNT;
+    RETURN v_deleted;
+END
+$$;
+
+REVOKE ALL ON ALL FUNCTIONS IN SCHEMA arcade FROM PUBLIC;
+-- Global (not per-schema) default: a per-schema REVOKE cannot remove PUBLIC's built-in EXECUTE.
+ALTER DEFAULT PRIVILEGES FOR ROLE arcade_facelab_owner REVOKE EXECUTE ON FUNCTIONS FROM PUBLIC;
+
+-- The runtime role may call the four entry points and nothing else (it exists wherever the API runs).
+DO $runtime_access$
+BEGIN
+    IF EXISTS (SELECT 1 FROM pg_catalog.pg_roles WHERE rolname = 'robotactic_app') THEN
+        GRANT USAGE ON SCHEMA arcade TO robotactic_app;
+        GRANT EXECUTE ON FUNCTION
+            arcade.facelab_create_round(text, text),
+            arcade.facelab_check(text, uuid, integer, smallint[]),
+            arcade.facelab_get_round(text, uuid, text),
+            arcade.facelab_cleanup()
+        TO robotactic_app;
+    END IF;
+END
+$runtime_access$;
+
+RESET ROLE;
+
+INSERT INTO public.schema_migrations(name) VALUES ('013_arcade_face_lab.sql');
+
 -- Migration: 013_workshop_presenters.sql
 CREATE TABLE IF NOT EXISTS workshop_presenters (
     id INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
@@ -1566,41 +1882,1852 @@ $access$;
 
 INSERT INTO public.schema_migrations(name) VALUES ('016_member_recognition.sql');
 
--- Runtime login remains disabled until reviewed and a password is set privately.
--- REVIEWED PROPOSAL ONLY. Run manually as the database administrator AFTER approval.
--- No password, data changes, administrative role grants, or automatic migration hook.
--- Existing role => fail; never silently modify an existing identity.
+-- Migration: 017_arcade_facelab_five_levels.sql
+-- Face Lab: Master and Legend, the two levels after Expert (COMPETITIVE-LEAGUE-DESIGN.md C74; DECISION-LOG D29).
+-- Master is 5 parts × 6 options and Legend 5 parts × 7 options, as FACELAB_LEVELS in the game and
+-- backend/config/faceLab.js. Trainee, Engineer and Expert are unchanged.
+-- A forward migration rather than an edit of 013, so a database that already ran 013 also gets the levels.
+-- Requires migration 013 (and therefore the owner role from database/createArcadeFaceLabOwner.sql, D20).
+DO $require_013$
+BEGIN
+    -- Catalog lookups, not to_regclass: the administrator applying this need not have USAGE on the owner's schema (Neon).
+    IF NOT EXISTS (SELECT 1 FROM pg_catalog.pg_roles WHERE rolname = 'arcade_facelab_owner')
+       OR NOT EXISTS (SELECT 1 FROM pg_catalog.pg_class AS c JOIN pg_catalog.pg_namespace AS n ON n.oid = c.relnamespace WHERE n.nspname = 'arcade' AND c.relname = 'facelab_rounds') THEN
+        RAISE EXCEPTION 'Run migration 013 (and database/createArcadeFaceLabOwner.sql, D20) before migration 017.';
+    END IF;
+    IF NOT EXISTS (SELECT 1 FROM pg_catalog.pg_constraint
+                    WHERE conrelid = (SELECT c.oid FROM pg_catalog.pg_class AS c JOIN pg_catalog.pg_namespace AS n ON n.oid = c.relnamespace
+                                      WHERE n.nspname = 'arcade' AND c.relname = 'facelab_rounds') AND conname = 'facelab_rounds_level_check') THEN
+        RAISE EXCEPTION 'Migration 017 expected the level check facelab_rounds_level_check from migration 013.';
+    END IF;
+END
+$require_013$;
+
+SET LOCAL ROLE arcade_facelab_owner;
+
+-- Options per part, in part order. CREATE OR REPLACE keeps the function's owner and grants.
+CREATE OR REPLACE FUNCTION arcade.facelab_option_counts(p_level text) RETURNS smallint[]
+LANGUAGE sql IMMUTABLE SET search_path = pg_catalog, pg_temp AS $$
+    SELECT CASE p_level
+        WHEN 'trainee' THEN ARRAY[3, 3, 3]::smallint[]
+        WHEN 'engineer' THEN ARRAY[4, 4, 4, 4]::smallint[]
+        WHEN 'expert' THEN ARRAY[5, 5, 5, 5, 5]::smallint[]
+        WHEN 'master' THEN ARRAY[6, 6, 6, 6, 6]::smallint[]
+        WHEN 'legend' THEN ARRAY[7, 7, 7, 7, 7]::smallint[]
+    END
+$$;
+
+ALTER TABLE arcade.facelab_rounds DROP CONSTRAINT facelab_rounds_level_check;
+ALTER TABLE arcade.facelab_rounds ADD CONSTRAINT facelab_rounds_level_check
+    CHECK (level IN ('trainee', 'engineer', 'expert', 'master', 'legend'));
+
+RESET ROLE;
+
+INSERT INTO public.schema_migrations(name) VALUES ('017_arcade_facelab_five_levels.sql');
+
+-- Owner role: createArcadeRoundOwner.sql
+-- Run manually as the database administrator BEFORE migration 018, and only on a database where
+-- that step has been approved (approved so far: local databases; production needs its own approval,
+-- RELEASE-PLAN.md decision 16).
+-- Creates the non-login owner of the competitive round storage and the `arcade_round` schema it owns.
+-- Separate from arcade_facelab_owner, so a fault in one feature cannot reach the other's data.
+-- No password, no data, no runtime grants. An existing role or schema makes the script fail.
 
 SET LOCAL lock_timeout = '5s';
 SET LOCAL statement_timeout = '30s';
 
-CREATE ROLE robotactic_app
+CREATE ROLE arcade_round_owner
     NOLOGIN
     NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS NOINHERIT
     PASSWORD NULL;
 
-ALTER ROLE robotactic_app SET search_path = public, pg_temp;
-
--- PostgreSQL 16+ gives a CREATEROLE creator ADMIN on its new role, but no SET
--- permission by default. Let that administrator verify the new role using SET
--- ROLE. Direction is runtime -> administrator, NEVER administrator -> runtime.
--- The application receives no membership in the administrator or neon_superuser.
+-- PostgreSQL 16+ gives a CREATEROLE creator ADMIN on its new role, but no SET permission by default.
+-- Let that administrator act as the owner when it applies migrations and operator functions
+-- (SET ROLE), without inheriting the owner's rights. Direction is administrator -> owner, never the reverse.
 DO $creator_access$
 BEGIN
     IF current_setting('server_version_num')::integer >= 160000
        AND NOT (SELECT rolsuper FROM pg_roles WHERE rolname = current_user) THEN
-        EXECUTE format('GRANT robotactic_app TO %I WITH SET TRUE', current_user);
-        EXECUTE format('GRANT robotactic_app TO %I WITH INHERIT FALSE', current_user);
+        EXECUTE format('GRANT arcade_round_owner TO %I WITH SET TRUE', current_user);
+        EXECUTE format('GRANT arcade_round_owner TO %I WITH INHERIT FALSE', current_user);
     END IF;
 END
 $creator_access$;
 
--- Keep NOLOGIN while grants and effective permissions are reviewed.
--- Then, in psql over verified TLS, use these interactively AFTER approval:
---   SET password_encryption = 'scram-sha-256';
---   \password robotactic_app
---   ALTER ROLE robotactic_app LOGIN;
--- Never put the password in a SQL statement, connection CLI argument, or Git.
+CREATE SCHEMA arcade_round AUTHORIZATION arcade_round_owner;
+-- As the owner: a non-superuser administrator (Neon) may not revoke on a schema it does not own.
+SET LOCAL ROLE arcade_round_owner;
+REVOKE ALL ON SCHEMA arcade_round FROM PUBLIC;
+RESET ROLE;
+
+-- Migration: 018_arcade_round_storage.sql
+-- Competitive round storage (RELEASE-PLAN.md stage A; STAGE-3-TECHNICAL-DESIGN.md revision 4, §3).
+-- A round's rules run in the API (the games' own modules); the database stores what the API computed and
+-- guards ownership, order (compare-and-set on the action number), expiry and size. The round's state is
+-- stored encrypted: the database never holds a round key or readable hidden content.
+-- The application (robotactic_app) can only EXECUTE the four functions granted at the end; it has no
+-- table privileges. Requires the owner role and schema from database/createArcadeRoundOwner.sql.
+-- This migration knows nothing about Circuit boards; the board pool is a later migration.
+DO $require_owner$
+BEGIN
+    IF NOT EXISTS (SELECT 1 FROM pg_catalog.pg_roles WHERE rolname = 'arcade_round_owner')
+       OR NOT EXISTS (SELECT 1 FROM pg_catalog.pg_namespace WHERE nspname = 'arcade_round') THEN
+        RAISE EXCEPTION 'Run database/createArcadeRoundOwner.sql before migration 018.';
+    END IF;
+END
+$require_owner$;
+
+-- Everything below is created as, and owned by, the non-login owner role.
+SET LOCAL ROLE arcade_round_owner;
+
+-- Operating values. No row is inserted here: each value is set by an operator (set_limit), and a
+-- function that needs a missing value answers 'not_configured'.
+CREATE TABLE arcade_round.limits (
+    name text PRIMARY KEY CHECK (name ~ '^[a-z][a-z_]{2,39}$'),
+    value bigint NOT NULL CHECK (value >= 0)
+);
+
+-- Counters. 'stored_rounds' is the number of rows in arcade_round.rounds.
+CREATE TABLE arcade_round.usage (
+    name text PRIMARY KEY CHECK (pg_catalog.char_length(name) BETWEEN 1 AND 60),
+    value bigint NOT NULL CHECK (value >= 0)
+);
+INSERT INTO arcade_round.usage (name, value) VALUES ('stored_rounds', 0);
+
+CREATE TABLE arcade_round.rounds (
+    round_id uuid PRIMARY KEY,
+    owner_hash text NOT NULL CHECK (owner_hash ~ '^[0-9a-f]{64}$'),
+    game text NOT NULL CHECK (game IN ('robo-factory', 'robo-pairs', 'face-lab', 'circuit-rush', 'robo-recall', 'robo-snake')),
+    level text NOT NULL CHECK (level IN ('trainee', 'engineer', 'expert', 'master', 'legend')),
+    key_version smallint NOT NULL CHECK (key_version BETWEEN 1 AND 32767),
+    n integer NOT NULL DEFAULT 0 CHECK (n BETWEEN 0 AND 20000),
+    log_hash bytea NOT NULL CHECK (pg_catalog.octet_length(log_hash) = 32),
+    state_enc bytea NOT NULL CHECK (pg_catalog.octet_length(state_enc) BETWEEN 29 AND 16384),
+    done boolean NOT NULL DEFAULT false,
+    result jsonb CHECK (result IS NULL OR (pg_catalog.jsonb_typeof(result) = 'object' AND pg_catalog.octet_length(result::text) <= 2048)),
+    created_at timestamptz NOT NULL DEFAULT pg_catalog.now(),
+    updated_at timestamptz NOT NULL DEFAULT pg_catalog.now(),
+    expires_at timestamptz NOT NULL,
+    CHECK (done = (result IS NOT NULL))
+);
+CREATE INDEX rounds_owner_idx ON arcade_round.rounds (owner_hash, created_at);
+CREATE INDEX rounds_expiry_idx ON arcade_round.rounds (expires_at);
+
+-- The action log, one row per batch (500 is the outer bound; limits('batch_actions_max') applies inside it).
+CREATE TABLE arcade_round.batches (
+    round_id uuid NOT NULL REFERENCES arcade_round.rounds ON DELETE CASCADE,
+    first_n integer NOT NULL,
+    last_n integer NOT NULL,
+    actions jsonb NOT NULL,
+    received_at timestamptz NOT NULL DEFAULT pg_catalog.clock_timestamp(),
+    PRIMARY KEY (round_id, first_n),
+    CHECK (first_n >= 1 AND last_n >= first_n AND last_n - first_n < 500)
+);
+
+-- The reveal log: which content items went out, after which action, when. Item names only, never values.
+CREATE TABLE arcade_round.reveals (
+    round_id uuid NOT NULL REFERENCES arcade_round.rounds ON DELETE CASCADE,
+    after_n integer NOT NULL CHECK (after_n >= 0),
+    items text[] NOT NULL,
+    revealed_at timestamptz NOT NULL DEFAULT pg_catalog.clock_timestamp(),
+    PRIMARY KEY (round_id, after_n)
+);
+
+ALTER TABLE arcade_round.limits ENABLE ROW LEVEL SECURITY;  -- no policies: only the owner's functions reach rows
+ALTER TABLE arcade_round.usage ENABLE ROW LEVEL SECURITY;
+ALTER TABLE arcade_round.rounds ENABLE ROW LEVEL SECURITY;
+ALTER TABLE arcade_round.batches ENABLE ROW LEVEL SECURITY;
+ALTER TABLE arcade_round.reveals ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON ALL TABLES IN SCHEMA arcade_round FROM PUBLIC;
+
+-- ── Internal helpers (never granted) ────────────────────────────────────────────────────────────
+
+-- A fixed-code error, as Face Lab raises them: SQLSTATE P0001 with the code as the message.
+CREATE FUNCTION arcade_round.fail(p_code text) RETURNS void
+LANGUAGE plpgsql VOLATILE SET search_path = pg_catalog, pg_temp AS $$
+BEGIN
+    RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = p_code;
+END
+$$;
+
+-- An operating value, share-locked until the transaction ends (so it cannot change under the caller),
+-- or 'not_configured' when no operator has set it.
+CREATE FUNCTION arcade_round.require_limit(p_name text) RETURNS bigint
+LANGUAGE plpgsql VOLATILE SET search_path = pg_catalog, pg_temp AS $$
+DECLARE
+    v_value bigint;
+BEGIN
+    SELECT l.value INTO v_value FROM arcade_round.limits AS l WHERE l.name = p_name FOR SHARE;
+    IF NOT FOUND THEN
+        PERFORM arcade_round.fail('not_configured');
+    END IF;
+    RETURN v_value;
+END
+$$;
+
+-- Reveal item names: at most 32, each like 'orbSeeds:7' or 'orders:4', no duplicates.
+CREATE FUNCTION arcade_round.reveals_ok(p_items text[]) RETURNS boolean
+LANGUAGE sql IMMUTABLE SET search_path = pg_catalog, pg_temp AS $$
+    SELECT p_items IS NOT NULL
+       AND pg_catalog.array_ndims(p_items) IS NOT DISTINCT FROM (CASE WHEN pg_catalog.cardinality(p_items) = 0 THEN NULL ELSE 1 END)
+       AND pg_catalog.cardinality(p_items) <= 32
+       AND NOT EXISTS (SELECT 1 FROM pg_catalog.unnest(p_items) AS item
+                        WHERE item IS NULL OR pg_catalog.char_length(item) > 32 OR item !~ '^(orbSeeds|orders):[0-9]{1,5}$')
+       AND (SELECT pg_catalog.count(DISTINCT item) FROM pg_catalog.unnest(p_items) AS item) = pg_catalog.cardinality(p_items)
+$$;
+
+CREATE FUNCTION arcade_round.round_args_ok(p_owner text, p_round uuid) RETURNS boolean
+LANGUAGE sql IMMUTABLE SET search_path = pg_catalog, pg_temp AS $$
+    SELECT p_owner IS NOT NULL AND p_owner ~ '^[0-9a-f]{64}$'
+       AND p_round IS NOT NULL AND p_round::text ~ '^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$'
+$$;
+
+-- ── Runtime functions ───────────────────────────────────────────────────────────────────────────
+-- Lock order in every function: owner advisory lock, limits rows (by name), rounds rows, usage rows.
+
+-- Opens a round. One transaction: the owner's cap (the oldest live rounds beyond it are ended), the
+-- insert and the stored-rounds ceiling. → the round's expiry.
+CREATE FUNCTION arcade_round.open_round(p_owner text, p_round uuid, p_game text, p_level text,
+    p_key_version smallint, p_state bytea, p_log_hash bytea, p_reveals text[])
+RETURNS timestamptz
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, pg_temp SET lock_timeout = '2s' AS $$
+DECLARE
+    v_cap bigint;
+    v_lifetime bigint;
+    v_ceiling bigint;
+    v_expires timestamptz;
+BEGIN
+    IF NOT arcade_round.round_args_ok(p_owner, p_round)
+       OR p_game IS NULL OR p_game NOT IN ('robo-factory', 'robo-pairs', 'face-lab', 'circuit-rush', 'robo-recall', 'robo-snake')
+       OR p_level IS NULL OR p_level NOT IN ('trainee', 'engineer', 'expert', 'master', 'legend')
+       OR p_key_version IS NULL OR p_key_version < 1
+       OR p_state IS NULL OR pg_catalog.octet_length(p_state) NOT BETWEEN 29 AND 16384
+       OR p_log_hash IS NULL OR pg_catalog.octet_length(p_log_hash) <> 32
+       OR NOT arcade_round.reveals_ok(p_reveals) THEN
+        PERFORM arcade_round.fail('bad_request');
+    END IF;
+
+    PERFORM pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended('arcade_round.owner:' || p_owner, 0));
+
+    v_cap := arcade_round.require_limit('owner_live_rounds_max');
+    v_lifetime := arcade_round.require_limit('round_lifetime_seconds');
+    v_ceiling := arcade_round.require_limit('stored_rounds_max');
+    IF v_cap < 1 OR v_lifetime < 1 THEN
+        PERFORM arcade_round.fail('not_configured');
+    END IF;
+
+    -- Keep the newest (cap − 1) live rounds; the new one makes the cap.
+    UPDATE arcade_round.rounds AS r SET expires_at = pg_catalog.now(), updated_at = pg_catalog.now()
+     WHERE r.round_id IN (
+        SELECT live.round_id FROM arcade_round.rounds AS live
+         WHERE live.owner_hash = p_owner AND live.expires_at > pg_catalog.now() AND NOT live.done
+         ORDER BY live.created_at DESC, live.round_id DESC OFFSET (v_cap - 1));
+
+    v_expires := pg_catalog.now() + pg_catalog.make_interval(secs => v_lifetime);
+    BEGIN
+        INSERT INTO arcade_round.rounds (round_id, owner_hash, game, level, key_version, n, log_hash, state_enc, expires_at)
+        VALUES (p_round, p_owner, p_game, p_level, p_key_version, 0, p_log_hash, p_state, v_expires);
+    EXCEPTION WHEN unique_violation THEN
+        PERFORM arcade_round.fail('bad_request');
+    END;
+    IF pg_catalog.cardinality(p_reveals) > 0 THEN
+        INSERT INTO arcade_round.reveals (round_id, after_n, items) VALUES (p_round, 0, p_reveals);
+    END IF;
+
+    -- The ceiling, last. A waiting caller re-checks the committed value, so the store never passes it.
+    UPDATE arcade_round.usage AS u SET value = u.value + 1 WHERE u.name = 'stored_rounds' AND u.value < v_ceiling;
+    IF NOT FOUND THEN
+        PERFORM 1 FROM arcade_round.usage AS u WHERE u.name = 'stored_rounds';
+        IF NOT FOUND THEN
+            PERFORM arcade_round.fail('counter_missing');
+        END IF;
+        PERFORM arcade_round.fail('storage_full');
+    END IF;
+    RETURN v_expires;
+EXCEPTION
+    WHEN lock_not_available OR deadlock_detected OR serialization_failure THEN
+        RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'storage_busy';
+END
+$$;
+
+-- The owner's live round, as stored (the state is ciphertext). Another owner's round is 'round_not_found'.
+CREATE FUNCTION arcade_round.load_round(p_owner text, p_round uuid)
+RETURNS TABLE (game text, level text, n integer, key_version smallint, log_hash bytea, state_enc bytea,
+               done boolean, result jsonb, expires_at timestamptz)
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+DECLARE
+    v_round arcade_round.rounds%ROWTYPE;
+BEGIN
+    IF NOT arcade_round.round_args_ok(p_owner, p_round) THEN
+        PERFORM arcade_round.fail('bad_request');
+    END IF;
+    SELECT * INTO v_round FROM arcade_round.rounds AS r WHERE r.round_id = p_round;
+    IF NOT FOUND OR v_round.owner_hash IS DISTINCT FROM p_owner THEN
+        PERFORM arcade_round.fail('round_not_found');
+    END IF;
+    IF v_round.expires_at <= pg_catalog.clock_timestamp() THEN
+        PERFORM arcade_round.fail('round_expired');
+    END IF;
+    game := v_round.game; level := v_round.level; n := v_round.n; key_version := v_round.key_version;
+    log_hash := v_round.log_hash; state_enc := v_round.state_enc; done := v_round.done; result := v_round.result;
+    expires_at := v_round.expires_at;
+    RETURN NEXT;
+END
+$$;
+
+-- Writes the next state, only if the round is still at p_expected_n (compare-and-set), with the batch's
+-- actions and the names of the content it revealed. → the new action number.
+CREATE FUNCTION arcade_round.commit_batch(p_owner text, p_round uuid, p_expected_n integer, p_state bytea,
+    p_log_hash bytea, p_actions jsonb, p_reveals text[], p_done boolean, p_result jsonb)
+RETURNS integer
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, pg_temp SET lock_timeout = '2s' AS $$
+DECLARE
+    v_max_actions bigint;
+    v_max_bytes bigint;
+    v_count integer;
+    v_new_n integer;
+    v_round arcade_round.rounds%ROWTYPE;
+BEGIN
+    IF NOT arcade_round.round_args_ok(p_owner, p_round)
+       OR p_expected_n IS NULL OR p_expected_n < 0
+       OR p_state IS NULL OR pg_catalog.octet_length(p_state) NOT BETWEEN 29 AND 16384
+       OR p_log_hash IS NULL OR pg_catalog.octet_length(p_log_hash) <> 32
+       OR p_actions IS NULL OR pg_catalog.jsonb_typeof(p_actions) <> 'array'
+       OR NOT arcade_round.reveals_ok(p_reveals)
+       OR p_done IS NULL OR p_done <> (p_result IS NOT NULL)
+       OR (p_result IS NOT NULL AND (pg_catalog.jsonb_typeof(p_result) <> 'object' OR pg_catalog.octet_length(p_result::text) > 2048)) THEN
+        PERFORM arcade_round.fail('bad_request');
+    END IF;
+
+    -- Read without a lock: this is the busiest call, and a changed batch limit may apply from the next call.
+    SELECT l.value INTO v_max_actions FROM arcade_round.limits AS l WHERE l.name = 'batch_actions_max';
+    SELECT l.value INTO v_max_bytes FROM arcade_round.limits AS l WHERE l.name = 'batch_bytes_max';
+    IF v_max_actions IS NULL OR v_max_bytes IS NULL THEN
+        PERFORM arcade_round.fail('not_configured');
+    END IF;
+
+    v_count := pg_catalog.jsonb_array_length(p_actions);
+    IF v_count < 1 OR v_count > LEAST(v_max_actions, 500) OR pg_catalog.octet_length(p_actions::text) > v_max_bytes
+       OR p_expected_n + v_count > 20000
+       OR EXISTS (
+            SELECT 1 FROM pg_catalog.jsonb_array_elements(p_actions) WITH ORDINALITY AS a(item, ord)
+             WHERE pg_catalog.jsonb_typeof(a.item) <> 'object'
+                OR pg_catalog.jsonb_typeof(a.item -> 'n') IS DISTINCT FROM 'number'
+                OR (a.item ->> 'n') IS DISTINCT FROM (p_expected_n + a.ord)::text
+                OR pg_catalog.jsonb_typeof(a.item -> 'type') IS DISTINCT FROM 'string'
+                OR pg_catalog.char_length(a.item ->> 'type') NOT BETWEEN 1 AND 16) THEN
+        PERFORM arcade_round.fail('bad_request');
+    END IF;
+    v_new_n := p_expected_n + v_count;
+
+    UPDATE arcade_round.rounds AS r
+       SET n = v_new_n, state_enc = p_state, log_hash = p_log_hash, done = p_done, result = p_result,
+           updated_at = pg_catalog.now()
+     WHERE r.round_id = p_round AND r.owner_hash = p_owner AND r.n = p_expected_n
+       AND NOT r.done AND r.expires_at > pg_catalog.clock_timestamp();
+    IF NOT FOUND THEN
+        SELECT * INTO v_round FROM arcade_round.rounds AS r WHERE r.round_id = p_round;
+        IF NOT FOUND OR v_round.owner_hash IS DISTINCT FROM p_owner THEN
+            PERFORM arcade_round.fail('round_not_found');
+        ELSIF v_round.expires_at <= pg_catalog.clock_timestamp() THEN
+            PERFORM arcade_round.fail('round_expired');
+        ELSIF v_round.done THEN
+            PERFORM arcade_round.fail('round_complete');
+        END IF;
+        PERFORM arcade_round.fail('out_of_order');
+    END IF;
+
+    INSERT INTO arcade_round.batches (round_id, first_n, last_n, actions) VALUES (p_round, p_expected_n + 1, v_new_n, p_actions);
+    IF pg_catalog.cardinality(p_reveals) > 0 THEN
+        INSERT INTO arcade_round.reveals (round_id, after_n, items) VALUES (p_round, v_new_n, p_reveals);
+    END IF;
+    RETURN v_new_n;
+EXCEPTION
+    WHEN lock_not_available OR deadlock_detected OR serialization_failure THEN
+        RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'storage_busy';
+END
+$$;
+
+-- Deletes rounds past expiry + retention, at most p_limit, and lowers the stored-rounds counter.
+-- No advisory lock; busy rows are skipped. → how many were deleted, and whether the counter had drifted.
+CREATE FUNCTION arcade_round.cleanup_rounds(p_limit integer)
+RETURNS TABLE (deleted integer, drift boolean)
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, pg_temp SET lock_timeout = '2s' AS $$
+DECLARE
+    v_retention bigint;
+    v_deleted integer;
+    v_counter bigint;
+BEGIN
+    IF p_limit IS NULL OR p_limit NOT BETWEEN 1 AND 1000 THEN
+        PERFORM arcade_round.fail('bad_request');
+    END IF;
+    v_retention := arcade_round.require_limit('retention_seconds');
+
+    WITH victims AS (
+        SELECT r.round_id FROM arcade_round.rounds AS r
+         WHERE r.expires_at < pg_catalog.now() - pg_catalog.make_interval(secs => v_retention)
+         ORDER BY r.expires_at LIMIT p_limit FOR UPDATE SKIP LOCKED)
+    DELETE FROM arcade_round.rounds AS r USING victims WHERE r.round_id = victims.round_id;
+    GET DIAGNOSTICS v_deleted = ROW_COUNT;
+
+    drift := false;
+    IF v_deleted > 0 THEN
+        SELECT u.value INTO v_counter FROM arcade_round.usage AS u WHERE u.name = 'stored_rounds' FOR UPDATE;
+        IF NOT FOUND THEN
+            drift := true;
+        ELSE
+            drift := v_counter < v_deleted;  -- never below zero: the counter was wrong, say so
+            UPDATE arcade_round.usage AS u SET value = GREATEST(v_counter - v_deleted, 0) WHERE u.name = 'stored_rounds';
+        END IF;
+        IF drift THEN
+            INSERT INTO arcade_round.usage (name, value) VALUES ('stored_rounds_drift', 1)
+            ON CONFLICT (name) DO UPDATE SET value = 1;
+        END IF;
+    END IF;
+    deleted := v_deleted;
+    RETURN NEXT;
+EXCEPTION
+    WHEN lock_not_available OR deadlock_detected OR serialization_failure THEN
+        RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'storage_busy';
+END
+$$;
+
+-- ── Operator functions (no grant: an administrator runs them after SET ROLE arcade_round_owner) ──
+
+-- Sets an operating value; NULL removes it (the functions that need it then answer 'not_configured').
+CREATE FUNCTION arcade_round.set_limit(p_name text, p_value bigint) RETURNS void
+LANGUAGE plpgsql VOLATILE SET search_path = pg_catalog, pg_temp AS $$
+BEGIN
+    IF p_name IS NULL OR p_name !~ '^[a-z][a-z_]{2,39}$' OR p_value < 0 THEN
+        PERFORM arcade_round.fail('bad_request');
+    END IF;
+    IF p_value IS NULL THEN
+        DELETE FROM arcade_round.limits AS l WHERE l.name = p_name;
+    ELSE
+        INSERT INTO arcade_round.limits (name, value) VALUES (p_name, p_value)
+        ON CONFLICT (name) DO UPDATE SET value = EXCLUDED.value;
+    END IF;
+END
+$$;
+
+-- The stored-rounds counter beside the real number of rows, without changing anything.
+CREATE FUNCTION arcade_round.usage_report()
+RETURNS TABLE (counter bigint, actual bigint, drift_flag boolean)
+LANGUAGE sql STABLE SET search_path = pg_catalog, pg_temp AS $$
+    SELECT (SELECT u.value FROM arcade_round.usage AS u WHERE u.name = 'stored_rounds'),
+           (SELECT pg_catalog.count(*) FROM arcade_round.rounds),
+           EXISTS (SELECT 1 FROM arcade_round.usage AS u WHERE u.name = 'stored_rounds_drift' AND u.value > 0)
+$$;
+
+-- Sets the stored-rounds counter from a count of the table (after direct edits or a restore). → the count.
+CREATE FUNCTION arcade_round.recount_usage() RETURNS bigint
+LANGUAGE plpgsql VOLATILE SET search_path = pg_catalog, pg_temp AS $$
+DECLARE
+    v_actual bigint;
+BEGIN
+    LOCK TABLE arcade_round.rounds IN SHARE MODE;  -- no open or cleanup can change the count meanwhile
+    SELECT pg_catalog.count(*) INTO v_actual FROM arcade_round.rounds;
+    INSERT INTO arcade_round.usage (name, value) VALUES ('stored_rounds', v_actual)
+    ON CONFLICT (name) DO UPDATE SET value = EXCLUDED.value;
+    DELETE FROM arcade_round.usage AS u WHERE u.name = 'stored_rounds_drift';
+    RETURN v_actual;
+END
+$$;
+
+REVOKE ALL ON ALL FUNCTIONS IN SCHEMA arcade_round FROM PUBLIC;
+-- Global (not per-schema) default: a per-schema REVOKE cannot remove PUBLIC's built-in EXECUTE.
+ALTER DEFAULT PRIVILEGES FOR ROLE arcade_round_owner REVOKE EXECUTE ON FUNCTIONS FROM PUBLIC;
+
+-- The runtime role may call the four entry points and nothing else (it exists wherever the API runs).
+DO $runtime_access$
+BEGIN
+    IF EXISTS (SELECT 1 FROM pg_catalog.pg_roles WHERE rolname = 'robotactic_app') THEN
+        GRANT USAGE ON SCHEMA arcade_round TO robotactic_app;
+        GRANT EXECUTE ON FUNCTION
+            arcade_round.open_round(text, uuid, text, text, smallint, bytea, bytea, text[]),
+            arcade_round.load_round(text, uuid),
+            arcade_round.commit_batch(text, uuid, integer, bytea, bytea, jsonb, text[], boolean, jsonb),
+            arcade_round.cleanup_rounds(integer)
+        TO robotactic_app;
+    END IF;
+END
+$runtime_access$;
+
+RESET ROLE;
+
+INSERT INTO public.schema_migrations(name) VALUES ('018_arcade_round_storage.sql');
+
+-- Migration: 019_arcade_circuit_board_pool.sql
+-- Circuit Rush board pool for Master and Legend (RELEASE-PLAN.md stage B and decision 2;
+-- STAGE-3-TECHNICAL-DESIGN.md §5, with the symmetric pool key of decision 2).
+-- Boards are generated offline, validated, and encrypted with the pool key before they reach the
+-- database; the database stores ciphertext only and never sees a board or the key. Each board is
+-- played by one round at most (single use). Requires migration 018.
+DO $require_018$
+BEGIN
+    -- Catalog lookups, not to_regclass: the administrator applying this need not have USAGE on the owner's schema (Neon).
+    IF NOT EXISTS (SELECT 1 FROM pg_catalog.pg_roles WHERE rolname = 'arcade_round_owner')
+       OR NOT EXISTS (SELECT 1 FROM pg_catalog.pg_class AS c JOIN pg_catalog.pg_namespace AS n ON n.oid = c.relnamespace WHERE n.nspname = 'arcade_round' AND c.relname = 'rounds') THEN
+        RAISE EXCEPTION 'Run database/createArcadeRoundOwner.sql and migration 018 before migration 019.';
+    END IF;
+END
+$require_018$;
+
+SET LOCAL ROLE arcade_round_owner;
+
+-- The pool keys by id and state; never key material. Only 'active' keys' boards can be reserved.
+CREATE TABLE arcade_round.pool_keys (
+    key_id text PRIMARY KEY CHECK (key_id ~ '^p[0-9]{1,4}$'),
+    status text NOT NULL CHECK (status IN ('pending', 'active', 'retired')),
+    retired_reason text CHECK (retired_reason IN ('rotated', 'compromised', 'lost')),
+    registered_at timestamptz NOT NULL DEFAULT pg_catalog.now(),
+    activated_at timestamptz,
+    retired_at timestamptz,
+    CHECK ((status = 'retired') = (retired_reason IS NOT NULL))
+);
+
+-- One row per imported file: a file can be imported once.
+CREATE TABLE arcade_round.pool_batches (
+    batch_id text PRIMARY KEY CHECK (batch_id ~ '^[a-z0-9-]{1,40}$'),
+    key_id text NOT NULL REFERENCES arcade_round.pool_keys,
+    record_count integer NOT NULL CHECK (record_count BETWEEN 1 AND 500),
+    imported_at timestamptz NOT NULL DEFAULT pg_catalog.now()
+);
+
+CREATE TABLE arcade_round.circuit_boards (
+    board_id uuid PRIMARY KEY DEFAULT pg_catalog.gen_random_uuid(),
+    level text NOT NULL CHECK (level IN ('master', 'legend')),
+    pick_key bigint NOT NULL CHECK (pick_key BETWEEN 0 AND 4294967295),
+    batch_id text NOT NULL REFERENCES arcade_round.pool_batches,
+    key_id text NOT NULL REFERENCES arcade_round.pool_keys,
+    dedup_tag bytea NOT NULL CHECK (pg_catalog.octet_length(dedup_tag) = 32),
+    iv bytea NOT NULL CHECK (pg_catalog.octet_length(iv) = 12),
+    ct bytea NOT NULL CHECK (pg_catalog.octet_length(ct) BETWEEN 216 AND 4112),
+    imported_at timestamptz NOT NULL DEFAULT pg_catalog.now(),
+    reserved_round uuid UNIQUE,
+    reserved_owner text CHECK (reserved_owner ~ '^[0-9a-f]{64}$'),
+    reserved_at timestamptz,
+    opened_at timestamptz,
+    quarantined_at timestamptz,
+    quarantined_round uuid,
+    quarantine_reason text CHECK (quarantine_reason IN ('decrypt', 'format', 'rules', 'key')),
+    retired_at timestamptz,
+    retired_reason text CHECK (pg_catalog.char_length(retired_reason) <= 40),
+    UNIQUE (key_id, dedup_tag),
+    CHECK ((reserved_round IS NULL) = (reserved_owner IS NULL) AND (reserved_round IS NULL) = (reserved_at IS NULL)),
+    CHECK (opened_at IS NULL OR reserved_round IS NOT NULL),
+    CHECK ((quarantined_at IS NULL) = (quarantine_reason IS NULL))
+);
+CREATE INDEX circuit_boards_pick_idx ON arcade_round.circuit_boards (level, pick_key, board_id)
+    WHERE reserved_round IS NULL AND retired_at IS NULL AND quarantined_at IS NULL;
+CREATE INDEX circuit_boards_owner_idx ON arcade_round.circuit_boards (reserved_owner)
+    WHERE reserved_round IS NOT NULL AND opened_at IS NULL;
+CREATE INDEX circuit_boards_reserved_idx ON arcade_round.circuit_boards (level, reserved_at)
+    WHERE reserved_round IS NOT NULL;
+
+-- A round may carry the board it was opened with; a board belongs to one round at most.
+ALTER TABLE arcade_round.rounds ADD COLUMN board_id uuid;
+ALTER TABLE arcade_round.rounds ADD CONSTRAINT rounds_board_fk
+    FOREIGN KEY (board_id) REFERENCES arcade_round.circuit_boards (board_id) ON DELETE RESTRICT;
+CREATE UNIQUE INDEX rounds_board_once ON arcade_round.rounds (board_id) WHERE board_id IS NOT NULL;
+
+ALTER TABLE arcade_round.pool_keys ENABLE ROW LEVEL SECURITY;
+ALTER TABLE arcade_round.pool_batches ENABLE ROW LEVEL SECURITY;
+ALTER TABLE arcade_round.circuit_boards ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON arcade_round.pool_keys, arcade_round.pool_batches, arcade_round.circuit_boards FROM PUBLIC;
+
+-- ── Internal helpers (never granted) ────────────────────────────────────────────────────────────
+
+-- The competition's day for daily pool limits: the calendar day in Riyadh (UTC+3, no daylight saving).
+CREATE FUNCTION arcade_round.pool_day(p_at timestamptz) RETURNS date
+LANGUAGE sql STABLE SET search_path = pg_catalog, pg_temp AS $$
+    SELECT (p_at AT TIME ZONE 'Asia/Riyadh')::date
+$$;
+
+-- Level advisory locks. Callers that need both take 'legend' first, then 'master' (lock rank 2).
+CREATE FUNCTION arcade_round.lock_level(p_level text) RETURNS void
+LANGUAGE sql VOLATILE SET search_path = pg_catalog, pg_temp AS $$
+    SELECT pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended('arcade_round.pool:' || p_level, 0))
+$$;
+CREATE FUNCTION arcade_round.lock_both_levels() RETURNS void
+LANGUAGE plpgsql VOLATILE SET search_path = pg_catalog, pg_temp AS $$
+BEGIN
+    PERFORM arcade_round.lock_level('legend');
+    PERFORM arcade_round.lock_level('master');
+END
+$$;
+
+CREATE FUNCTION arcade_round.key_ids_ok(p_key_ids text[]) RETURNS boolean
+LANGUAGE sql IMMUTABLE SET search_path = pg_catalog, pg_temp AS $$
+    SELECT p_key_ids IS NOT NULL AND pg_catalog.cardinality(p_key_ids) BETWEEN 1 AND 4
+       AND pg_catalog.array_ndims(p_key_ids) = 1
+       AND NOT EXISTS (SELECT 1 FROM pg_catalog.unnest(p_key_ids) AS k WHERE k IS NULL OR k !~ '^p[0-9]{1,4}$')
+$$;
+
+-- ── Runtime functions ───────────────────────────────────────────────────────────────────────────
+-- Lock order: owner advisory lock, level advisory lock(s), limits rows (by name), pool_keys,
+-- circuit_boards rows, rounds rows, usage rows. No function takes a lock of a lower rank after a higher one.
+
+-- Reserves one board for a round about to be opened and returns its encrypted record.
+-- p_pick: the round's own sub-seed (the caller cannot choose a board); p_key_ids: the pool keys the
+-- caller can decrypt. The same round asking again gets the same board.
+CREATE FUNCTION arcade_round.reserve_circuit_board(p_owner text, p_round uuid, p_level text, p_pick bigint, p_key_ids text[])
+RETURNS TABLE (board_id uuid, key_id text, dedup_tag bytea, iv bytea, ct bytea, low_water boolean)
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, pg_temp SET lock_timeout = '2s' AS $$
+DECLARE
+    v_owner_max bigint;
+    v_low_water bigint;
+    v_outstanding_max bigint;
+    v_day_max bigint;
+    v_minute_max bigint;
+    v_board arcade_round.circuit_boards%ROWTYPE;
+    v_id uuid;
+    v_counter text;
+BEGIN
+    IF NOT arcade_round.round_args_ok(p_owner, p_round)
+       OR p_level IS NULL OR p_level NOT IN ('master', 'legend')
+       OR p_pick IS NULL OR p_pick NOT BETWEEN 0 AND 4294967295
+       OR NOT arcade_round.key_ids_ok(p_key_ids) THEN
+        PERFORM arcade_round.fail('bad_request');
+    END IF;
+
+    PERFORM pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended('arcade_round.owner:' || p_owner, 0));
+    PERFORM arcade_round.lock_level(p_level);
+
+    -- By name, ascending.
+    v_owner_max := arcade_round.require_limit('owner_unopened_reservations_max');
+    v_low_water := arcade_round.require_limit('pool_low_water');
+    v_outstanding_max := arcade_round.require_limit('pool_outstanding_max');
+    v_day_max := arcade_round.require_limit('pool_per_day_max');
+    v_minute_max := arcade_round.require_limit('pool_per_minute_max');
+
+    -- Retry-safe: the same round asking again gets the same board (no new count).
+    SELECT * INTO v_board FROM arcade_round.circuit_boards AS b
+     WHERE b.reserved_round = p_round AND b.reserved_owner = p_owner AND b.opened_at IS NULL
+       AND b.quarantined_at IS NULL AND b.retired_at IS NULL AND b.level = p_level;
+    IF FOUND THEN
+        board_id := v_board.board_id; key_id := v_board.key_id; dedup_tag := v_board.dedup_tag;
+        iv := v_board.iv; ct := v_board.ct; low_water := false;
+        RETURN NEXT;
+        RETURN;
+    END IF;
+
+    -- The owner's unopened reservations, across both levels (serialised by the owner lock).
+    IF (SELECT pg_catalog.count(*) FROM arcade_round.circuit_boards AS b
+         WHERE b.reserved_owner = p_owner AND b.opened_at IS NULL AND b.retired_at IS NULL) >= v_owner_max THEN
+        PERFORM arcade_round.fail('too_many_rounds');
+    END IF;
+    -- The level's ceilings (serialised by the level lock).
+    IF (SELECT pg_catalog.count(*) FROM arcade_round.circuit_boards AS b
+         WHERE b.level = p_level AND b.reserved_round IS NOT NULL AND b.opened_at IS NULL AND b.retired_at IS NULL) >= v_outstanding_max
+       OR (SELECT pg_catalog.count(*) FROM arcade_round.circuit_boards AS b
+         WHERE b.level = p_level AND b.reserved_at > pg_catalog.now() - interval '60 seconds') >= v_minute_max THEN
+        PERFORM arcade_round.fail('pool_busy');
+    END IF;
+
+    -- The first eligible board at or after the round's pick, wrapping round to the smallest.
+    SELECT b.board_id INTO v_id FROM arcade_round.circuit_boards AS b
+      JOIN arcade_round.pool_keys AS k ON k.key_id = b.key_id
+     WHERE b.level = p_level AND b.reserved_round IS NULL AND b.retired_at IS NULL AND b.quarantined_at IS NULL
+       AND k.status = 'active' AND b.key_id = ANY (p_key_ids)
+     ORDER BY (b.pick_key < p_pick), b.pick_key, b.board_id
+     LIMIT 1;
+    IF v_id IS NULL THEN
+        IF EXISTS (SELECT 1 FROM arcade_round.circuit_boards AS b JOIN arcade_round.pool_keys AS k ON k.key_id = b.key_id
+                    WHERE b.level = p_level AND b.reserved_round IS NULL AND b.retired_at IS NULL AND b.quarantined_at IS NULL
+                      AND k.status = 'active') THEN
+            PERFORM arcade_round.fail('pool_key_unavailable');
+        END IF;
+        PERFORM arcade_round.fail('pool_exhausted');
+    END IF;
+
+    UPDATE arcade_round.circuit_boards AS b
+       SET reserved_round = p_round, reserved_owner = p_owner, reserved_at = pg_catalog.now()
+     WHERE b.board_id = v_id AND b.reserved_round IS NULL
+    RETURNING * INTO v_board;
+    IF NOT FOUND THEN
+        PERFORM arcade_round.fail('pool_busy');  -- cannot happen under the level lock; kept as a guard
+    END IF;
+
+    -- The day's counter, last (Riyadh day).
+    v_counter := 'pool:' || p_level || ':' || arcade_round.pool_day(pg_catalog.now())::text;
+    INSERT INTO arcade_round.usage (name, value) VALUES (v_counter, 0) ON CONFLICT (name) DO NOTHING;
+    UPDATE arcade_round.usage AS u SET value = u.value + 1 WHERE u.name = v_counter AND u.value < v_day_max;
+    IF NOT FOUND THEN
+        PERFORM arcade_round.fail('pool_day_limit');
+    END IF;
+
+    board_id := v_board.board_id; key_id := v_board.key_id; dedup_tag := v_board.dedup_tag;
+    iv := v_board.iv; ct := v_board.ct;
+    low_water := (SELECT pg_catalog.count(*) FROM arcade_round.circuit_boards AS b
+                    JOIN arcade_round.pool_keys AS k ON k.key_id = b.key_id
+                   WHERE b.level = p_level AND b.reserved_round IS NULL AND b.retired_at IS NULL
+                     AND b.quarantined_at IS NULL AND k.status = 'active') < v_low_water;
+    RETURN NEXT;
+EXCEPTION
+    WHEN lock_not_available OR deadlock_detected OR serialization_failure THEN
+        RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'pool_busy';
+END
+$$;
+
+-- Opens the Circuit round on the board reserved for exactly this owner and round, and marks the board
+-- used. Admission (owner cap, stored-rounds ceiling) is migration 018's open_round, in the same transaction.
+CREATE FUNCTION arcade_round.open_circuit_round(p_owner text, p_round uuid, p_level text, p_key_version smallint,
+    p_state bytea, p_log_hash bytea, p_reveals text[], p_board uuid)
+RETURNS timestamptz
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, pg_temp SET lock_timeout = '2s' AS $$
+DECLARE
+    v_board arcade_round.circuit_boards%ROWTYPE;
+    v_expires timestamptz;
+BEGIN
+    IF NOT arcade_round.round_args_ok(p_owner, p_round) OR p_level IS NULL OR p_level NOT IN ('master', 'legend') OR p_board IS NULL THEN
+        PERFORM arcade_round.fail('bad_request');
+    END IF;
+
+    PERFORM pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended('arcade_round.owner:' || p_owner, 0));
+    PERFORM arcade_round.lock_level(p_level);
+    -- The limits open_round needs, share-locked here so that no lock of a lower rank follows the board row.
+    PERFORM arcade_round.require_limit('owner_live_rounds_max');
+    PERFORM arcade_round.require_limit('round_lifetime_seconds');
+    PERFORM arcade_round.require_limit('stored_rounds_max');
+
+    SELECT b.* INTO v_board FROM arcade_round.circuit_boards AS b
+      JOIN arcade_round.pool_keys AS k ON k.key_id = b.key_id
+     WHERE b.board_id = p_board AND b.level = p_level AND b.reserved_round = p_round AND b.reserved_owner = p_owner
+       AND b.opened_at IS NULL AND b.quarantined_at IS NULL AND b.retired_at IS NULL AND k.status = 'active'
+       FOR UPDATE OF b;
+    IF NOT FOUND THEN
+        PERFORM arcade_round.fail('round_not_found');  -- the caller starts again from a new reservation
+    END IF;
+
+    v_expires := arcade_round.open_round(p_owner, p_round, 'circuit-rush', p_level, p_key_version, p_state, p_log_hash, p_reveals);
+    UPDATE arcade_round.rounds AS r SET board_id = p_board WHERE r.round_id = p_round;
+    UPDATE arcade_round.circuit_boards AS b SET opened_at = pg_catalog.now() WHERE b.board_id = p_board;
+    RETURN v_expires;
+EXCEPTION
+    WHEN lock_not_available OR deadlock_detected OR serialization_failure THEN
+        RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'storage_busy';
+END
+$$;
+
+-- Sets aside the board reserved for this owner and round when its record could not be used (it could
+-- not be decrypted, or the board breaks the rules). Only that board; reversible by the operator.
+CREATE FUNCTION arcade_round.quarantine_reserved_board(p_owner text, p_round uuid, p_level text, p_board uuid, p_reason text)
+RETURNS void
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, pg_temp SET lock_timeout = '2s' AS $$
+BEGIN
+    IF NOT arcade_round.round_args_ok(p_owner, p_round) OR p_level IS NULL OR p_level NOT IN ('master', 'legend')
+       OR p_board IS NULL OR p_reason IS NULL OR p_reason NOT IN ('decrypt', 'format', 'rules', 'key') THEN
+        PERFORM arcade_round.fail('bad_request');
+    END IF;
+    PERFORM pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended('arcade_round.owner:' || p_owner, 0));
+    PERFORM arcade_round.lock_level(p_level);
+    UPDATE arcade_round.circuit_boards AS b
+       SET quarantined_at = pg_catalog.now(), quarantine_reason = p_reason, quarantined_round = p_round,
+           reserved_round = NULL, reserved_owner = NULL, reserved_at = NULL
+     WHERE b.board_id = p_board AND b.level = p_level AND b.reserved_round = p_round AND b.reserved_owner = p_owner
+       AND b.opened_at IS NULL AND b.quarantined_at IS NULL AND b.retired_at IS NULL;
+    IF NOT FOUND THEN
+        PERFORM arcade_round.fail('round_not_found');
+    END IF;
+EXCEPTION
+    WHEN lock_not_available OR deadlock_detected OR serialization_failure THEN
+        RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'pool_busy';
+END
+$$;
+
+-- Returns to the pool reservations that were never opened and are older than reservation_stale_seconds.
+-- Nothing was ever shown for such a board, so single use is kept. → how many were released.
+CREATE FUNCTION arcade_round.release_stale_reservations(p_limit integer) RETURNS integer
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, pg_temp SET lock_timeout = '2s' AS $$
+DECLARE
+    v_stale bigint;
+    v_released integer;
+BEGIN
+    IF p_limit IS NULL OR p_limit NOT BETWEEN 1 AND 1000 THEN
+        PERFORM arcade_round.fail('bad_request');
+    END IF;
+    PERFORM arcade_round.lock_both_levels();
+    v_stale := arcade_round.require_limit('reservation_stale_seconds');
+    UPDATE arcade_round.circuit_boards AS b SET reserved_round = NULL, reserved_owner = NULL, reserved_at = NULL
+     WHERE b.board_id IN (
+        SELECT s.board_id FROM arcade_round.circuit_boards AS s
+         WHERE s.reserved_round IS NOT NULL AND s.opened_at IS NULL AND s.quarantined_at IS NULL AND s.retired_at IS NULL
+           AND s.reserved_at < pg_catalog.now() - pg_catalog.make_interval(secs => v_stale)
+         ORDER BY s.reserved_at LIMIT p_limit FOR UPDATE);
+    GET DIAGNOSTICS v_released = ROW_COUNT;
+    RETURN v_released;
+EXCEPTION
+    WHEN lock_not_available OR deadlock_detected OR serialization_failure THEN
+        RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'pool_busy';
+END
+$$;
+
+-- ── Operator functions (no grant: an administrator runs them after SET ROLE arcade_round_owner) ──
+
+CREATE FUNCTION arcade_round.register_pool_key(p_key_id text) RETURNS void
+LANGUAGE plpgsql VOLATILE SET search_path = pg_catalog, pg_temp AS $$
+BEGIN
+    IF p_key_id IS NULL OR p_key_id !~ '^p[0-9]{1,4}$' THEN PERFORM arcade_round.fail('bad_request'); END IF;
+    PERFORM arcade_round.lock_both_levels();
+    INSERT INTO arcade_round.pool_keys (key_id, status) VALUES (p_key_id, 'pending');
+EXCEPTION WHEN unique_violation THEN
+    PERFORM arcade_round.fail('bad_request');
+END
+$$;
+
+CREATE FUNCTION arcade_round.activate_pool_key(p_key_id text) RETURNS void
+LANGUAGE plpgsql VOLATILE SET search_path = pg_catalog, pg_temp AS $$
+BEGIN
+    PERFORM arcade_round.lock_both_levels();
+    UPDATE arcade_round.pool_keys AS k SET status = 'active', activated_at = pg_catalog.now()
+     WHERE k.key_id = p_key_id AND k.status = 'pending';
+    IF NOT FOUND THEN PERFORM arcade_round.fail('bad_request'); END IF;
+END
+$$;
+
+-- Retires a key for good: no import, no reservation, and every board under it that was not opened
+-- (unreserved or reserved) is retired. Opened rounds keep their board in their own state.
+-- → how many boards were retired.
+CREATE FUNCTION arcade_round.retire_pool_key(p_key_id text, p_reason text) RETURNS integer
+LANGUAGE plpgsql VOLATILE SET search_path = pg_catalog, pg_temp AS $$
+DECLARE
+    v_retired integer;
+BEGIN
+    IF p_reason IS NULL OR p_reason NOT IN ('rotated', 'compromised', 'lost') THEN PERFORM arcade_round.fail('bad_request'); END IF;
+    PERFORM arcade_round.lock_both_levels();
+    UPDATE arcade_round.pool_keys AS k SET status = 'retired', retired_reason = p_reason, retired_at = pg_catalog.now()
+     WHERE k.key_id = p_key_id AND k.status <> 'retired';
+    IF NOT FOUND THEN PERFORM arcade_round.fail('bad_request'); END IF;
+    UPDATE arcade_round.circuit_boards AS b SET retired_at = pg_catalog.now(), retired_reason = 'key_' || p_reason
+     WHERE b.key_id = p_key_id AND b.opened_at IS NULL AND b.retired_at IS NULL;
+    GET DIAGNOSTICS v_retired = ROW_COUNT;
+    RETURN v_retired;
+END
+$$;
+
+-- Imports one file: { "batchId", "keyId", "records": [{ "level", "dedupTag", "iv", "ct" }] } with binary
+-- fields in base64. Only ciphertext arrives; the database checks the shape and lengths, not the content
+-- (the API decrypts and re-validates every board before use). Duplicates (same key, same tag) are skipped.
+-- → (inserted, duplicates).
+CREATE FUNCTION arcade_round.import_circuit_boards(p_batch jsonb)
+RETURNS TABLE (inserted integer, duplicates integer)
+LANGUAGE plpgsql VOLATILE SET search_path = pg_catalog, pg_temp AS $$
+DECLARE
+    v_batch text;
+    v_key text;
+    v_count integer;
+    v_inserted integer;
+BEGIN
+    IF p_batch IS NULL OR pg_catalog.jsonb_typeof(p_batch) <> 'object' OR pg_catalog.octet_length(p_batch::text) > 2097152
+       OR pg_catalog.jsonb_typeof(p_batch -> 'records') IS DISTINCT FROM 'array' THEN
+        PERFORM arcade_round.fail('bad_request');
+    END IF;
+    v_batch := p_batch ->> 'batchId';
+    v_key := p_batch ->> 'keyId';
+    v_count := pg_catalog.jsonb_array_length(p_batch -> 'records');
+    IF v_batch IS NULL OR v_batch !~ '^[a-z0-9-]{1,40}$' OR v_key IS NULL OR v_count NOT BETWEEN 1 AND 500 THEN
+        PERFORM arcade_round.fail('bad_request');
+    END IF;
+    PERFORM arcade_round.lock_both_levels();
+    IF NOT EXISTS (SELECT 1 FROM arcade_round.pool_keys AS k WHERE k.key_id = v_key AND k.status IN ('pending', 'active')) THEN
+        PERFORM arcade_round.fail('bad_request');  -- unknown or retired key
+    END IF;
+    BEGIN
+        INSERT INTO arcade_round.pool_batches (batch_id, key_id, record_count) VALUES (v_batch, v_key, v_count);
+    EXCEPTION WHEN unique_violation THEN
+        PERFORM arcade_round.fail('bad_request');  -- this file was already imported
+    END;
+    BEGIN
+        WITH incoming AS (
+            SELECT r.item ->> 'level' AS level,
+                   pg_catalog.decode(r.item ->> 'dedupTag', 'base64') AS dedup_tag,
+                   pg_catalog.decode(r.item ->> 'iv', 'base64') AS iv,
+                   pg_catalog.decode(r.item ->> 'ct', 'base64') AS ct
+              FROM pg_catalog.jsonb_array_elements(p_batch -> 'records') AS r(item))
+        INSERT INTO arcade_round.circuit_boards (level, pick_key, batch_id, key_id, dedup_tag, iv, ct)
+        SELECT i.level, pg_catalog.floor(pg_catalog.random() * 4294967296)::bigint, v_batch, v_key, i.dedup_tag, i.iv, i.ct
+          FROM incoming AS i
+        ON CONFLICT (key_id, dedup_tag) DO NOTHING;
+        GET DIAGNOSTICS v_inserted = ROW_COUNT;
+    EXCEPTION WHEN invalid_parameter_value OR check_violation OR not_null_violation OR invalid_text_representation THEN
+        PERFORM arcade_round.fail('bad_request');  -- a field is missing, not base64, or of the wrong length
+    END;
+    IF EXISTS (SELECT 1 FROM pg_catalog.jsonb_array_elements(p_batch -> 'records') AS r(item)
+                WHERE pg_catalog.jsonb_typeof(r.item) <> 'object'
+                   OR (SELECT pg_catalog.count(*) FROM pg_catalog.jsonb_object_keys(r.item)) <> 4) THEN
+        PERFORM arcade_round.fail('bad_request');  -- unknown fields
+    END IF;
+    inserted := v_inserted;
+    duplicates := v_count - v_inserted;
+    RETURN NEXT;
+END
+$$;
+
+-- A board set aside by quarantine: 'retire' it for good, or 'restore' it to the pool.
+CREATE FUNCTION arcade_round.review_quarantine(p_board uuid, p_action text) RETURNS void
+LANGUAGE plpgsql VOLATILE SET search_path = pg_catalog, pg_temp AS $$
+BEGIN
+    IF p_action IS NULL OR p_action NOT IN ('retire', 'restore') THEN PERFORM arcade_round.fail('bad_request'); END IF;
+    PERFORM arcade_round.lock_both_levels();
+    UPDATE arcade_round.circuit_boards AS b
+       SET retired_at = CASE WHEN p_action = 'retire' THEN pg_catalog.now() END,
+           retired_reason = CASE WHEN p_action = 'retire' THEN 'quarantine_' || b.quarantine_reason END,
+           quarantined_at = NULL, quarantine_reason = NULL
+     WHERE b.board_id = p_board AND b.quarantined_at IS NOT NULL AND b.retired_at IS NULL;
+    IF NOT FOUND THEN PERFORM arcade_round.fail('bad_request'); END IF;
+END
+$$;
+
+-- Counts per level and key, never boards.
+CREATE FUNCTION arcade_round.pool_status()
+RETURNS TABLE (level text, key_id text, key_status text, eligible bigint, reserved bigint, opened bigint, quarantined bigint, retired bigint)
+LANGUAGE sql STABLE SET search_path = pg_catalog, pg_temp AS $$
+    SELECT b.level, b.key_id, k.status,
+           pg_catalog.count(*) FILTER (WHERE b.reserved_round IS NULL AND b.retired_at IS NULL AND b.quarantined_at IS NULL),
+           pg_catalog.count(*) FILTER (WHERE b.reserved_round IS NOT NULL AND b.opened_at IS NULL AND b.retired_at IS NULL),
+           pg_catalog.count(*) FILTER (WHERE b.opened_at IS NOT NULL),
+           pg_catalog.count(*) FILTER (WHERE b.quarantined_at IS NOT NULL),
+           pg_catalog.count(*) FILTER (WHERE b.retired_at IS NOT NULL)
+      FROM arcade_round.circuit_boards AS b JOIN arcade_round.pool_keys AS k ON k.key_id = b.key_id
+     GROUP BY b.level, b.key_id, k.status
+     ORDER BY b.level, b.key_id
+$$;
+
+-- Removes daily pool counters of Riyadh days before p_before. → how many rows.
+CREATE FUNCTION arcade_round.prune_usage(p_before date) RETURNS integer
+LANGUAGE plpgsql VOLATILE SET search_path = pg_catalog, pg_temp AS $$
+DECLARE
+    v_deleted integer;
+BEGIN
+    IF p_before IS NULL THEN PERFORM arcade_round.fail('bad_request'); END IF;
+    DELETE FROM arcade_round.usage AS u
+     WHERE u.name ~ '^pool:(master|legend):[0-9]{4}-[0-9]{2}-[0-9]{2}$'
+       AND pg_catalog.substring(u.name, '[0-9]{4}-[0-9]{2}-[0-9]{2}$')::date < p_before;
+    GET DIAGNOSTICS v_deleted = ROW_COUNT;
+    RETURN v_deleted;
+END
+$$;
+
+REVOKE ALL ON ALL FUNCTIONS IN SCHEMA arcade_round FROM PUBLIC;
+
+-- The runtime role gains four entry points (migration 018 granted the other four).
+DO $runtime_access$
+BEGIN
+    IF EXISTS (SELECT 1 FROM pg_catalog.pg_roles WHERE rolname = 'robotactic_app') THEN
+        GRANT EXECUTE ON FUNCTION
+            arcade_round.reserve_circuit_board(text, uuid, text, bigint, text[]),
+            arcade_round.open_circuit_round(text, uuid, text, smallint, bytea, bytea, text[], uuid),
+            arcade_round.quarantine_reserved_board(text, uuid, text, uuid, text),
+            arcade_round.release_stale_reservations(integer)
+        TO robotactic_app;
+    END IF;
+END
+$runtime_access$;
+
+RESET ROLE;
+
+INSERT INTO public.schema_migrations(name) VALUES ('019_arcade_circuit_board_pool.sql');
+
+-- Migration: 020_arcade_league_players.sql
+-- League players: guest identity with a nickname and a Player Code (RELEASE-PLAN.md stage C;
+-- COMPETITIVE-LEAGUE-DESIGN.md C37, C79, C82; DECISION-LOG D30; release decision 5).
+-- The Player Code is generated and shown by the API once; the database stores only its keyed hash
+-- (HMAC with a server secret the database never sees). No function returns the hash, and nothing
+-- here can show or re-issue a code. A device is bound by the SHA-256 of its signed cookie id only.
+-- Attempt limits are counted here, so they hold across every Worker isolate. Requires migration 018.
+DO $require_018$
+BEGIN
+    -- Catalog lookups, not to_regclass: the administrator applying this need not have USAGE on the owner's schema (Neon).
+    IF NOT EXISTS (SELECT 1 FROM pg_catalog.pg_roles WHERE rolname = 'arcade_round_owner')
+       OR NOT EXISTS (SELECT 1 FROM pg_catalog.pg_class AS c JOIN pg_catalog.pg_namespace AS n ON n.oid = c.relnamespace WHERE n.nspname = 'arcade_round' AND c.relname = 'limits') THEN
+        RAISE EXCEPTION 'Run database/createArcadeRoundOwner.sql and migration 018 before migration 020.';
+    END IF;
+END
+$require_018$;
+
+SET LOCAL ROLE arcade_round_owner;
+
+-- The comparison key of a nickname: the same name in another case, or with another form of the same
+-- Arabic letter, is the same name. Used for uniqueness and reserved names.
+CREATE FUNCTION arcade_round.nickname_key(p_nickname text) RETURNS text
+LANGUAGE sql IMMUTABLE SET search_path = pg_catalog, pg_temp AS $$
+    SELECT pg_catalog.lower(pg_catalog.translate(p_nickname, 'أإآٱىةؤئ٠١٢٣٤٥٦٧٨٩', 'اااايهوي0123456789'))
+$$;
+
+-- C37: Arabic letters or English letters, plus digits and underscore, 3–16 characters, the two scripts
+-- not mixed. At least one letter.
+CREATE FUNCTION arcade_round.nickname_ok(p_nickname text) RETURNS boolean
+LANGUAGE sql IMMUTABLE SET search_path = pg_catalog, pg_temp AS $$
+    SELECT p_nickname IS NOT NULL AND (
+        (p_nickname ~ '^[A-Za-z0-9_٠-٩]{3,16}$' AND p_nickname ~ '[A-Za-z]')
+     OR (p_nickname ~ '^[ء-غف-ي0-9_٠-٩]{3,16}$' AND p_nickname ~ '[ء-غف-ي]'))
+$$;
+
+CREATE TABLE arcade_round.players (
+    player_id uuid PRIMARY KEY DEFAULT pg_catalog.gen_random_uuid(),
+    nickname text NOT NULL CHECK (arcade_round.nickname_ok(nickname)),
+    nickname_key text NOT NULL UNIQUE CHECK (nickname_key = arcade_round.nickname_key(nickname)),
+    code_hash bytea NOT NULL UNIQUE CHECK (pg_catalog.octet_length(code_hash) = 32),
+    device_hash text UNIQUE CHECK (device_hash ~ '^[0-9a-f]{64}$'),
+    created_at timestamptz NOT NULL DEFAULT pg_catalog.now(),
+    device_bound_at timestamptz,
+    restored_count integer NOT NULL DEFAULT 0
+);
+
+-- Names no player may take (compared by nickname_key). Operators may add more.
+CREATE TABLE arcade_round.reserved_nicknames (
+    nickname_key text PRIMARY KEY CHECK (pg_catalog.char_length(nickname_key) BETWEEN 1 AND 16)
+);
+INSERT INTO arcade_round.reserved_nicknames (nickname_key)
+SELECT arcade_round.nickname_key(name) FROM pg_catalog.unnest(ARRAY[
+    'admin', 'administrator', 'moderator', 'mod', 'support', 'system', 'official', 'staff', 'owner', 'root',
+    'robotactic', 'robo_tactic', 'null', 'undefined', 'anonymous', 'guest',
+    'مشرف', 'ادمن', 'الادارة', 'الإدارة', 'روبوتاكتيك', 'الدعم', 'المنظم', 'المنظمون']) AS name
+ON CONFLICT DO NOTHING;
+
+-- Attempt counters per fixed window. Names carry only HMAC network keys and nickname keys, never an IP.
+CREATE TABLE arcade_round.rate_counters (
+    name text NOT NULL CHECK (pg_catalog.char_length(name) BETWEEN 1 AND 120),
+    window_start timestamptz NOT NULL,
+    value integer NOT NULL CHECK (value >= 0),
+    PRIMARY KEY (name, window_start)
+);
+CREATE INDEX rate_counters_window_idx ON arcade_round.rate_counters (window_start);
+
+ALTER TABLE arcade_round.players ENABLE ROW LEVEL SECURITY;
+ALTER TABLE arcade_round.reserved_nicknames ENABLE ROW LEVEL SECURITY;
+ALTER TABLE arcade_round.rate_counters ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON arcade_round.players, arcade_round.reserved_nicknames, arcade_round.rate_counters FROM PUBLIC;
+
+-- ── Internal helpers (never granted) ────────────────────────────────────────────────────────────
+
+-- Counts one attempt in the current window and says whether it is within the limit. The count is kept
+-- even when the attempt is then refused, so a caller cannot reset its count by failing.
+CREATE FUNCTION arcade_round.within_limit(p_name text, p_window text, p_limit bigint) RETURNS boolean
+LANGUAGE plpgsql VOLATILE SET search_path = pg_catalog, pg_temp AS $$
+DECLARE
+    v_value integer;
+BEGIN
+    INSERT INTO arcade_round.rate_counters AS c (name, window_start, value)
+    VALUES (p_name, pg_catalog.date_trunc(p_window, pg_catalog.now()), 1)
+    ON CONFLICT (name, window_start) DO UPDATE SET value = c.value + 1
+    RETURNING c.value INTO v_value;
+    RETURN v_value <= p_limit;
+END
+$$;
+
+CREATE FUNCTION arcade_round.hex64_ok(p_value text) RETURNS boolean
+LANGUAGE sql IMMUTABLE SET search_path = pg_catalog, pg_temp AS $$
+    SELECT p_value IS NOT NULL AND p_value ~ '^[0-9a-f]{64}$'
+$$;
+
+-- ── Runtime functions ───────────────────────────────────────────────────────────────────────────
+-- Lock order: limits rows (by name), rate_counters rows, players rows.
+-- Expected refusals are returned as a status (not raised), so the attempt counters they used are kept.
+
+-- Creates the player bound to this device. Status: created | nickname_invalid | nickname_taken (also
+-- for reserved names) | already_registered (the device has a player) | rate_limited.
+CREATE FUNCTION arcade_round.create_player(p_device text, p_nickname text, p_code_hash bytea, p_network text)
+RETURNS TABLE (status text, nickname text)
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, pg_temp SET lock_timeout = '2s' AS $$
+DECLARE
+    v_global bigint;
+    v_network bigint;
+    v_constraint text;
+BEGIN
+    IF NOT arcade_round.hex64_ok(p_device) OR NOT arcade_round.hex64_ok(p_network)
+       OR p_code_hash IS NULL OR pg_catalog.octet_length(p_code_hash) <> 32
+       OR p_nickname IS NULL OR pg_catalog.char_length(p_nickname) > 64 THEN
+        PERFORM arcade_round.fail('bad_request');
+    END IF;
+    v_global := arcade_round.require_limit('player_create_global_per_minute');
+    v_network := arcade_round.require_limit('player_create_per_network_hour');
+
+    IF NOT arcade_round.within_limit('create:all', 'minute', v_global)
+       OR NOT arcade_round.within_limit('create:net:' || p_network, 'hour', v_network) THEN
+        status := 'rate_limited'; RETURN NEXT; RETURN;
+    END IF;
+    IF NOT arcade_round.nickname_ok(p_nickname) THEN
+        status := 'nickname_invalid'; RETURN NEXT; RETURN;
+    END IF;
+    IF EXISTS (SELECT 1 FROM arcade_round.reserved_nicknames AS r WHERE r.nickname_key = arcade_round.nickname_key(p_nickname)) THEN
+        status := 'nickname_taken'; RETURN NEXT; RETURN;
+    END IF;
+    IF EXISTS (SELECT 1 FROM arcade_round.players AS p WHERE p.device_hash = p_device) THEN
+        status := 'already_registered'; RETURN NEXT; RETURN;
+    END IF;
+
+    BEGIN
+        INSERT INTO arcade_round.players (nickname, nickname_key, code_hash, device_hash, device_bound_at)
+        VALUES (p_nickname, arcade_round.nickname_key(p_nickname), p_code_hash, p_device, pg_catalog.now());
+    EXCEPTION WHEN unique_violation THEN
+        GET STACKED DIAGNOSTICS v_constraint = CONSTRAINT_NAME;
+        IF v_constraint = 'players_nickname_key_key' THEN status := 'nickname_taken';
+        ELSIF v_constraint = 'players_device_hash_key' THEN status := 'already_registered';
+        ELSE PERFORM arcade_round.fail('code_collision');  -- the API draws a new code and tries again
+        END IF;
+        RETURN NEXT; RETURN;
+    END;
+    status := 'created';
+    nickname := p_nickname;
+    RETURN NEXT;
+EXCEPTION
+    WHEN lock_not_available OR deadlock_detected OR serialization_failure THEN
+        RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'storage_busy';
+END
+$$;
+
+-- The player bound to this device: (player_id, nickname), or no row.
+CREATE FUNCTION arcade_round.current_player(p_device text)
+RETURNS TABLE (player_id uuid, nickname text)
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+BEGIN
+    IF NOT arcade_round.hex64_ok(p_device) THEN PERFORM arcade_round.fail('bad_request'); END IF;
+    RETURN QUERY SELECT p.player_id, p.nickname FROM arcade_round.players AS p WHERE p.device_hash = p_device;
+END
+$$;
+
+-- Moves a player to this device with nickname + Player Code (decision 5). The old device is unbound.
+-- Status: restored | failed (unknown nickname or wrong code: the same answer for both) |
+-- device_has_player (this device already holds a player; forget it first) | rate_limited.
+-- Every attempt is counted, per network, per network and nickname, and in total.
+CREATE FUNCTION arcade_round.restore_player(p_device text, p_nickname text, p_code_hash bytea, p_network text)
+RETURNS TABLE (status text, nickname text)
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, pg_temp SET lock_timeout = '2s' AS $$
+DECLARE
+    v_global bigint;
+    v_network bigint;
+    v_pair bigint;
+    v_key text;
+    v_player arcade_round.players%ROWTYPE;
+BEGIN
+    IF NOT arcade_round.hex64_ok(p_device) OR NOT arcade_round.hex64_ok(p_network)
+       OR p_code_hash IS NULL OR pg_catalog.octet_length(p_code_hash) <> 32
+       OR p_nickname IS NULL OR pg_catalog.char_length(p_nickname) > 64 THEN
+        PERFORM arcade_round.fail('bad_request');
+    END IF;
+    v_global := arcade_round.require_limit('player_restore_global_per_minute');
+    v_network := arcade_round.require_limit('player_restore_per_network_hour');
+    v_pair := arcade_round.require_limit('player_restore_per_pair_hour');
+    v_key := pg_catalog.left(arcade_round.nickname_key(p_nickname), 32);
+
+    IF NOT arcade_round.within_limit('restore:all', 'minute', v_global)
+       OR NOT arcade_round.within_limit('restore:net:' || p_network, 'hour', v_network)
+       OR NOT arcade_round.within_limit('restore:pair:' || p_network || ':' || v_key, 'hour', v_pair) THEN
+        status := 'rate_limited'; RETURN NEXT; RETURN;
+    END IF;
+    IF EXISTS (SELECT 1 FROM arcade_round.players AS p WHERE p.device_hash = p_device) THEN
+        status := 'device_has_player'; RETURN NEXT; RETURN;
+    END IF;
+
+    SELECT * INTO v_player FROM arcade_round.players AS p WHERE p.nickname_key = v_key FOR UPDATE;
+    IF NOT FOUND OR v_player.code_hash <> p_code_hash THEN
+        status := 'failed'; RETURN NEXT; RETURN;
+    END IF;
+    BEGIN
+        UPDATE arcade_round.players AS p
+           SET device_hash = p_device, device_bound_at = pg_catalog.now(), restored_count = p.restored_count + 1
+         WHERE p.player_id = v_player.player_id;
+    EXCEPTION WHEN unique_violation THEN
+        status := 'device_has_player'; RETURN NEXT; RETURN;  -- another player was bound to this device meanwhile
+    END;
+    status := 'restored';
+    nickname := v_player.nickname;
+    RETURN NEXT;
+EXCEPTION
+    WHEN lock_not_available OR deadlock_detected OR serialization_failure THEN
+        RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'storage_busy';
+END
+$$;
+
+-- Unbinds this device from its player (the player can be restored later with nickname + Player Code).
+-- → whether a player was unbound.
+CREATE FUNCTION arcade_round.forget_device(p_device text) RETURNS boolean
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+BEGIN
+    IF NOT arcade_round.hex64_ok(p_device) THEN PERFORM arcade_round.fail('bad_request'); END IF;
+    UPDATE arcade_round.players AS p SET device_hash = NULL, device_bound_at = NULL WHERE p.device_hash = p_device;
+    RETURN FOUND;
+END
+$$;
+
+-- Deletes attempt counters of windows that ended more than a day ago (at most p_limit). → how many.
+CREATE FUNCTION arcade_round.cleanup_rate_counters(p_limit integer) RETURNS integer
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+DECLARE
+    v_deleted integer;
+BEGIN
+    IF p_limit IS NULL OR p_limit NOT BETWEEN 1 AND 10000 THEN PERFORM arcade_round.fail('bad_request'); END IF;
+    DELETE FROM arcade_round.rate_counters AS c
+     WHERE (c.name, c.window_start) IN (
+        SELECT o.name, o.window_start FROM arcade_round.rate_counters AS o
+         WHERE o.window_start < pg_catalog.now() - interval '1 day 1 hour'
+         LIMIT p_limit);
+    GET DIAGNOSTICS v_deleted = ROW_COUNT;
+    RETURN v_deleted;
+END
+$$;
+
+-- ── Operator functions (no grant) ───────────────────────────────────────────────────────────────
+
+CREATE FUNCTION arcade_round.reserve_nickname(p_nickname text) RETURNS void
+LANGUAGE sql VOLATILE SET search_path = pg_catalog, pg_temp AS $$
+    INSERT INTO arcade_round.reserved_nicknames (nickname_key) VALUES (arcade_round.nickname_key(p_nickname)) ON CONFLICT DO NOTHING
+$$;
+
+REVOKE ALL ON ALL FUNCTIONS IN SCHEMA arcade_round FROM PUBLIC;
+
+DO $runtime_access$
+BEGIN
+    IF EXISTS (SELECT 1 FROM pg_catalog.pg_roles WHERE rolname = 'robotactic_app') THEN
+        GRANT EXECUTE ON FUNCTION
+            arcade_round.create_player(text, text, bytea, text),
+            arcade_round.current_player(text),
+            arcade_round.restore_player(text, text, bytea, text),
+            arcade_round.forget_device(text),
+            arcade_round.cleanup_rate_counters(integer)
+        TO robotactic_app;
+    END IF;
+END
+$runtime_access$;
+
+RESET ROLE;
+
+INSERT INTO public.schema_migrations(name) VALUES ('020_arcade_league_players.sql');
+
+-- Migration: 021_arcade_league_rounds.sql
+-- Competitive League rounds (RELEASE-PLAN.md stage D; COMPETITIVE-LEAGUE-DESIGN.md C13, C26, C59, C73,
+-- C75–C77; release decisions 7–11). A League round is a round of migration 018 owned by a player
+-- (migration 020): its owner key is derived from the player, so only that player's device can play it.
+-- The API replays every action, measures time with its own clock and computes the points; the client
+-- only ever sends actions. Opening a round, counting the day's attempt and ending the player's other
+-- open round happen in one transaction; so do applying a batch and recording a result and a best.
+-- Requires migrations 018, 019 and 020.
+DO $require$
+BEGIN
+    -- Catalog lookups, not to_regclass: the administrator applying this need not have USAGE on the owner's schema (Neon).
+    IF NOT EXISTS (SELECT 1 FROM pg_catalog.pg_roles WHERE rolname = 'arcade_round_owner')
+       OR NOT EXISTS (SELECT 1 FROM pg_catalog.pg_class AS c JOIN pg_catalog.pg_namespace AS n ON n.oid = c.relnamespace WHERE n.nspname = 'arcade_round' AND c.relname = 'players')
+       OR NOT EXISTS (SELECT 1 FROM pg_catalog.pg_class AS c JOIN pg_catalog.pg_namespace AS n ON n.oid = c.relnamespace WHERE n.nspname = 'arcade_round' AND c.relname = 'circuit_boards') THEN
+        RAISE EXCEPTION 'Run migrations 018, 019 and 020 before migration 021.';
+    END IF;
+END
+$require$;
+
+SET LOCAL ROLE arcade_round_owner;
+
+-- The competition: the half-open interval [starts_at, ends_at) (C13). No row: the League is closed.
+CREATE TABLE arcade_round.league_window (
+    id boolean PRIMARY KEY DEFAULT true CHECK (id),
+    starts_at timestamptz NOT NULL,
+    ends_at timestamptz NOT NULL,
+    CHECK (ends_at > starts_at)
+);
+
+CREATE TABLE arcade_round.league_rounds (
+    round_id uuid PRIMARY KEY,                  -- the round of arcade_round.rounds (kept after that row is cleaned up)
+    player_id uuid NOT NULL REFERENCES arcade_round.players ON DELETE CASCADE,
+    game text NOT NULL CHECK (game IN ('robo-factory', 'robo-pairs', 'face-lab', 'circuit-rush', 'robo-recall', 'robo-snake')),
+    level text NOT NULL CHECK (level IN ('trainee', 'engineer', 'expert', 'master', 'legend')),
+    competition_day date NOT NULL,              -- the Riyadh day the round was opened (C59)
+    status text NOT NULL DEFAULT 'open' CHECK (status IN ('open', 'completed', 'no_result', 'rejected', 'replaced')),
+    issued_at timestamptz NOT NULL,             -- league-v1's start of elapsed time
+    started_at timestamptz,                     -- S: first playable content (C76)
+    last_contact_at timestamptz,
+    ended_at timestamptz,                       -- E for a finished round
+    paused_ms bigint NOT NULL DEFAULT 0 CHECK (paused_ms >= 0),
+    paused_since timestamptz,
+    min_rtt_ms integer CHECK (min_rtt_ms BETWEEN 0 AND 60000),
+    shown_ms bigint NOT NULL DEFAULT 0 CHECK (shown_ms >= 0),     -- Recall: time the game spent showing
+    mech_ms bigint NOT NULL DEFAULT 0 CHECK (mech_ms >= 0),       -- the replay's mechanical minimum so far
+    points integer CHECK (points BETWEEN 0 AND 1000),
+    play_time_ms integer CHECK (play_time_ms >= 0),
+    elapsed_ms integer CHECK (elapsed_ms >= 0),
+    metrics jsonb CHECK (metrics IS NULL OR pg_catalog.octet_length(metrics::text) <= 1024),
+    flags text[] NOT NULL DEFAULT '{}' CHECK (pg_catalog.cardinality(flags) <= 16),
+    reason text CHECK (pg_catalog.char_length(reason) <= 40),
+    scoring_version text CHECK (scoring_version IN ('league-v1')),
+    CHECK ((status = 'completed') = (points IS NOT NULL))
+);
+CREATE INDEX league_rounds_attempts_idx ON arcade_round.league_rounds (player_id, game, level, competition_day);
+CREATE UNIQUE INDEX league_rounds_one_open ON arcade_round.league_rounds (player_id) WHERE status = 'open';
+
+-- A player's best result per game and level (C26): more points, or the same points in a shorter play
+-- time compared to 0.1 s.
+CREATE TABLE arcade_round.league_bests (
+    player_id uuid NOT NULL REFERENCES arcade_round.players ON DELETE CASCADE,
+    game text NOT NULL,
+    level text NOT NULL,
+    points integer NOT NULL CHECK (points BETWEEN 0 AND 1000),
+    play_time_ms integer NOT NULL CHECK (play_time_ms >= 0),
+    round_id uuid NOT NULL REFERENCES arcade_round.league_rounds,
+    achieved_at timestamptz NOT NULL,
+    PRIMARY KEY (player_id, game, level)
+);
+
+ALTER TABLE arcade_round.league_window ENABLE ROW LEVEL SECURITY;
+ALTER TABLE arcade_round.league_rounds ENABLE ROW LEVEL SECURITY;
+ALTER TABLE arcade_round.league_bests ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON arcade_round.league_window, arcade_round.league_rounds, arcade_round.league_bests FROM PUBLIC;
+
+-- ── Internal helpers (never granted) ────────────────────────────────────────────────────────────
+
+-- The rounds owner key of a player: only the player's device reaches the player's rounds.
+CREATE FUNCTION arcade_round.league_owner(p_player uuid) RETURNS text
+LANGUAGE sql IMMUTABLE SET search_path = pg_catalog, pg_temp AS $$
+    SELECT pg_catalog.encode(pg_catalog.sha256(pg_catalog.convert_to('rt-league-owner|' || p_player::text, 'UTF8')), 'hex')
+$$;
+
+CREATE FUNCTION arcade_round.player_of_device(p_device text) RETURNS uuid
+LANGUAGE sql STABLE SET search_path = pg_catalog, pg_temp AS $$
+    SELECT p.player_id FROM arcade_round.players AS p WHERE p.device_hash = p_device
+$$;
+
+-- ── Runtime functions ───────────────────────────────────────────────────────────────────────────
+-- Lock order: owner advisory lock, level advisory lock, limits rows, rate_counters rows, rounds rows,
+-- league_rounds rows, (inside 018/019: boards, new round, usage), league_bests rows.
+
+-- Opens a League round for the player of this device. p_board: the Circuit pool board reserved for it
+-- (Master and Legend), else NULL. p_now: the API's clock. → status: opened | no_player | rate_limited |
+-- competition_closed | attempts_exhausted, the round's expiry and the attempts left today at this level.
+CREATE FUNCTION arcade_round.open_league_round(p_device text, p_round uuid, p_game text, p_level text, p_key_version smallint,
+    p_state bytea, p_log_hash bytea, p_reveals text[], p_board uuid, p_now timestamptz)
+RETURNS TABLE (status text, expires_at timestamptz, attempts_left integer)
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, pg_temp SET lock_timeout = '2s' AS $$
+DECLARE
+    v_player uuid;
+    v_owner text;
+    v_rate bigint;
+    v_window arcade_round.league_window%ROWTYPE;
+    v_day date;
+    v_used integer;
+    v_old uuid[];
+BEGIN
+    IF NOT arcade_round.hex64_ok(p_device) OR p_round IS NULL OR p_now IS NULL
+       OR p_game IS NULL OR p_game NOT IN ('robo-factory', 'robo-pairs', 'face-lab', 'circuit-rush', 'robo-recall', 'robo-snake')
+       OR p_level IS NULL OR p_level NOT IN ('trainee', 'engineer', 'expert', 'master', 'legend')
+       OR (p_board IS NOT NULL AND (p_game <> 'circuit-rush' OR p_level NOT IN ('master', 'legend')))
+       OR (p_board IS NULL AND p_game = 'circuit-rush' AND p_level IN ('master', 'legend')) THEN
+        PERFORM arcade_round.fail('bad_request');
+    END IF;
+    v_player := arcade_round.player_of_device(p_device);
+    IF v_player IS NULL THEN status := 'no_player'; RETURN NEXT; RETURN; END IF;
+    v_owner := arcade_round.league_owner(v_player);
+
+    PERFORM pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended('arcade_round.owner:' || v_owner, 0));
+    IF p_board IS NOT NULL THEN PERFORM arcade_round.lock_level(p_level); END IF;
+    v_rate := arcade_round.require_limit('league_open_per_minute');
+    PERFORM arcade_round.require_limit('owner_live_rounds_max');
+    PERFORM arcade_round.require_limit('round_lifetime_seconds');
+    PERFORM arcade_round.require_limit('stored_rounds_max');
+    IF NOT arcade_round.within_limit('league:open:' || v_player::text, 'minute', v_rate) THEN
+        status := 'rate_limited'; RETURN NEXT; RETURN;
+    END IF;
+
+    SELECT * INTO v_window FROM arcade_round.league_window;
+    IF NOT FOUND OR p_now < v_window.starts_at OR p_now >= v_window.ends_at THEN
+        status := 'competition_closed'; RETURN NEXT; RETURN;
+    END IF;
+
+    -- C59: at most 5 competitive rounds per level per Riyadh day; every opened round counts.
+    v_day := arcade_round.pool_day(p_now);
+    SELECT pg_catalog.count(*) INTO v_used FROM arcade_round.league_rounds AS l
+     WHERE l.player_id = v_player AND l.game = p_game AND l.level = p_level AND l.competition_day = v_day;
+    IF v_used >= 5 THEN status := 'attempts_exhausted'; attempts_left := 0; RETURN NEXT; RETURN; END IF;
+
+    -- Decision 9: one open round per player; opening another ends it (it has used its attempt).
+    SELECT pg_catalog.array_agg(l.round_id) INTO v_old FROM arcade_round.league_rounds AS l WHERE l.player_id = v_player AND l.status = 'open';
+    IF v_old IS NOT NULL THEN
+        -- A round already past its lifetime ended as expired; a live one is ended now as replaced.
+        UPDATE arcade_round.league_rounds AS l
+           SET status = CASE WHEN r.expires_at IS NULL OR r.expires_at <= pg_catalog.now() THEN 'no_result' ELSE 'replaced' END,
+               reason = CASE WHEN r.expires_at IS NULL OR r.expires_at <= pg_catalog.now() THEN 'expired' ELSE 'replaced' END,
+               ended_at = p_now
+          FROM (SELECT o.id, rr.expires_at FROM pg_catalog.unnest(v_old) AS o(id)
+                  LEFT JOIN arcade_round.rounds AS rr ON rr.round_id = o.id) AS r
+         WHERE l.round_id = r.id;
+        UPDATE arcade_round.rounds AS rr SET expires_at = LEAST(rr.expires_at, pg_catalog.now()), updated_at = pg_catalog.now()
+         WHERE rr.round_id = ANY (v_old);
+    END IF;
+
+    IF p_board IS NULL THEN
+        expires_at := arcade_round.open_round(v_owner, p_round, p_game, p_level, p_key_version, p_state, p_log_hash, p_reveals);
+    ELSE
+        expires_at := arcade_round.open_circuit_round(v_owner, p_round, p_level, p_key_version, p_state, p_log_hash, p_reveals, p_board);
+    END IF;
+    INSERT INTO arcade_round.league_rounds (round_id, player_id, game, level, competition_day, issued_at, started_at, last_contact_at)
+    VALUES (p_round, v_player, p_game, p_level, v_day, p_now, CASE WHEN p_game = 'robo-recall' THEN NULL ELSE p_now END, p_now);
+    status := 'opened';
+    attempts_left := 4 - v_used;
+    RETURN NEXT;
+EXCEPTION
+    WHEN lock_not_available OR deadlock_detected OR serialization_failure THEN
+        RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'storage_busy';
+END
+$$;
+
+-- Circuit Rush Master and Legend: reserves the pool board for a League round about to open, under the
+-- player's owner key (migration 019). Refused early when the round could not open anyway.
+CREATE FUNCTION arcade_round.reserve_league_board(p_device text, p_round uuid, p_level text, p_pick bigint, p_key_ids text[], p_now timestamptz)
+RETURNS TABLE (status text, board_id uuid, key_id text, dedup_tag bytea, iv bytea, ct bytea, low_water boolean)
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+DECLARE
+    v_player uuid;
+    v_window arcade_round.league_window%ROWTYPE;
+    v_used integer;
+    v_board record;
+BEGIN
+    IF NOT arcade_round.hex64_ok(p_device) OR p_now IS NULL THEN PERFORM arcade_round.fail('bad_request'); END IF;
+    v_player := arcade_round.player_of_device(p_device);
+    IF v_player IS NULL THEN status := 'no_player'; RETURN NEXT; RETURN; END IF;
+    SELECT * INTO v_window FROM arcade_round.league_window;
+    IF NOT FOUND OR p_now < v_window.starts_at OR p_now >= v_window.ends_at THEN status := 'competition_closed'; RETURN NEXT; RETURN; END IF;
+    SELECT pg_catalog.count(*) INTO v_used FROM arcade_round.league_rounds AS l
+     WHERE l.player_id = v_player AND l.game = 'circuit-rush' AND l.level = p_level AND l.competition_day = arcade_round.pool_day(p_now);
+    IF v_used >= 5 THEN status := 'attempts_exhausted'; RETURN NEXT; RETURN; END IF;
+    SELECT * INTO v_board FROM arcade_round.reserve_circuit_board(arcade_round.league_owner(v_player), p_round, p_level, p_pick, p_key_ids);
+    status := 'reserved'; board_id := v_board.board_id; key_id := v_board.key_id; dedup_tag := v_board.dedup_tag;
+    iv := v_board.iv; ct := v_board.ct; low_water := v_board.low_water;
+    RETURN NEXT;
+END
+$$;
+
+CREATE FUNCTION arcade_round.quarantine_league_board(p_device text, p_round uuid, p_level text, p_board uuid, p_reason text) RETURNS void
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+DECLARE
+    v_player uuid;
+BEGIN
+    IF NOT arcade_round.hex64_ok(p_device) THEN PERFORM arcade_round.fail('bad_request'); END IF;
+    v_player := arcade_round.player_of_device(p_device);
+    IF v_player IS NULL THEN PERFORM arcade_round.fail('round_not_found'); END IF;
+    PERFORM arcade_round.quarantine_reserved_board(arcade_round.league_owner(v_player), p_round, p_level, p_board, p_reason);
+END
+$$;
+
+-- The player's League round as stored, with its timing so far. Another player's round is round_not_found.
+CREATE FUNCTION arcade_round.load_league_round(p_device text, p_round uuid)
+RETURNS TABLE (game text, level text, n integer, key_version smallint, log_hash bytea, state_enc bytea, done boolean, result jsonb,
+               round_expires_at timestamptz, league_status text, issued_at timestamptz, started_at timestamptz, last_contact_at timestamptz,
+               paused_ms bigint, paused_since timestamptz, min_rtt_ms integer, shown_ms bigint, mech_ms bigint,
+               points integer, play_time_ms integer, reason text)
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+DECLARE
+    v_player uuid;
+    v_league arcade_round.league_rounds%ROWTYPE;
+    v_round record;
+BEGIN
+    IF NOT arcade_round.hex64_ok(p_device) OR p_round IS NULL THEN PERFORM arcade_round.fail('bad_request'); END IF;
+    v_player := arcade_round.player_of_device(p_device);
+    SELECT * INTO v_league FROM arcade_round.league_rounds AS l WHERE l.round_id = p_round;
+    IF v_player IS NULL OR NOT FOUND OR v_league.player_id <> v_player THEN PERFORM arcade_round.fail('round_not_found'); END IF;
+    SELECT * INTO v_round FROM arcade_round.load_round(arcade_round.league_owner(v_player), p_round);
+    game := v_round.game; level := v_round.level; n := v_round.n; key_version := v_round.key_version; log_hash := v_round.log_hash;
+    state_enc := v_round.state_enc; done := v_round.done; result := v_round.result; round_expires_at := v_round.expires_at;
+    league_status := v_league.status; issued_at := v_league.issued_at; started_at := v_league.started_at;
+    last_contact_at := v_league.last_contact_at; paused_ms := v_league.paused_ms; paused_since := v_league.paused_since;
+    min_rtt_ms := v_league.min_rtt_ms; shown_ms := v_league.shown_ms; mech_ms := v_league.mech_ms;
+    points := v_league.points; play_time_ms := v_league.play_time_ms; reason := v_league.reason;
+    RETURN NEXT;
+END
+$$;
+
+-- Applies a batch (migration 018's compare-and-set) and records the round's timing, and its result when
+-- the batch ends it, in one transaction. p_league: the timing and, at the end, the result the API
+-- computed by replaying the round. → status: applied | rate_limited, the new action number and, for the
+-- batch that ends the round, the result's status and reason as recorded.
+CREATE FUNCTION arcade_round.commit_league_batch(p_device text, p_round uuid, p_expected_n integer, p_state bytea, p_log_hash bytea,
+    p_actions jsonb, p_reveals text[], p_done boolean, p_result jsonb, p_league jsonb)
+RETURNS TABLE (status text, n integer, result_status text, result_reason text)
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, pg_temp SET lock_timeout = '2s' AS $$
+DECLARE
+    v_player uuid;
+    v_rate bigint;
+    v_league arcade_round.league_rounds%ROWTYPE;
+    v_window arcade_round.league_window%ROWTYPE;
+    v_final jsonb;
+    v_status text;
+    v_points integer;
+    v_play integer;
+    v_ended timestamptz;
+BEGIN
+    IF NOT arcade_round.hex64_ok(p_device) OR p_round IS NULL OR p_league IS NULL OR pg_catalog.jsonb_typeof(p_league) <> 'object'
+       OR pg_catalog.octet_length(p_league::text) > 4096 OR (p_done AND pg_catalog.jsonb_typeof(p_league -> 'final') IS DISTINCT FROM 'object') THEN
+        PERFORM arcade_round.fail('bad_request');
+    END IF;
+    v_player := arcade_round.player_of_device(p_device);
+    IF v_player IS NULL THEN PERFORM arcade_round.fail('round_not_found'); END IF;
+    v_rate := arcade_round.require_limit('league_play_per_minute');
+    IF NOT arcade_round.within_limit('league:play:' || v_player::text, 'minute', v_rate) THEN
+        status := 'rate_limited'; RETURN NEXT; RETURN;
+    END IF;
+
+    n := arcade_round.commit_batch(arcade_round.league_owner(v_player), p_round, p_expected_n, p_state, p_log_hash, p_actions, p_reveals, p_done, p_result);
+
+    SELECT * INTO v_league FROM arcade_round.league_rounds AS l WHERE l.round_id = p_round FOR UPDATE;
+    IF NOT FOUND OR v_league.player_id <> v_player OR v_league.status <> 'open' THEN PERFORM arcade_round.fail('round_not_found'); END IF;
+    UPDATE arcade_round.league_rounds AS l SET
+        started_at = COALESCE(l.started_at, (p_league ->> 'startedAt')::timestamptz),
+        last_contact_at = (p_league ->> 'contactAt')::timestamptz,
+        paused_ms = (p_league ->> 'pausedMs')::bigint,
+        paused_since = (p_league ->> 'pausedSince')::timestamptz,
+        min_rtt_ms = (p_league ->> 'minRttMs')::integer,
+        shown_ms = (p_league ->> 'shownMs')::bigint,
+        mech_ms = (p_league ->> 'mechMs')::bigint,
+        flags = ARRAY(SELECT DISTINCT f FROM pg_catalog.unnest(l.flags || ARRAY(SELECT pg_catalog.jsonb_array_elements_text(COALESCE(p_league -> 'flags', '[]'::jsonb)))) AS f)
+     WHERE l.round_id = p_round;
+
+    IF p_done THEN
+        v_final := p_league -> 'final';
+        v_status := v_final ->> 'status';
+        v_ended := (v_final ->> 'endedAt')::timestamptz;
+        IF v_status NOT IN ('completed', 'no_result', 'rejected') OR v_ended IS NULL THEN PERFORM arcade_round.fail('bad_request'); END IF;
+        -- C13: a round that ends at or after the close does not count.
+        SELECT * INTO v_window FROM arcade_round.league_window;
+        IF v_status = 'completed' AND (NOT FOUND OR v_ended >= v_window.ends_at) THEN
+            v_status := 'no_result';
+            v_final := v_final || '{"reason": "after_close"}'::jsonb;
+        END IF;
+        v_points := CASE WHEN v_status = 'completed' THEN (v_final ->> 'points')::integer END;
+        v_play := (v_final ->> 'playTimeMs')::integer;
+        UPDATE arcade_round.league_rounds AS l SET status = v_status, ended_at = v_ended, points = v_points, play_time_ms = v_play,
+               elapsed_ms = (v_final ->> 'elapsedMs')::integer, metrics = v_final -> 'metrics', reason = v_final ->> 'reason',
+               scoring_version = 'league-v1'
+         WHERE l.round_id = p_round;
+        -- C26: the best stays unless the new result has more points, or the same points in a shorter play time (0.1 s).
+        IF v_status = 'completed' THEN
+            INSERT INTO arcade_round.league_bests AS b (player_id, game, level, points, play_time_ms, round_id, achieved_at)
+            VALUES (v_player, v_league.game, v_league.level, v_points, v_play, p_round, v_ended)
+            ON CONFLICT (player_id, game, level) DO UPDATE
+               SET points = EXCLUDED.points, play_time_ms = EXCLUDED.play_time_ms, round_id = EXCLUDED.round_id, achieved_at = EXCLUDED.achieved_at
+             WHERE EXCLUDED.points > b.points
+                OR (EXCLUDED.points = b.points AND EXCLUDED.play_time_ms / 100 < b.play_time_ms / 100);
+        END IF;
+        result_status := v_status;
+        result_reason := v_final ->> 'reason';
+    END IF;
+    status := 'applied';
+    RETURN NEXT;
+EXCEPTION
+    WHEN lock_not_available OR deadlock_detected OR serialization_failure THEN
+        RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'storage_busy';
+    WHEN invalid_text_representation OR invalid_datetime_format OR numeric_value_out_of_range OR check_violation THEN
+        RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'bad_request';
+END
+$$;
+
+-- Today's attempts (Riyadh day) and best results of the player of this device; the open round, if any.
+CREATE FUNCTION arcade_round.league_status(p_device text, p_now timestamptz)
+RETURNS TABLE (game text, level text, used integer, best_points integer, best_play_time_ms integer, open_round uuid)
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+DECLARE
+    v_player uuid;
+BEGIN
+    IF NOT arcade_round.hex64_ok(p_device) OR p_now IS NULL THEN PERFORM arcade_round.fail('bad_request'); END IF;
+    v_player := arcade_round.player_of_device(p_device);
+    IF v_player IS NULL THEN RETURN; END IF;
+    RETURN QUERY
+    SELECT g.game, g.level,
+           (SELECT pg_catalog.count(*)::integer FROM arcade_round.league_rounds AS l
+             WHERE l.player_id = v_player AND l.game = g.game AND l.level = g.level AND l.competition_day = arcade_round.pool_day(p_now)),
+           b.points, b.play_time_ms,
+           (SELECT l.round_id FROM arcade_round.league_rounds AS l JOIN arcade_round.rounds AS r ON r.round_id = l.round_id
+             WHERE l.player_id = v_player AND l.game = g.game AND l.level = g.level AND l.status = 'open' AND r.expires_at > pg_catalog.now())
+      FROM (SELECT gg, ll FROM pg_catalog.unnest(ARRAY['robo-factory', 'robo-pairs', 'face-lab', 'circuit-rush', 'robo-recall', 'robo-snake']) AS gg,
+                               pg_catalog.unnest(ARRAY['trainee', 'engineer', 'expert', 'master', 'legend']) AS ll) AS g(game, level)
+      LEFT JOIN arcade_round.league_bests AS b ON b.player_id = v_player AND b.game = g.game AND b.level = g.level;
+END
+$$;
+
+-- ── Operator functions (no grant) ───────────────────────────────────────────────────────────────
+
+-- Opens the competition (activation, C2) or changes its window. NULLs close it.
+CREATE FUNCTION arcade_round.set_league_window(p_starts timestamptz, p_ends timestamptz) RETURNS void
+LANGUAGE plpgsql VOLATILE SET search_path = pg_catalog, pg_temp AS $$
+BEGIN
+    IF p_starts IS NULL OR p_ends IS NULL THEN
+        DELETE FROM arcade_round.league_window;
+        RETURN;
+    END IF;
+    IF p_ends <= p_starts THEN PERFORM arcade_round.fail('bad_request'); END IF;
+    INSERT INTO arcade_round.league_window (id, starts_at, ends_at) VALUES (true, p_starts, p_ends)
+    ON CONFLICT (id) DO UPDATE SET starts_at = EXCLUDED.starts_at, ends_at = EXCLUDED.ends_at;
+END
+$$;
+
+REVOKE ALL ON ALL FUNCTIONS IN SCHEMA arcade_round FROM PUBLIC;
+
+DO $runtime_access$
+BEGIN
+    IF EXISTS (SELECT 1 FROM pg_catalog.pg_roles WHERE rolname = 'robotactic_app') THEN
+        GRANT EXECUTE ON FUNCTION
+            arcade_round.open_league_round(text, uuid, text, text, smallint, bytea, bytea, text[], uuid, timestamptz),
+            arcade_round.load_league_round(text, uuid),
+            arcade_round.commit_league_batch(text, uuid, integer, bytea, bytea, jsonb, text[], boolean, jsonb, jsonb),
+            arcade_round.league_status(text, timestamptz),
+            arcade_round.reserve_league_board(text, uuid, text, bigint, text[], timestamptz),
+            arcade_round.quarantine_league_board(text, uuid, text, uuid, text)
+        TO robotactic_app;
+    END IF;
+END
+$runtime_access$;
+
+RESET ROLE;
+
+INSERT INTO public.schema_migrations(name) VALUES ('021_arcade_league_rounds.sql');
+
+-- Migration: 022_arcade_league_boards_admin.sql
+-- League leaderboards and essential admin tools (RELEASE-PLAN.md stage F; COMPETITIVE-LEAGUE-DESIGN.md
+-- C26, C49, C55, C75, C76; release decisions 6 and 11).
+--   Boards: the Top 10 per game and level from each player's level best (C26), and per game from the sum
+--   of the level bests (L17; its play time is the sum behind those bests, C76). Ranked by points, then
+--   play time compared in 0.1 s (the same comparison the bests use, migration 021); equal on both is the
+--   same place. Only results above 0 points from completed, not excluded rounds count (C55, decision 11).
+--   Boards carry nicknames only; a hidden player keeps their place with no name shown (decision 6).
+--   Admin: hide or rename a nickname (never see a code), list flagged and rejected results, exclude a
+--   result with a reason (the player's best at that level is then taken again from their other rounds).
+--   Every admin action is written to an audit table: the admin's own account id, the action, the round or
+--   player id it touched and what changed. Never a device, a code, a network key or an IP.
+-- The API checks the admin's role before calling the admin functions (scope "league").
+-- Requires migration 021.
+DO $require$
+BEGIN
+    -- Catalog lookups, not to_regclass: the administrator applying this need not have USAGE on the owner's schema (Neon).
+    IF NOT EXISTS (SELECT 1 FROM pg_catalog.pg_class AS c JOIN pg_catalog.pg_namespace AS n ON n.oid = c.relnamespace WHERE n.nspname = 'arcade_round' AND c.relname = 'league_bests') THEN
+        RAISE EXCEPTION 'Run migration 021 before migration 022.';
+    END IF;
+END
+$require$;
+
+SET LOCAL ROLE arcade_round_owner;
+
+ALTER TABLE arcade_round.players ADD COLUMN hidden boolean NOT NULL DEFAULT false;
+ALTER TABLE arcade_round.league_rounds
+    ADD COLUMN excluded_at timestamptz,
+    ADD COLUMN excluded_reason text CHECK (excluded_reason IS NULL OR pg_catalog.char_length(excluded_reason) BETWEEN 5 AND 300),
+    ADD CONSTRAINT league_rounds_excluded_check CHECK ((excluded_at IS NULL) = (excluded_reason IS NULL));
+CREATE INDEX league_rounds_review_idx ON arcade_round.league_rounds (ended_at DESC) WHERE status IN ('completed', 'rejected');
+
+CREATE TABLE arcade_round.league_admin_audit (
+    audit_id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    at timestamptz NOT NULL DEFAULT pg_catalog.now(),
+    admin_ref text NOT NULL CHECK (pg_catalog.char_length(admin_ref) BETWEEN 1 AND 64),
+    action text NOT NULL CHECK (action IN ('hide_player', 'show_player', 'rename_player', 'exclude_result')),
+    player_id uuid,
+    round_id uuid,
+    detail jsonb NOT NULL DEFAULT '{}' CHECK (pg_catalog.octet_length(detail::text) <= 1024)
+);
+CREATE INDEX league_admin_audit_at_idx ON arcade_round.league_admin_audit (at DESC);
+ALTER TABLE arcade_round.league_admin_audit ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON arcade_round.league_admin_audit FROM PUBLIC;
+
+-- The play-time comparison of C26/C75: whole tenths of a second (as commit_league_batch compares bests).
+CREATE FUNCTION arcade_round.play_tenths(p_ms bigint) RETURNS bigint
+LANGUAGE sql IMMUTABLE SET search_path = pg_catalog, pg_temp AS $$ SELECT p_ms / 100 $$;
+
+-- ── Public boards ───────────────────────────────────────────────────────────────────────────────
+
+-- The Top p_limit of one game, at one level (p_level) or over all five (p_level NULL), and the requesting
+-- device's own place (is_you) even when it is below the Top. No ids: place, nickname (NULL when
+-- hidden), hidden, points, play time, is_you. p_device may be NULL (no player on this device).
+CREATE FUNCTION arcade_round.league_board(p_game text, p_level text, p_device text, p_limit integer)
+RETURNS TABLE (place bigint, nickname text, hidden boolean, points bigint, play_time_ms bigint, is_you boolean)
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+DECLARE
+    v_you uuid;
+BEGIN
+    IF p_game IS NULL OR p_game NOT IN ('robo-factory', 'robo-pairs', 'face-lab', 'circuit-rush', 'robo-recall', 'robo-snake')
+       OR (p_level IS NOT NULL AND p_level NOT IN ('trainee', 'engineer', 'expert', 'master', 'legend'))
+       OR p_limit IS NULL OR p_limit NOT BETWEEN 1 AND 50
+       OR (p_device IS NOT NULL AND NOT arcade_round.hex64_ok(p_device)) THEN
+        PERFORM arcade_round.fail('bad_request');
+    END IF;
+    IF p_device IS NOT NULL THEN v_you := arcade_round.player_of_device(p_device); END IF;
+    RETURN QUERY
+    WITH entries AS (
+        SELECT b.player_id, pg_catalog.sum(b.points)::bigint AS points, pg_catalog.sum(b.play_time_ms)::bigint AS play_time_ms
+          FROM arcade_round.league_bests AS b
+         WHERE b.game = p_game AND (p_level IS NULL OR b.level = p_level) AND b.points > 0
+         GROUP BY b.player_id
+    ), ranked AS (
+        SELECT e.*, pg_catalog.rank() OVER (ORDER BY e.points DESC, arcade_round.play_tenths(e.play_time_ms)) AS place
+          FROM entries AS e
+    )
+    SELECT r.place, CASE WHEN p.hidden THEN NULL ELSE p.nickname END, p.hidden, r.points, r.play_time_ms, (r.player_id = v_you)
+      FROM ranked AS r JOIN arcade_round.players AS p ON p.player_id = r.player_id
+     WHERE r.place <= p_limit OR r.player_id = v_you
+     ORDER BY r.place, p.nickname_key;
+END
+$$;
+
+-- ── Admin (the API checks the admin's role first; p_admin is the admin's account id) ────────────
+
+-- Players by nickname (or the newest), for hide and rename: never a device, a code or a network key.
+CREATE FUNCTION arcade_round.league_admin_players(p_query text, p_limit integer)
+RETURNS TABLE (player_id uuid, nickname text, hidden boolean, created_at timestamptz, results bigint)
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+    SELECT p.player_id, p.nickname, p.hidden, p.created_at,
+           (SELECT pg_catalog.count(*) FROM arcade_round.league_rounds AS l WHERE l.player_id = p.player_id AND l.status = 'completed')
+      FROM arcade_round.players AS p
+     WHERE p_query IS NULL OR p_query = '' OR p.nickname_key LIKE '%' || pg_catalog.replace(pg_catalog.replace(arcade_round.nickname_key(p_query), '%', ''), '_', '\_') || '%'
+     ORDER BY p.created_at DESC
+     LIMIT LEAST(GREATEST(COALESCE(p_limit, 50), 1), 100)
+$$;
+
+-- Results to review: flagged, rejected or excluded rounds (p_filter 'flagged' | 'rejected' | 'excluded'), or
+-- every finished round ('all'), newest first.
+CREATE FUNCTION arcade_round.league_admin_results(p_filter text, p_limit integer)
+RETURNS TABLE (round_id uuid, nickname text, game text, level text, status text, points integer, play_time_ms integer,
+               flags text[], reason text, ended_at timestamptz, excluded_at timestamptz, excluded_reason text, is_best boolean)
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+BEGIN
+    IF p_filter IS NULL OR p_filter NOT IN ('flagged', 'rejected', 'excluded', 'all') THEN PERFORM arcade_round.fail('bad_request'); END IF;
+    RETURN QUERY
+    SELECT l.round_id, p.nickname, l.game, l.level, l.status, l.points, l.play_time_ms, l.flags, l.reason, l.ended_at,
+           l.excluded_at, l.excluded_reason,
+           EXISTS (SELECT 1 FROM arcade_round.league_bests AS b WHERE b.round_id = l.round_id)
+      FROM arcade_round.league_rounds AS l JOIN arcade_round.players AS p ON p.player_id = l.player_id
+     WHERE l.status IN ('completed', 'rejected', 'no_result')
+       AND CASE p_filter
+             WHEN 'flagged' THEN pg_catalog.cardinality(l.flags) > 0 AND l.excluded_at IS NULL
+             WHEN 'rejected' THEN l.status = 'rejected'
+             WHEN 'excluded' THEN l.excluded_at IS NOT NULL
+             ELSE true END
+     ORDER BY l.ended_at DESC NULLS LAST
+     LIMIT LEAST(GREATEST(COALESCE(p_limit, 50), 1), 200);
+END
+$$;
+
+CREATE FUNCTION arcade_round.league_admin_set_hidden(p_admin text, p_player uuid, p_hidden boolean)
+RETURNS TABLE (status text)
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, pg_temp SET lock_timeout = '2s' AS $$
+DECLARE
+    v_was boolean;
+BEGIN
+    IF p_admin IS NULL OR pg_catalog.char_length(p_admin) NOT BETWEEN 1 AND 64 OR p_player IS NULL OR p_hidden IS NULL THEN
+        PERFORM arcade_round.fail('bad_request');
+    END IF;
+    SELECT p.hidden INTO v_was FROM arcade_round.players AS p WHERE p.player_id = p_player FOR UPDATE;
+    IF NOT FOUND THEN status := 'player_not_found'; RETURN NEXT; RETURN; END IF;
+    IF v_was IS DISTINCT FROM p_hidden THEN
+        UPDATE arcade_round.players AS p SET hidden = p_hidden WHERE p.player_id = p_player;
+        INSERT INTO arcade_round.league_admin_audit (admin_ref, action, player_id)
+        VALUES (p_admin, CASE WHEN p_hidden THEN 'hide_player' ELSE 'show_player' END, p_player);
+    END IF;
+    status := 'done'; RETURN NEXT;
+END
+$$;
+
+-- A new nickname under the same rules as joining (C37, reserved names, unique by nickname key).
+CREATE FUNCTION arcade_round.league_admin_rename(p_admin text, p_player uuid, p_nickname text)
+RETURNS TABLE (status text)
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, pg_temp SET lock_timeout = '2s' AS $$
+DECLARE
+    v_old text;
+BEGIN
+    IF p_admin IS NULL OR pg_catalog.char_length(p_admin) NOT BETWEEN 1 AND 64 OR p_player IS NULL
+       OR p_nickname IS NULL OR pg_catalog.char_length(p_nickname) > 64 THEN
+        PERFORM arcade_round.fail('bad_request');
+    END IF;
+    IF NOT arcade_round.nickname_ok(p_nickname) THEN status := 'nickname_invalid'; RETURN NEXT; RETURN; END IF;
+    IF EXISTS (SELECT 1 FROM arcade_round.reserved_nicknames AS r WHERE r.nickname_key = arcade_round.nickname_key(p_nickname)) THEN
+        status := 'nickname_taken'; RETURN NEXT; RETURN;
+    END IF;
+    SELECT p.nickname INTO v_old FROM arcade_round.players AS p WHERE p.player_id = p_player FOR UPDATE;
+    IF NOT FOUND THEN status := 'player_not_found'; RETURN NEXT; RETURN; END IF;
+    BEGIN
+        UPDATE arcade_round.players AS p SET nickname = p_nickname, nickname_key = arcade_round.nickname_key(p_nickname) WHERE p.player_id = p_player;
+    EXCEPTION WHEN unique_violation THEN
+        status := 'nickname_taken'; RETURN NEXT; RETURN;
+    END;
+    INSERT INTO arcade_round.league_admin_audit (admin_ref, action, player_id, detail)
+    VALUES (p_admin, 'rename_player', p_player, pg_catalog.jsonb_build_object('from', v_old, 'to', p_nickname));
+    status := 'done'; RETURN NEXT;
+END
+$$;
+
+-- Excludes a completed result (decision 11). The player's best at that game and level is taken again from
+-- their other completed, not excluded rounds, by the C26 order (more points; then a shorter play time in
+-- 0.1 s; then the earlier). The best row is locked first, so a result arriving at the same time is
+-- compared with the new best.
+CREATE FUNCTION arcade_round.league_admin_exclude(p_admin text, p_round uuid, p_reason text)
+RETURNS TABLE (status text)
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, pg_temp SET lock_timeout = '2s' AS $$
+DECLARE
+    v_round arcade_round.league_rounds%ROWTYPE;
+    v_best record;
+BEGIN
+    IF p_admin IS NULL OR pg_catalog.char_length(p_admin) NOT BETWEEN 1 AND 64 OR p_round IS NULL THEN
+        PERFORM arcade_round.fail('bad_request');
+    END IF;
+    IF p_reason IS NULL OR pg_catalog.char_length(pg_catalog.btrim(p_reason)) NOT BETWEEN 5 AND 300 THEN
+        status := 'reason_required'; RETURN NEXT; RETURN;
+    END IF;
+    SELECT * INTO v_round FROM arcade_round.league_rounds AS l WHERE l.round_id = p_round;
+    IF NOT FOUND THEN status := 'round_not_found'; RETURN NEXT; RETURN; END IF;
+    PERFORM 1 FROM arcade_round.league_bests AS b
+     WHERE b.player_id = v_round.player_id AND b.game = v_round.game AND b.level = v_round.level FOR UPDATE;
+    SELECT * INTO v_round FROM arcade_round.league_rounds AS l WHERE l.round_id = p_round FOR UPDATE;
+    IF v_round.excluded_at IS NOT NULL THEN status := 'already_excluded'; RETURN NEXT; RETURN; END IF;
+    IF v_round.status <> 'completed' THEN status := 'not_completed'; RETURN NEXT; RETURN; END IF;
+
+    UPDATE arcade_round.league_rounds AS l SET excluded_at = pg_catalog.now(), excluded_reason = pg_catalog.btrim(p_reason)
+     WHERE l.round_id = p_round;
+    SELECT l.round_id, l.points, l.play_time_ms, l.ended_at INTO v_best
+      FROM arcade_round.league_rounds AS l
+     WHERE l.player_id = v_round.player_id AND l.game = v_round.game AND l.level = v_round.level
+       AND l.status = 'completed' AND l.excluded_at IS NULL
+     ORDER BY l.points DESC, arcade_round.play_tenths(l.play_time_ms), l.ended_at
+     LIMIT 1;
+    IF v_best.round_id IS NULL THEN
+        DELETE FROM arcade_round.league_bests AS b WHERE b.player_id = v_round.player_id AND b.game = v_round.game AND b.level = v_round.level;
+    ELSE
+        INSERT INTO arcade_round.league_bests AS b (player_id, game, level, points, play_time_ms, round_id, achieved_at)
+        VALUES (v_round.player_id, v_round.game, v_round.level, v_best.points, v_best.play_time_ms, v_best.round_id, v_best.ended_at)
+        ON CONFLICT (player_id, game, level) DO UPDATE
+           SET points = EXCLUDED.points, play_time_ms = EXCLUDED.play_time_ms, round_id = EXCLUDED.round_id, achieved_at = EXCLUDED.achieved_at;
+    END IF;
+    INSERT INTO arcade_round.league_admin_audit (admin_ref, action, player_id, round_id, detail)
+    VALUES (p_admin, 'exclude_result', v_round.player_id, p_round,
+            pg_catalog.jsonb_build_object('reason', pg_catalog.btrim(p_reason), 'game', v_round.game, 'level', v_round.level, 'points', v_round.points));
+    status := 'done'; RETURN NEXT;
+EXCEPTION
+    WHEN lock_not_available OR deadlock_detected OR serialization_failure THEN
+        RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'storage_busy';
+END
+$$;
+
+-- The latest admin actions, with the player's current nickname (never an id beyond the round's).
+CREATE FUNCTION arcade_round.league_admin_audit_list(p_limit integer)
+RETURNS TABLE (at timestamptz, admin_ref text, action text, nickname text, round_id uuid, detail jsonb)
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+    SELECT a.at, a.admin_ref, a.action, p.nickname, a.round_id, a.detail
+      FROM arcade_round.league_admin_audit AS a LEFT JOIN arcade_round.players AS p ON p.player_id = a.player_id
+     ORDER BY a.at DESC, a.audit_id DESC
+     LIMIT LEAST(GREATEST(COALESCE(p_limit, 50), 1), 200)
+$$;
+
+REVOKE ALL ON ALL FUNCTIONS IN SCHEMA arcade_round FROM PUBLIC;
+
+DO $runtime_access$
+BEGIN
+    IF EXISTS (SELECT 1 FROM pg_catalog.pg_roles WHERE rolname = 'robotactic_app') THEN
+        GRANT EXECUTE ON FUNCTION
+            arcade_round.league_board(text, text, text, integer),
+            arcade_round.league_admin_players(text, integer),
+            arcade_round.league_admin_results(text, integer),
+            arcade_round.league_admin_set_hidden(text, uuid, boolean),
+            arcade_round.league_admin_rename(text, uuid, text),
+            arcade_round.league_admin_exclude(text, uuid, text),
+            arcade_round.league_admin_audit_list(integer)
+        TO robotactic_app;
+    END IF;
+END
+$runtime_access$;
+
+RESET ROLE;
+
+INSERT INTO public.schema_migrations(name) VALUES ('022_arcade_league_boards_admin.sql');
 
 -- REVIEWED PROPOSAL ONLY: execute manually AFTER approval and createRuntimeRole.sql.
 -- Explicit tables/columns only. No default grants, role memberships or data changes.

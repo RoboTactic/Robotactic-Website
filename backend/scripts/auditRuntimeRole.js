@@ -1,6 +1,6 @@
 // Read-only audit. Does not provision roles, change passwords, or run migrations.
 const path = require("node:path");
-const { roleName, tables: required } = require("./runtimeRoleDefinition");
+const { roleName, tables: required, definerFunctions } = require("./runtimeRoleDefinition");
 const { getDatabaseConnectionOptions } = require("../config/databaseSsl");
 
 async function auditRuntimeRole(client, { verify = false, runtimeLogin = false } = {}) {
@@ -34,7 +34,10 @@ async function auditRuntimeRole(client, { verify = false, runtimeLogin = false }
       WHERE c.relkind IN ('r','p','v','m','f') AND n.nspname NOT LIKE 'pg_%'
         AND n.nspname <> 'information_schema' ORDER BY n.nspname, c.relname`, [roleName])).rows;
     const columns = (await client.query(`SELECT n.nspname AS schema, c.relname AS "table", a.attname AS name,
-      a.attidentity AS identity, to_regclass(pg_get_serial_sequence(c.oid::regclass::text, a.attname))::oid AS sequence_oid,
+      a.attidentity AS identity,
+      -- Serial sequences matter for the application's public tables only; other schemas (arcade, arcade_round) belong
+      -- to owner roles the administrator cannot open. Their sequences are still checked below like every other one.
+      CASE WHEN n.nspname = 'public' THEN to_regclass(pg_get_serial_sequence(c.oid::regclass::text, a.attname))::oid END AS sequence_oid,
       has_column_privilege(r.oid, c.oid, a.attnum, 'INSERT') AS "insert",
       has_column_privilege(r.oid, c.oid, a.attnum, 'UPDATE') AS "update",
       has_column_privilege(r.oid, c.oid, a.attnum, 'REFERENCES') AS "references",
@@ -77,8 +80,12 @@ async function auditRuntimeRole(client, { verify = false, runtimeLogin = false }
       LEFT JOIN pg_roles r ON r.rolname = $1 WHERE c.relkind = 'S' AND n.nspname NOT LIKE 'pg_%'`, [roleName])).rows;
     const functions = (await client.query(`SELECT n.nspname AS schema, p.proname AS name,
       p.proowner = r.oid AS owned, p.prosecdef AS security_definer,
+      pg_catalog.replace(p.oid::regprocedure::text, ', ', ',') AS signature, p.proconfig AS config,
+      owner.rolname AS owner, owner.rolsuper OR owner.rolcanlogin AS owner_unsafe,
+      EXISTS (SELECT 1 FROM aclexplode(coalesce(p.proacl, acldefault('f', p.proowner))) acl
+        WHERE acl.grantee = 0 AND acl.privilege_type = 'EXECUTE') AS public_execute,
       has_schema_privilege(r.oid,n.oid,'USAGE') AND has_function_privilege(r.oid,p.oid,'EXECUTE') AS executable
-      FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
+      FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace JOIN pg_roles owner ON owner.oid = p.proowner
       LEFT JOIN pg_roles r ON r.rolname = $1
       WHERE n.nspname NOT LIKE 'pg_%' AND n.nspname <> 'information_schema'`, [roleName])).rows;
     const database = (await client.query(`SELECT d.datdba = r.oid AS owned,
@@ -130,7 +137,16 @@ async function auditRuntimeRole(client, { verify = false, runtimeLogin = false }
       for (const sequence of sequences) {
         fail(sequence.usage !== neededSequences.includes(sequence.oid) || sequence.select || sequence.update || sequence.grantable, `Incorrect sequence privileges: ${sequence.schema}.${sequence.name}.`);
       }
-      fail(functions.some(f => f.security_definer && f.executable), "Executable SECURITY DEFINER functions require a separate review, including PUBLIC grants.");
+      // Executable SECURITY DEFINER functions: only the reviewed ones (runtimeRoleDefinition.js), each owned by
+      // its schema's non-login owner role, with a pinned search_path and no EXECUTE for PUBLIC.
+      const reviewed = (f) => {
+        const schema = definerFunctions[f.schema];
+        return Boolean(schema && schema.functions.includes(f.signature) && f.owner === schema.owner && !f.owner_unsafe
+          && !f.public_execute && f.config?.some(setting => /^search_path=pg_catalog, pg_temp$/.test(setting)));
+      };
+      for (const f of functions.filter(item => item.security_definer && item.executable && !reviewed(item))) {
+        findings.push(`Executable SECURITY DEFINER function requires review: ${f.signature}.`);
+      }
     }
     if (runtimeLogin) fail(session.current_user !== roleName || session.session_user !== roleName || !role?.rolcanlogin || !session.client_tls, "A verified TLS login as robotactic_app is required.");
     let plansChecked = 0;

@@ -5,12 +5,14 @@
 -- Requires migration 013 (and therefore the owner role from database/createArcadeFaceLabOwner.sql, D20).
 DO $require_013$
 BEGIN
+    -- Catalog lookups, not to_regclass: the administrator applying this need not have USAGE on the owner's schema (Neon).
     IF NOT EXISTS (SELECT 1 FROM pg_catalog.pg_roles WHERE rolname = 'arcade_facelab_owner')
-       OR pg_catalog.to_regclass('arcade.facelab_rounds') IS NULL THEN
+       OR NOT EXISTS (SELECT 1 FROM pg_catalog.pg_class AS c JOIN pg_catalog.pg_namespace AS n ON n.oid = c.relnamespace WHERE n.nspname = 'arcade' AND c.relname = 'facelab_rounds') THEN
         RAISE EXCEPTION 'Run migration 013 (and database/createArcadeFaceLabOwner.sql, D20) before migration 017.';
     END IF;
     IF NOT EXISTS (SELECT 1 FROM pg_catalog.pg_constraint
-                    WHERE conrelid = 'arcade.facelab_rounds'::regclass AND conname = 'facelab_rounds_level_check') THEN
+                    WHERE conrelid = (SELECT c.oid FROM pg_catalog.pg_class AS c JOIN pg_catalog.pg_namespace AS n ON n.oid = c.relnamespace
+                                      WHERE n.nspname = 'arcade' AND c.relname = 'facelab_rounds') AND conname = 'facelab_rounds_level_check') THEN
         RAISE EXCEPTION 'Migration 017 expected the level check facelab_rounds_level_check from migration 013.';
     END IF;
 END
