@@ -20,6 +20,7 @@ import SnakeGame from './games/snake/SnakeGame';
 import { LeagueLevelRoute } from './league/LeagueScreens';
 import LeagueBoards from './league/LeagueBoards';
 import PreviewNotice from './components/PreviewNotice/PreviewNotice';
+import { useLeagueAvailable } from './league/useLeagueAvailable';
 import NotFound from '../pages/NotFound/NotFound';
 import { ARCADE_GAMES, ARCADE_LEVELS, findGame } from './data/games';
 import { ArcadeShellContext } from './hooks/useGameHooks';
@@ -107,12 +108,20 @@ function ArcadeLayout() {
   );
 }
 
+// League screens only while the League is shown (G.2 decision 4): otherwise the address is "not found", like any
+// unknown page. Nothing is shown while the check is pending.
+function LeagueGate({ children }) {
+  const available = useLeagueAvailable();
+  if (available === null) return null;
+  return available ? children : <NotFound />;
+}
+
 export default function ArcadeApp() {
   return (
     <Routes>
       <Route element={<ArcadeLayout />}>
         <Route index element={<ArcadeHub />} />
-        <Route path="league" element={<LeagueBoards />} />
+        <Route path="league" element={<LeagueGate><LeagueBoards /></LeagueGate>} />
         {ARCADE_GAMES.map((game) => {
           const Sheet = PLAYABLE_SHEETS[game.id];
           return <Route key={game.id} path={game.id} element={Sheet ? <Sheet /> : <GamePreview game={game} />} />;
@@ -121,7 +130,7 @@ export default function ArcadeApp() {
           <Route key={`${gameId}-${level.id}`} path={`${gameId}/${level.id}`} element={<LevelRoute levelId={level.id} />} />
         )))}
         {Object.entries(LEAGUE_GAMES).flatMap(([gameId, Game]) => ARCADE_LEVELS.map((level) => (
-          <Route key={`${gameId}-${level.id}-league`} path={`${gameId}/${level.id}/league`} element={<LeagueLevelRoute gameId={gameId} levelId={level.id} Game={Game} />} />
+          <Route key={`${gameId}-${level.id}-league`} path={`${gameId}/${level.id}/league`} element={<LeagueGate><LeagueLevelRoute gameId={gameId} levelId={level.id} Game={Game} /></LeagueGate>} />
         )))}
         {LeaguePreview && <Route path="league-preview" element={<Suspense fallback={null}><LeaguePreview /></Suspense>} />}
         {LeagueJourney && <Route path="league-journey" element={<Suspense fallback={null}><LeagueJourney /></Suspense>} />}

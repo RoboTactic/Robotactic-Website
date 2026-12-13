@@ -33,7 +33,7 @@ const CONTENT_SCOPES = {
   sponsors: "sponsors",
 };
 
-function createApiRoutes({ pool, authTokenSecret, corsOrigins, isProduction, storage, analytics, arcadeSessionSecret, playerIdentitySecret, roundKeys, poolKeys, leagueClock }) {
+function createApiRoutes({ pool, authTokenSecret, corsOrigins, isProduction, storage, analytics, arcadeSessionSecret, playerIdentitySecret, roundKeys, poolKeys, leagueClock, leagueReads = null }) {
   const router = express.Router();
   const publicRouter = express.Router();
   const adminRouter = express.Router();
@@ -57,7 +57,7 @@ function createApiRoutes({ pool, authTokenSecret, corsOrigins, isProduction, sto
 
   router.use("/health", healthRoutes);
   router.use("/arcade/players", createPlayerRoutes({ pool, corsOrigins, identitySecret: playerIdentitySecret }));
-  router.use("/arcade/league", createLeagueRoutes({ pool, corsOrigins, identitySecret: playerIdentitySecret, roundKeys, poolKeys, now: leagueClock }));
+  router.use("/arcade/league", createLeagueRoutes({ pool, corsOrigins, identitySecret: playerIdentitySecret, roundKeys, poolKeys, now: leagueClock, readLimiter: leagueReads }));
   router.use("/arcade", createArcadeRoutes({ pool, corsOrigins, arcadeSessionSecret }));
 
   publicRouter.get("/section-visibility", visibilityController.get);
@@ -151,8 +151,11 @@ function createApiRoutes({ pool, authTokenSecret, corsOrigins, isProduction, sto
   leagueAdminRouter.post("/players/:id/hidden", leagueAdmin.setHidden);
   leagueAdminRouter.post("/players/:id/rename", leagueAdmin.rename);
   leagueAdminRouter.get("/results", leagueAdmin.results);
-  leagueAdminRouter.post("/results/:id/exclude", leagueAdmin.exclude);
+  // Excluding a result is final and Super Admin only (G.2 decision 3), checked here on the server.
+  leagueAdminRouter.post("/results/:id/exclude", authorize("league-exclude"), leagueAdmin.exclude);
   leagueAdminRouter.get("/audit", leagueAdmin.audit);
+  leagueAdminRouter.get("/schedule", authorize("league-schedule"), leagueAdmin.schedule);
+  leagueAdminRouter.put("/schedule", authorize("league-schedule"), leagueAdmin.setSchedule);
   adminRouter.use("/league", leagueAdminRouter);
 
   for (const [resource, scope] of Object.entries(CONTENT_SCOPES)) {

@@ -158,6 +158,11 @@ test("League boards and admin tools: ranking, privacy, permissions, audit and co
       await assert.rejects(pool.query("INSERT INTO arcade_round.league_admin_audit (admin_ref, action) VALUES ('1', 'hide_player')"), { code: "42501" });
     });
 
+    await t.test("availability (G.2 decision 4): true where the League is configured, with no cookie", async () => {
+      const result = await request("GET", "/arcade/league/availability", { origin: null });
+      assert.deepEqual([result.status, result.body], [200, { available: true }]);
+    });
+
     await t.test("before the first copy: no rows and no time; the runtime role then takes today's copy", async () => {
       const empty = await board("robo-pairs", "trainee");
       assert.deepEqual([empty.status, empty.body.rows, empty.body.publishedAt, empty.body.windowState], [200, [], null, "open"]);
@@ -284,15 +289,31 @@ test("League boards and admin tools: ranking, privacy, permissions, audit and co
       assert.deepEqual(await restore("DeltaPrime"), { status: "restored", nickname: "DeltaPrime" });
     });
 
+    await t.test("only Super Admin may exclude (G.2 decision 3): a Competition Manager is refused and nothing changes", async () => {
+      const before = (await asOwner("SELECT count(*)::int AS c FROM arcade_round.league_admin_audit")).rows[0].c;
+      const refused = await adminAs("manager", "POST", `/results/${ids.alpha}/exclude`, { reason: "Replay on a shared tablet" });
+      assert.equal(refused.status, 403);
+      assert.equal((await adminAs("workshops", "POST", `/results/${ids.alpha}/exclude`, { reason: "Replay on a shared tablet" })).status, 403);
+      const round = (await asOwner("SELECT excluded_at FROM arcade_round.league_rounds WHERE round_id = $1", [ids.alpha])).rows[0];
+      assert.equal(round.excluded_at, null);
+      assert.equal((await asOwner("SELECT count(*)::int AS c FROM arcade_round.league_admin_audit")).rows[0].c, before);
+      assert.equal((await owner.query("SELECT count(*)::int AS c FROM admin_audit_log WHERE action = 'league_result_excluded'")).rows[0].c, 0);
+      // The Competition Manager still reviews results.
+      assert.equal((await adminAs("manager", "GET", "/results?filter=all")).status, 200);
+    });
+
     await t.test("exclude needs a reason, takes the next best, and is audited without private data", async () => {
       const exclude = (who, roundId, reason) => adminAs(who, "POST", `/results/${roundId}/exclude`, { reason });
-      assert.equal((await exclude("manager", ids.alpha, "")).status, 422);
-      assert.equal((await exclude("manager", ids.alpha, "bad")).status, 422);
-      assert.equal((await exclude("manager", ids.alpha, "x".repeat(301))).status, 422);
-      assert.equal((await adminAs("manager", "POST", `/results/${ids.alpha}/exclude`, {})).status, 422);
-      assert.equal((await exclude("manager", ids.rejected, "not a completed result")).status, 409);
-      assert.equal((await exclude("manager", randomUUID(), "no such round here")).status, 404);
-      assert.equal((await exclude("manager", ids.alpha, "  Replay on a shared tablet  ")).status, 200);
+      assert.equal((await exclude("super", ids.alpha, "")).status, 422);
+      assert.equal((await exclude("super", ids.alpha, "bad")).status, 422);
+      assert.equal((await exclude("super", ids.alpha, "x".repeat(301))).status, 422);
+      assert.equal((await adminAs("super", "POST", `/results/${ids.alpha}/exclude`, {})).status, 422);
+      assert.equal((await exclude("super", ids.rejected, "not a completed result")).status, 409);
+      assert.equal((await exclude("super", randomUUID(), "no such round here")).status, 404);
+      assert.equal((await owner.query("SELECT count(*)::int AS c FROM admin_audit_log WHERE action = 'league_result_excluded'")).rows[0].c, 0, "a refusal writes no audit row");
+      assert.equal((await exclude("super", ids.alpha, "  Replay on a shared tablet  ")).status, 200);
+      const general = (await owner.query("SELECT actor_login, target_type, target_id, detail FROM admin_audit_log WHERE action = 'league_result_excluded'")).rows;
+      assert.deepEqual(general.map((row) => [row.actor_login, row.target_type, row.target_id, row.detail.reason]), [["fixture_super", "league_result", ids.alpha, "Replay on a shared tablet"]]);
       assert.equal((await exclude("super", ids.alpha, "a second time is refused")).status, 409);
       assert.equal((await board("robo-pairs", "trainee")).body.rows[0].nickname, "Alpha", "the published copy is unchanged until the next day");
       await nextDay();
@@ -311,19 +332,20 @@ test("League boards and admin tools: ranking, privacy, permissions, audit and co
       assert.deepEqual(excluded.map((row) => [row.roundId, row.excludedReason]), [[ids.alpha, "Replay on a shared tablet"]]);
       // Excluding the last counted result removes the best: the player leaves the board.
       const sara = (await adminAs("manager", "GET", "/results?filter=flagged")).body.data[0];
-      assert.equal((await exclude("manager", sara.roundId, "Flagged fits checked")).status, 200);
+      assert.equal((await exclude("super", sara.roundId, "Flagged fits checked")).status, 200);
       await nextDay();
       assert.equal((await board("robo-pairs", "trainee", "سارة")).body.you, null);
     });
 
     await t.test("concurrency: parallel excludes of one result apply once; parallel renames to one nickname give it once", async () => {
-      const results = await Promise.all(Array.from({ length: 8 }, (_, i) => adminAs(i % 2 ? "super" : "manager", "POST", `/results/${ids.bravo}/exclude`, { reason: `parallel review ${i}` })));
+      const results = await Promise.all(Array.from({ length: 8 }, (_, i) => adminAs("super", "POST", `/results/${ids.bravo}/exclude`, { reason: `parallel review ${i}` })));
       assert.deepEqual(results.map((result) => result.status).sort(), [200, 409, 409, 409, 409, 409, 409, 409]);
       assert.equal((await asOwner("SELECT count(*)::int AS c FROM arcade_round.league_admin_audit WHERE round_id = $1", [ids.bravo])).rows[0].c, 1);
+      assert.equal((await owner.query("SELECT count(*)::int AS c FROM admin_audit_log WHERE target_id = $1", [ids.bravo])).rows[0].c, 1, "one general audit row too");
       const renames = await Promise.all(["Echo", "Foxtrot", "Golf"].map((name) => adminAs("manager", "POST", `/players/${players[name].id}/rename`, { nickname: "SameName" })));
       assert.deepEqual(renames.map((result) => result.status).sort(), [200, 409, 409]);
       // Two results of one player excluded at once: the best is whatever is left, never an excluded one.
-      const results2 = await Promise.all([adminAs("manager", "POST", `/results/${ids.alphaSecond}/exclude`, { reason: "parallel one" }),
+      const results2 = await Promise.all([adminAs("super", "POST", `/results/${ids.alphaSecond}/exclude`, { reason: "parallel one" }),
         adminAs("super", "POST", `/results/${ids.alphaThird}/exclude`, { reason: "parallel two" })]);
       assert.deepEqual(results2.map((result) => result.status), [200, 200]);
       const left = await asOwner("SELECT count(*)::int AS c FROM arcade_round.league_bests WHERE player_id = $1 AND game = 'robo-pairs' AND level = 'trainee'", [players.Alpha.id]);

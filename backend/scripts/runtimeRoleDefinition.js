@@ -41,7 +41,7 @@ Object.assign(tables, {
 
 /*
   The reviewed SECURITY DEFINER functions the runtime role may EXECUTE: Face Lab (migrations 013, 017,
-  D20) and the League (018–023). Each runs as its schema's non-login owner role with a pinned search_path;
+  D20) and the League (018–025). Each runs as its schema's non-login owner role with a pinned search_path;
   the role audit refuses any other executable SECURITY DEFINER function, and these too unless their owner,
   search_path and PUBLIC access are as reviewed. Exact signatures (regprocedure text, no spaces).
   Changes here grant nothing: the migrations' own GRANT lists do.
@@ -62,6 +62,7 @@ const definerFunctions = Object.freeze({
       "arcade_round.commit_league_batch(text,uuid,integer,bytea,bytea,jsonb,text[],boolean,jsonb,jsonb)",
       "arcade_round.create_player(text,text,bytea,text)", "arcade_round.current_player(text)", "arcade_round.forget_device(text)",
       "arcade_round.league_admin_audit_list(integer)", "arcade_round.league_admin_exclude(text,uuid,text)",
+      "arcade_round.league_admin_schedule()", "arcade_round.league_admin_set_schedule(timestamp with time zone,timestamp with time zone,integer)",
       "arcade_round.league_admin_players(text,integer)", "arcade_round.league_admin_rename(text,uuid,text)",
       "arcade_round.league_admin_results(text,integer)", "arcade_round.league_admin_set_hidden(text,uuid,boolean)",
       "arcade_round.league_publication_latest()", "arcade_round.league_publish(text)",

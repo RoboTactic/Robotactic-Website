@@ -3,6 +3,7 @@ import ArcadeIcon from '../../components/ArcadeIcon/ArcadeIcon';
 import ArcadeWorld from '../../components/ArcadeWorld/ArcadeWorld';
 import { ARCADE_GAMES } from '../../data/games';
 import { useFeatureVisibility } from '../../../services/api/FeatureVisibility';
+import { useLeagueAvailable } from '../../league/useLeagueAvailable';
 import { useArcadeTitle } from '../../hooks/useArcadeTitle';
 import { useLanguage } from '../../../services/api/publicContentLanguage';
 import './ArcadeHub.css';
@@ -15,6 +16,7 @@ export default function ArcadeHub() {
   useArcadeTitle(['ألعاب روبوتاكتيك | RoboTactic', 'RoboTactic Arcade | RoboTactic']);
   // Only games the website lists are named here (Private Preview: discovery only).
   const { isListed, status } = useFeatureVisibility();
+  const leagueShown = useLeagueAvailable() === true; // G.2 decision 4
   const listed = ARCADE_GAMES.filter((game) => isListed(game.id));
   const playable = listed.filter((game) => game.status === 'playable');
   const inDevelopment = listed.filter((game) => game.status !== 'playable');
@@ -28,6 +30,8 @@ export default function ArcadeHub() {
           <p className="arc-notice" role="status"><ArcadeIcon name="info" size={20} /> {t('تعذّر عرض الألعاب الآن. حاول مرة أخرى بعد قليل.', 'Games can’t be listed right now. Try again shortly.')}</p>
         </div>
       )}
+      {leagueShown && (
+        <>
       {/* The League (release decision 12): the competition's leaderboards, one step from the World Map. */}
       <div className="container arc-hub__body">
         <section className="arc-hub__league" aria-labelledby="arc-hub-league">
@@ -39,6 +43,8 @@ export default function ArcadeHub() {
           <ArcadeButton to="/arcade/league" variant="primary" icon="next" iconClassName="arc-flip-rtl">{t('لوحة الصدارة', 'Leaderboards')}</ArcadeButton>
         </section>
       </div>
+        </>
+      )}
       {inDevelopment.length > 0 && (
         <div className="container arc-hub__body">
           <div className="arc-notice arc-notice--dev" role="note">

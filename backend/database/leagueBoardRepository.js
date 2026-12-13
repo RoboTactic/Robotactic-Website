@@ -47,8 +47,9 @@ const setHidden = (pool, { adminRef, playerId, hidden }) =>
   status(pool, "SELECT * FROM arcade_round.league_admin_set_hidden($1::text, $2::uuid, $3::boolean)", [adminRef, playerId, hidden]);
 const rename = (pool, { adminRef, playerId, nickname }) =>
   status(pool, "SELECT * FROM arcade_round.league_admin_rename($1::text, $2::uuid, $3::text)", [adminRef, playerId, nickname]);
-const exclude = (pool, { adminRef, roundId, reason }) =>
-  status(pool, "SELECT * FROM arcade_round.league_admin_exclude($1::text, $2::uuid, $3::text)", [adminRef, roundId, reason]);
+// `db` may be a client inside the caller's transaction (the exclusion and its general audit row commit together).
+const exclude = (db, { adminRef, roundId, reason }) =>
+  status(db, "SELECT * FROM arcade_round.league_admin_exclude($1::text, $2::uuid, $3::text)", [adminRef, roundId, reason]);
 
 async function audit(pool, { limit }) {
   const { rows } = await pool.query("SELECT * FROM arcade_round.league_admin_audit_list($1::integer)", [limit]);

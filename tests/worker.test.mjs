@@ -131,12 +131,33 @@ test("Workers HTTP adapter preserves API routing, authorization, body limits and
       return [response.status, (await response.json()).code];
     } finally { await worker.dispose(); }
   };
-  const both = { PLAYER_IDENTITY_SECRET: randomBytes(32).toString("hex"), ROUND_CONTENT_SECRET: randomBytes(32).toString("hex") };
+  const both = { LEAGUE_ENABLED: "true", PLAYER_IDENTITY_SECRET: randomBytes(32).toString("hex"), ROUND_CONTENT_SECRET: randomBytes(32).toString("hex") };
   assert.deepEqual(await league({}, "https://robotactic.example.com"), [503, "unavailable"]);
   assert.deepEqual(await league({ PLAYER_IDENTITY_SECRET: both.PLAYER_IDENTITY_SECRET }, "https://robotactic.example.com"), [503, "unavailable"]);
   assert.deepEqual(await league({ ...both, ROUND_CONTENT_SECRET: "too-short" }, "https://robotactic.example.com"), [503, "unavailable"]);
   assert.deepEqual(await league(both, "https://untrusted.example.com"), [403, "origin_not_allowed"]);
   assert.deepEqual(await league(both, "https://robotactic.example.com"), [404, "player_not_found"]);
+  // G.2 decision 4: secrets without the build's LEAGUE_ENABLED (a mismatch) fail safe: unavailable, and the
+  // availability answer the website reads is false; with both, true.
+  const { LEAGUE_ENABLED: _flag, ...secretsOnly } = both;
+  assert.deepEqual(await league(secretsOnly, "https://robotactic.example.com"), [503, "unavailable"]);
+  const available = async (bindings) => {
+    const worker = createRuntime({ ...runtime, scriptPath: bundle, bindings: {
+      AUTH_TOKEN_SECRET: randomBytes(32).toString("hex"), CORS_ORIGINS: "https://robotactic.example.com",
+      HYPERDRIVE: { connectionString: "unused-in-these-tests" }, ...bindings } }, true);
+    try {
+      const response = await worker.dispatchFetch("https://robotactic.example.com/api/arcade/league/availability");
+      return response.status === 200 ? (await response.json()).available : response.status;
+    }
+    finally { await worker.dispose(); }
+  };
+  assert.equal(await available({}), false);
+  assert.equal(await available(secretsOnly), false);
+  assert.equal(await available({ LEAGUE_ENABLED: "true", PLAYER_IDENTITY_SECRET: both.PLAYER_IDENTITY_SECRET }), false, "flag without the round secret");
+  // A configured League without its read-limit binding (decision 7) fails closed: 503, which the website reads as
+  // "not available". With the binding (declared with the League in cloudflare.config.ts) the answer is true; this
+  // runtime cannot provide a rate-limit binding, so that case is tested on the Node app (league-boards-db).
+  assert.equal(await available(both), 503);
 
   // The hourly trigger: League upkeep runs only with the League configured, and a database it cannot reach
   // makes each upkeep step report an error code instead of failing the run (analytics off here to isolate it).
@@ -146,13 +167,13 @@ test("Workers HTTP adapter preserves API routing, authorization, body limits and
       HYPERDRIVE: { connectionString: "postgresql://nobody@127.0.0.1:9/none" }, ...bindings } });
     try { return (await (await worker.getWorker()).scheduled({ cron })).outcome; } finally { await worker.dispose(); }
   };
-  const leagueOn = { ROUND_CONTENT_SECRET: randomBytes(32).toString("hex") };
+  const leagueOn = { LEAGUE_ENABLED: "true", ROUND_CONTENT_SECRET: randomBytes(32).toString("hex") };
   assert.equal(await scheduled("17 * * * *", {}), "ok");
   assert.equal(await scheduled("17 * * * *", leagueOn), "ok", "upkeep, the catch-up included, reports errors without failing");
-  // The 00:00 Riyadh trigger only publishes the leaderboards: nothing to do without the League; a database it
-  // cannot reach fails the run (logged), and the hourly catch-up takes the copy later (RD-5).
-  assert.equal(await scheduled("0 21 * * *", {}), "ok");
-  assert.notEqual(await scheduled("0 21 * * *", leagueOn), "ok");
+  // The 5-minute publication check only publishes the leaderboards: nothing to do without the League; a database
+  // it cannot reach fails the run (logged), and the next check or the hourly catch-up takes the copy (RD-5).
+  assert.equal(await scheduled("*/5 * * * *", {}), "ok");
+  assert.notEqual(await scheduled("*/5 * * * *", leagueOn), "ok");
 
   const unconfigured = createRuntime({ ...runtime, scriptPath: bundle });
   try {

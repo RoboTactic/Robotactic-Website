@@ -6,6 +6,7 @@ import Mascot from '../Mascot/Mascot';
 import Stars from '../Stars/Stars';
 import { ARCADE_GAMES, ARCADE_LEVELS } from '../../data/games';
 import { useFeatureVisibility } from '../../../services/api/FeatureVisibility';
+import { LEAGUE_BUILD_ENABLED } from '../../league/leagueFeature';
 import { MAX_STARS_PER_LEVEL, MAX_TOTAL_STARS, getGameStars, getLevelStates, getTotalStars } from '../../domain/progress';
 import { useArcade, useReducedMotion } from '../../state/useArcade';
 import { useArcadeShell } from '../../hooks/useGameHooks';
@@ -310,7 +311,7 @@ export default function ArcadeWorld() {
             <div className="arc-world__mascot" style={place(mascot)}>
               <Mascot greet={!reduceMotion} label={t('روبوت روبوتاكتيك، مرشدك في الألعاب', 'The RoboTactic robot, your Arcade guide')} />
             </div>
-            {LeagueBeacon && <Suspense fallback={null}><LeagueBeacon kind={plan.kind} composition={composition} view={view} /></Suspense>}
+            {LeagueBeacon && LEAGUE_BUILD_ENABLED && <Suspense fallback={null}><LeagueBeacon kind={plan.kind} composition={composition} view={view} /></Suspense>}
             <ul className="arc-world__list" aria-label={t('الألعاب', 'Games')}>
               {places.map(({ id, game, site }) => {
                 const anchor = signAnchor(id);

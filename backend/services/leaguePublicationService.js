@@ -2,10 +2,11 @@ const boards = require("../database/leagueBoardRepository");
 
 /*
   League daily publication (Stage F-1; migration 023; C63, C66; owner decisions RD-5 and P-3).
-    publishMidnight  run by the Worker's 00:00 Riyadh trigger (cron "0 21 * * *"): takes today's copy.
-    catchUp          run by the hourly upkeep: takes today's copy only if it is due and still missing (a failed
-                     midnight run), stamped with its real time. The database decides "due" and "missing" under
-                     one lock, so a late midnight run and the upkeep never both publish a day.
+    publishScheduled run by the Worker every 5 minutes (its 5-minute cron): takes today's copy once the schedule's
+                     publication time has come (Dashboard; default 00:00 Riyadh, C66).
+    catchUp          run by the hourly upkeep: the same check, a second path if the periodic trigger failed.
+  The database decides "due", "missing" and the stored source (scheduled within 10 minutes of the due time, else
+  catch_up, stamped with the real time) under one lock, so no two runs ever publish a day.
   Both report counts, the date and the copies' size only: never a player. The size is checked against the
   owner's storage limits for daily copies: an alert at 15 GB, a ceiling of 20 GB (P-3). Reaching either is
   reported, never acted on: nothing here deletes or shortens anything (RD-1, RD-4).
@@ -25,7 +26,7 @@ async function run(pool, source) {
 }
 
 module.exports = {
-  publishMidnight: (pool) => run(pool, "midnight"),
+  publishScheduled: (pool) => run(pool, "scheduled"),
   catchUp: (pool) => run(pool, "catch_up"),
   storageLevel,
   STORAGE_ALERT_BYTES,

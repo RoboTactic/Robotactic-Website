@@ -1,9 +1,11 @@
 const { httpError } = require("../utils/httpError");
 const repository = require("../database/leagueBoardRepository");
+const audit = require("../database/adminAuditRepository");
 
 /*
   League admin tools (RELEASE-PLAN.md stage F; release decisions 6 and 11). The router has already
-  checked the admin's role (scope "league": Super Admin or Competition Manager). Every body and
+  checked the admin's role (scope "league": Super Admin or Competition Manager; excluding a result needs
+  "league-exclude": Super Admin only, G.2 decision 3). Every body and
   parameter is checked here; the database checks again and writes the audit row in the same
   transaction as the change. The audit holds the admin's account id, never a player's device or code.
 */
@@ -45,10 +47,28 @@ module.exports = {
     if (typeof nickname !== "string" || nickname.length > 64) throw httpError(400, "The request is not valid.");
     return done(await repository.rename(pool, { adminRef: adminRef(admin), playerId: id(playerId), nickname: nickname.normalize("NFC").trim() }));
   },
+  // Final and Super Admin only (G.2 decision 3; the router checks scope "league-exclude"). The exclusion, its
+  // League audit row and its row in the general append-only audit log commit together or not at all.
   async exclude(pool, admin, roundId, value) {
     const { reason } = body(value, ["reason"]);
     if (typeof reason !== "string" || reason.length > 300) throw httpError(422, STATUS.reason_required[1]);
-    return done(await repository.exclude(pool, { adminRef: adminRef(admin), roundId: id(roundId), reason: reason.normalize("NFC") }));
+    const round = id(roundId);
+    const text = reason.normalize("NFC");
+    const client = await pool.connect();
+    try {
+      await client.query("BEGIN");
+      const status = await repository.exclude(client, { adminRef: adminRef(admin), roundId: round, reason: text });
+      if (status === "done") {
+        await audit.record(client, { actor: admin, action: "league_result_excluded", targetType: "league_result", targetId: round, detail: { reason: text.trim() } });
+      }
+      await client.query("COMMIT");
+      return done(status);
+    } catch (error) {
+      await client.query("ROLLBACK").catch(() => {});
+      throw error;
+    } finally {
+      client.release();
+    }
   },
   audit: (pool) => repository.audit(pool, { limit: 100 }),
 };

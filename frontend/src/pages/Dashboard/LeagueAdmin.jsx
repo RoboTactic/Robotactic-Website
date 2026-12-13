@@ -7,8 +7,8 @@ import './LeagueAdmin.css';
 /*
   League admin tools (/dashboard/league), Super Admin and Competition Manager (the server enforces the
   same, scope "league"; release decisions 6 and 11):
-    results  flagged, rejected or excluded results; exclude a completed result with a reason (5–300
-             characters). The player's best at that level is then taken from their other rounds.
+    results  flagged, rejected or excluded results; Super Admin only: exclude a completed result with a reason
+             (5–300 characters; final, G.2 decision 3). The player's best is then taken from their other rounds.
     players  find a nickname, hide it from the boards (the place stays), or rename it under the joining
              rules. A renamed player restores with the new nickname. A Player Code is never shown.
     audit    the latest admin actions: who (account id), what and when.
@@ -87,7 +87,7 @@ function ExcludeDialog({ target, language, onDone, onCancel }) {
   );
 }
 
-function Results({ language, notify }) {
+function Results({ language, notify, canExclude }) {
   const [filter, setFilter] = useState('flagged');
   const list = useAdminList(`/admin/league/results?filter=${filter}`);
   const [target, setTarget] = useState(null);
@@ -115,7 +115,7 @@ function Results({ language, notify }) {
                 {row.excludedAt && <span className="la-chip la-chip--off">{t(['مستبعدة', 'Excluded'], language)}: <span dir="auto">{row.excludedReason}</span></span>}
                 <span className="la-muted">{when(row.endedAt, language)}</span>
               </div>
-              {row.status === 'completed' && !row.excludedAt && (
+              {canExclude && row.status === 'completed' && !row.excludedAt && (
                 <button type="button" className="dash-action dash-action--danger" onClick={() => setTarget(row)}>{t(['استبعاد…', 'Exclude…'], language)}</button>
               )}
             </li>
@@ -218,7 +218,9 @@ function Audit({ language, version }) {
   );
 }
 
-export default function LeagueAdmin({ language, notify }) {
+export default function LeagueAdmin({ language, notify, admin }) {
+  // Excluding a result is final and Super Admin only (G.2 decision 3); the server refuses anyone else.
+  const canExclude = admin?.role_code === 'super_admin';
   const [version, setVersion] = useState(0);
   return (
     <div className="la">
@@ -229,7 +231,7 @@ export default function LeagueAdmin({ language, notify }) {
           <p>{t(['مراجعة النتائج، واستبعاد نتيجة بسبب مكتوب، وإخفاء الأسماء أو تغييرها. كل إجراء يُسجَّل.', 'Review results, exclude a result with a written reason, and hide or rename nicknames. Every action is logged.'], language)}</p>
         </div>
       </header>
-      <Results language={language} notify={(text) => { notify?.(text); setVersion((value) => value + 1); }} />
+      <Results language={language} canExclude={canExclude} notify={(text) => { notify?.(text); setVersion((value) => value + 1); }} />
       <Players language={language} onChanged={() => setVersion((value) => value + 1)} />
       <Audit language={language} version={version} />
     </div>

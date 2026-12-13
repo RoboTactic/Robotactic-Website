@@ -159,7 +159,7 @@ test("League daily publication: ranking, ties, immutability, one copy a day, cat
       first = await publishAt("2027-01-10T21:00:00Z");
       assert.equal(first.created, true);
       const row = (await asOwner("SELECT riyadh_date::text AS d, source, published_at FROM arcade_round.league_publications")).rows[0];
-      assert.deepEqual([row.d, row.source, row.published_at.toISOString()], ["2027-01-11", "midnight", "2027-01-10T21:00:00.000Z"]);
+      assert.deepEqual([row.d, row.source, row.published_at.toISOString()], ["2027-01-11", "scheduled", "2027-01-10T21:00:00.000Z"]);
       assert.ok(Number(first.snapshot_bytes) > 0, "the copies' size is reported (P-3)");
     });
 
@@ -283,12 +283,72 @@ test("League daily publication: ranking, ties, immutability, one copy a day, cat
       assert.equal(next.find((row) => row.nickname === "Echo").place, echoPlace - 1, "players below move up (C44)");
     });
 
+    await t.test("a configured publication time (migration 025): nothing before it, once at it, late copies are catch_up", async () => {
+      // 06:00 Riyadh, set through the Dashboard's function (the API checks Super Admin; the window has not started yet).
+      const set = (starts, ends, minute) => pool.query("SELECT * FROM arcade_round.league_admin_set_schedule($1::timestamptz, $2::timestamptz, $3)", [starts, ends, minute]).then((r) => r.rows[0]);
+      const window = [at("2027-01-10", "10:00:00"), at("2027-01-20", "12:00:00")];
+      assert.equal((await set(window[0], window[1], 360)).status, "done");
+      assert.equal((await set(window[0], window[1], 360)).status, "unchanged");
+      assert.equal((await publishAt(at("2027-01-19", "00:00:00"))).created, false, "00:00 is no longer due");
+      assert.equal((await publishAt(at("2027-01-19", "05:59:59"), "catch_up")).created, false);
+      const onTime = await publishAt(at("2027-01-19", "06:05:00"), "scheduled");
+      assert.equal(onTime.created, true);
+      assert.equal((await publishAt(at("2027-01-19", "06:10:00"), "scheduled")).created, false, "never twice a day");
+      const row = (await asOwner("SELECT source, published_at FROM arcade_round.league_publications WHERE riyadh_date = '2027-01-19'")).rows[0];
+      assert.deepEqual([row.source, row.published_at.toISOString()], ["scheduled", new Date(at("2027-01-19", "06:05:00")).toISOString()]);
+      // The time moves earlier after today's due moment has already passed unseen: the next run takes the
+      // day once, as catch_up, at its real time; nothing earlier is back-filled.
+      assert.equal((await set(window[0], window[1], 180)).status, "done");
+      const late = await publishAt(at("2027-01-20", "05:00:00"), "scheduled");
+      assert.equal(late.created, true);
+      assert.equal((await asOwner("SELECT source FROM arcade_round.league_publications WHERE riyadh_date = '2027-01-20'")).rows[0].source, "catch_up");
+      assert.equal((await asOwner("SELECT count(*)::int AS c FROM arcade_round.league_publications WHERE riyadh_date BETWEEN '2027-01-19' AND '2027-01-20'")).rows[0].c, 2);
+    });
+
+    await t.test("a schedule change waits for a running publication, and the next run reads the saved time", async () => {
+      const [a, b] = [await connect(), await connect()];
+      try {
+        await asOwner("SELECT arcade_round.set_league_window($1::timestamptz, $2::timestamptz)", [at("2027-02-01", "00:00:00"), at("2027-02-10", "12:00:00")]);
+        await a.query("BEGIN");
+        await a.query("SELECT * FROM arcade_round.league_admin_set_schedule($1::timestamptz, $2::timestamptz, 120)", [at("2027-02-01", "00:00:00"), at("2027-02-10", "12:00:00")]);
+        let settled = false;
+        const pending = publishAt(at("2027-02-02", "01:00:00"), "scheduled", b).then((r) => { settled = true; return r; });
+        await new Promise((resolve) => setTimeout(resolve, 300));
+        assert.equal(settled, false, "the publication waits for the uncommitted schedule change");
+        await a.query("COMMIT");
+        assert.equal((await pending).created, false, "01:00 is before the new 02:00 publication time");
+        assert.equal((await publishAt(at("2027-02-02", "02:00:00"), "scheduled", b)).created, true);
+      } finally { await a.query("ROLLBACK").catch(() => {}); await a.end(); await b.end(); }
+    });
+
+    await t.test("schedule rules: end after start; a started competition keeps its start; a passed end is final (C42)", async () => {
+      const set = (starts, ends, minute = 0) => pool.query("SELECT * FROM arcade_round.league_admin_set_schedule($1::timestamptz, $2::timestamptz, $3)", [starts, ends, minute]).then((r) => r.rows[0]);
+      const before = await digest();
+      await asOwner("SELECT arcade_round.set_league_window(date_trunc('second', now()) - interval '5 days', date_trunc('second', now()) - interval '1 day')");
+      const ended = (await pool.query("SELECT starts_at, ends_at FROM arcade_round.league_admin_schedule()")).rows[0];
+      assert.equal((await set(ended.starts_at, new Date(Date.now() + 86_400_000).toISOString())).status, "end_locked");
+      await asOwner("SELECT arcade_round.set_league_window(date_trunc('second', now()) - interval '2 days', date_trunc('second', now()) + interval '5 days')");
+      const live = (await pool.query("SELECT starts_at, ends_at FROM arcade_round.league_admin_schedule()")).rows[0];
+      assert.equal((await set(new Date(Date.now() - 3 * 86_400_000).toISOString(), live.ends_at)).status, "start_locked");
+      assert.equal((await set(live.starts_at, new Date(Date.now() - 60_000).toISOString())).status, "end_in_past");
+      assert.equal((await set(live.starts_at, live.starts_at)).status, "bad_window");
+      const moved = await set(live.starts_at, new Date(Date.now() + 9 * 86_400_000).toISOString());
+      assert.deepEqual([moved.status, moved.old_ends.toISOString()], ["done", live.ends_at.toISOString()]);
+      await assert.rejects(set(live.starts_at, live.ends_at, 1440), /bad_request/);
+      // A start stored to the microsecond and sent back to the millisecond (as a browser does) is the same start.
+      await asOwner("SELECT arcade_round.set_league_window(now() - interval '1 day' + interval '123 microseconds', now() + interval '5 days')");
+      const micro = (await asOwner("SELECT starts_at, starts_at::text AS exact FROM arcade_round.league_window")).rows[0];
+      const kept = await set(micro.starts_at.toISOString(), new Date(Date.now() + 8 * 86_400_000).toISOString());
+      assert.equal(kept.status, "done", "not start_locked");
+      assert.equal((await asOwner("SELECT starts_at::text AS exact FROM arcade_round.league_window")).rows[0].exact, micro.exact, "the stored start is kept exactly");
+      assert.deepEqual(await digest(), before, "no schedule change touches a published copy");
+    });
+
     await t.test("the runtime publish uses the database's clock; the latest copy reports the window", async () => {
       const latest = (await pool.query("SELECT riyadh_date::text AS d, source, window_state FROM arcade_round.league_publication_latest()")).rows[0];
-      assert.deepEqual([latest.d, latest.source], ["2027-01-18", "midnight"]);
-      const expected = (await owner.query("SELECT CASE WHEN now() < $1::timestamptz THEN 'upcoming' WHEN now() < $2::timestamptz THEN 'open' ELSE 'ended' END AS s",
-        [at("2027-01-10", "10:00:00"), at("2027-01-20", "12:00:00")])).rows[0].s;
-      assert.equal(latest.window_state, expected);
+      assert.deepEqual([latest.d, latest.source, latest.window_state], ["2027-02-02", "scheduled", "open"]);
+      await asOwner("SELECT arcade_round.set_league_window(now() + interval '1 day', now() + interval '5 days')");
+      assert.equal((await pool.query("SELECT window_state FROM arcade_round.league_publication_latest()")).rows[0].window_state, "upcoming");
       // Outside the window now: the runtime call publishes nothing and changes nothing.
       const before = await digest();
       assert.equal((await pool.query("SELECT * FROM arcade_round.league_publish('midnight')")).rows[0].created, false);

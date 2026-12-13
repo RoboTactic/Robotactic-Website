@@ -33,8 +33,9 @@ const ACTIONS = {
   admin_role_changed: ['تغيير الدور', 'Role changed'], admin_permission_granted: ['منح صلاحية', 'Permission granted'],
   admin_permission_revoked: ['سحب صلاحية', 'Permission revoked'], admin_activated: ['تفعيل حساب', 'Account activated'],
   admin_deactivated: ['تعطيل حساب', 'Account deactivated'], admin_password_reset: ['إعادة تعيين كلمة المرور', 'Password reset'],
+  league_schedule_changed: ['تغيير جدول المسابقة', 'Competition schedule changed'], league_result_excluded: ['استبعاد نتيجة في الدوري', 'League result excluded'],
 };
-const when = (value, language) => (value ? new Intl.DateTimeFormat(language === 'ar' ? 'ar-SA-u-nu-latn' : 'en-GB', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(value)) : '—');
+const when = (value, language) => (value ? new Intl.DateTimeFormat(language === 'ar' ? 'ar-SA-u-nu-latn-ca-gregory' : 'en-GB', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Riyadh' }).format(new Date(value)) : '—');
 const directLink = (feature) => `${window.location.origin}${feature === 'hidden-protocol' ? '/#hidden-protocol' : `/arcade/${feature}`}`;
 
 function ChangeDialog({ change, language, onDone, onCancel }) {
@@ -129,6 +130,11 @@ function useList(path) {
 function auditLine(row, language) {
   const detail = row.detail || {};
   if (row.action === 'visibility_changed') return `${t(NAMES[row.targetId] ?? [row.targetId, row.targetId], language)}: ${t(STATES[detail.from] ?? [detail.from, detail.from], language)} → ${t(STATES[detail.to] ?? [detail.to, detail.to], language)}`;
+  if (row.action === 'league_schedule_changed') {
+    const span = (value) => (value ? `${when(value.startsAt, language)} – ${when(value.endsAt, language)} · ${value.publishTime}` : t(['غير مضبوط', 'not set'], language));
+    return `${span(detail.from)} → ${span(detail.to)} (Asia/Riyadh)`;
+  }
+  if (row.action === 'league_result_excluded') return `${t(['الجولة', 'Round'], language)} ${row.targetId.slice(0, 8)}… · ${detail.reason ?? ''}`;
   if (detail.from) return `${row.targetLabel ?? '#' + row.targetId}: ${detail.from} → ${detail.to}`;
   if (detail.scopes) return `${row.targetLabel ?? '#' + row.targetId}: ${detail.scopes.join('، ')}`;
   return row.targetLabel ?? `#${row.targetId}`;

@@ -55,4 +55,6 @@ module.exports = {
   playerIdentitySecret: playerIdentitySecretValid ? playerIdentitySecret : undefined,
   roundKeys,
   poolKeys,
+  // G.2 decision 4: LEAGUE_ENABLED=false turns League rounds off on this server (they answer unavailable).
+  leagueEnabled: process.env.LEAGUE_ENABLED !== "false",
 };

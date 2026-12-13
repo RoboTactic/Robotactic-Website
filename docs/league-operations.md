@@ -8,7 +8,8 @@ For the general Worker set-up, see `cloudflare-deployment.md`; for the database,
 
 | Name | Kind | Purpose | When missing or invalid |
 |---|---|---|---|
-| `ENABLE_LEAGUE` | build variable | Declares the League bindings below on the Worker. | Bindings are not declared and the League answers 503. |
+| `ENABLE_LEAGUE` | build variable | Declares the League bindings below on the Worker, including `LEAGUE_ENABLED` (the runtime switch) and `LEAGUE_READ_LIMITER` (600 League reads per minute per network). | Bindings are not declared and the League answers 503. |
+| `VITE_ENABLE_LEAGUE` | public build variable | Shows the League screens (G.2 decision 4). They appear only when this is `true` **and** `/api/arcade/league/availability` answers `true`. | Every League screen and entry point is hidden; Practice is unaffected. `checkCloudflareConfig` refuses a value different from `ENABLE_LEAGUE`. |
 | `PLAYER_IDENTITY_SECRET` | Worker secret, ≥ 32 random bytes | Hashes Player Codes, signs device cookies, derives network keys. | `/api/arcade/players` and `/api/arcade/league/*` answer 503. |
 | `ROUND_CONTENT_SECRET` | Worker secret, ≥ 32 random bytes | Derives every round's content key and encrypts stored round state. Keys are never stored. | `/api/arcade/league/*` answers 503; hourly League upkeep does not run. |
 | `ROUND_CONTENT_KEY_VERSION` | build variable, default `1` | The current secret's version (raise by 1 at each rotation). | Not a whole number from 1: rounds unavailable. |
@@ -108,7 +109,7 @@ Values marked *owner* have no approved number yet and must be decided before act
 - deletes round state past retention;
 - releases stale reservations;
 - deletes counters older than a day;
-- takes today's leaderboard copy if the 00:00 Riyadh run failed (§5).
+- takes today's leaderboard copy if it is due and still missing (§5).
 
 It logs `league_maintenance` with counts or error codes only. `not_configured` there means a limit is unset.
 
@@ -150,18 +151,35 @@ Boards are generated offline, encrypted with the pool key, imported, and each is
 - Only results above 0 from completed, not excluded rounds count. Boards show nicknames only. A hidden player
   shows as "Hidden name", a deleted player as "Deleted player".
 
-**Daily publication** (migration 023; C63, C66):
-- **When:** the boards change once a day. At **00:00 Riyadh** (Worker cron `0 21 * * *`) the Worker takes an
-  immutable copy of every level's ranking and every game's totals; readers always see the latest copy.
-- **Scope:** copies are taken only while the competition window is open and its 00:00 was inside the window, so
-  the first copy is the first midnight after the start.
+**Competition schedule** (Dashboard → Competition schedule; Super Admin only; migration 025; C85, C86):
+- **What it sets:** start, end date and the daily publication time, all in Riyadh time (`Asia/Riyadh`, UTC+03:00).
+  The approved schedule is 13 Dec 2026 00:00 to 7 Jan 2027 12:00.
+- **Activation:** saving the first schedule activates the competition (C2).
+- **Rules the server keeps:**
+  - the end time is always 12:00 (C41);
+  - the publication time stays 00:00 (C66);
+  - a started competition keeps its start, and a passed end cannot change (C42);
+  - an end never moves into the past.
+- **Audit:** every change is in the admin audit log (Dashboard → Game visibility) with old and new values.
+
+**Daily publication** (migrations 023 and 025; C63, C66, C86):
+- **When:** the boards change once a day. Every 5 minutes (Worker cron `*/5 * * * *`) the Worker asks the database
+  whether today's copy is due: due means the schedule's publication time (default 00:00 Riyadh) has come and is
+  inside the competition window. The first copy is the first publication time after the start.
+- **What it takes:** an immutable copy of every level's ranking and every game's totals; readers always see the
+  latest copy.
 - **One copy per day:** each Riyadh date has one copy, which is never replaced or changed.
-- **Missed midnight:** the boards keep the last copy. The next hourly upkeep takes the day's copy once, stamped
-  with its real time (`source = catch_up`). A day the scheduler missed completely is not back-filled.
+- **Source:** `scheduled` when taken within 10 minutes of the due time, else `catch_up`, always with the real time.
+- **Missed run:** the boards keep the last copy. The next 5-minute run or hourly upkeep takes the day's copy once. A
+  day missed completely is not back-filled.
+- **Schedule changes:** a change and a publication take the same database lock and never interleave.
+  - A later time today: today's copy waits for it.
+  - An earlier time after today's copy was taken: tomorrow uses it.
+  - An earlier time before today's copy was taken: the next run takes it (`catch_up`).
 - **Moderation and exclusions:**
   - Hide and rename change the displayed name at once; places and points wait for the next copy.
   - An excluded result leaves the boards at the next copy (release decision 11).
-- **Logs:** `league_publication` (midnight), `league_publication_failed` (with a code), and
+- **Logs:** `league_publication` (when a copy is taken), `league_publication_failed` (with a code), and
   `league_publication_catch_up`; counts and dates only.
 - **Reports:**
   - `SELECT riyadh_date, published_at, source FROM arcade_round.league_publications ORDER BY riyadh_date DESC;`
@@ -181,8 +199,17 @@ Boards are generated offline, encrypted with the pool key, imported, and each is
   | 15,000 | ≈ 24 MB | ≈ 0.8 s |
   | 50,000 | ≈ 87 MB | ≈ 3.3 s |
 
-**Admin** (Super Admin and Competition Manager) works under Dashboard → League. Every action is in the audit log.
-An exclusion cannot be undone.
+**Admin:** Super Admin and Competition Manager work under Dashboard → League.
+- **Exclusion:** **only Super Admin can exclude a result** (G.2 decision 3). It cannot be undone, and it is recorded
+  in the League audit and in the general admin audit log.
+- **Competition Manager:** hides and renames nicknames and reviews results.
+
+**Read protection** (G.2 decision 7):
+- **Limit:** League reads (`GET` under `/api/arcade/league`) are limited to 600 per minute per network.
+- **Where:** the Worker enforces it with `LEAGUE_READ_LIMITER`, the Node server in memory. A configured League
+  without the binding answers 503.
+- **When exceeded:** the answer is `429 rate_limited` with `Retry-After: 60`.
+- **Index:** `league_bests(round_id)` speeds up the admin results list and exclusion.
 
 ### Deleting a player on request (manual procedure until F-2; owner decision P-2)
 
@@ -226,6 +253,6 @@ Run only on a staging Worker and a staging database, never production:
    - leaderboard and "You";
    - admin hide, rename and exclude;
    - audit log.
-5. Check the next hourly run's `league_maintenance` log, and the next 00:00 Riyadh `league_publication` log
-   (only the deployed cron can show it; local tests cover the database and the Worker dispatch).
+5. Check the next hourly run's `league_maintenance` log, and the first `league_publication` log after the
+   publication time (only the deployed cron can show it; local tests cover the database and the Worker dispatch).
 6. Close the window (`set_league_window(NULL, NULL)`) and confirm new rounds answer `competition_closed`.

@@ -28,6 +28,9 @@ function createPool(env) {
   return pool;
 }
 
+// The League's runtime switch (G.2 decision 4), declared by the build together with ENABLE_LEAGUE.
+const leagueOn = (env) => env.LEAGUE_ENABLED === "true";
+
 function apiHandler(env) {
   if (handler) return handler;
   const origins = String(env.CORS_ORIGINS || "").split(",").map(value => value.trim()).filter(Boolean);
@@ -45,7 +48,9 @@ function apiHandler(env) {
     ? env.PLAYER_IDENTITY_SECRET : undefined;
   // League rounds: without a valid ROUND_CONTENT_SECRET, /api/arcade/league answers 503; without the
   // Circuit pool key only Circuit Master and Legend are unavailable.
-  const roundKeys = roundProtocolConfig.loadRoundKeys(env);
+  // G.2 decision 4: the League runs only where its build declared it (LEAGUE_ENABLED, set with ENABLE_LEAGUE) and
+  // its secrets are valid. Leftover secrets without the flag, or the flag without them, answer unavailable.
+  const roundKeys = leagueOn(env) ? roundProtocolConfig.loadRoundKeys(env) : null;
   let poolKeys = null;
   try { poolKeys = circuitPoolKeys.loadPoolKeys(env); } catch { poolKeys = null; }
 
@@ -54,6 +59,7 @@ function apiHandler(env) {
     getClientIp: () => scope.getStore().clientIp,
     analytics: settingsForAnalytics(env),
     analyticsEdgeLimited: true,
+    leagueReadsEdgeLimited: true,
     authTokenSecret: env.AUTH_TOKEN_SECRET,
     corsOrigins: origins,
     nodeEnv: "production",
@@ -81,8 +87,9 @@ function apiError(status, message) {
   } });
 }
 
-// The daily leaderboard publication's trigger (00:00 Riyadh = 21:00 UTC; Riyadh keeps no daylight saving).
-const LEAGUE_PUBLICATION_CRON = "0 21 * * *";
+// The leaderboard publication check (every 5 minutes): the database publishes the day's copy only once the
+// schedule's publication time (Dashboard; default 00:00 Riyadh) has come, and never twice a day.
+const LEAGUE_PUBLICATION_CRON = "*/5 * * * *";
 const codeOf = (error) => (error?.code === "P0001" && /^[a-z_]{1,40}$/.test(error.message) ? error.message : error?.code || "error");
 // Counts, the date and the copies' size only. The 15 GB alert and 20 GB ceiling (P-3) are logged as errors.
 function logPublication(event, report) {
@@ -114,6 +121,18 @@ export default {
           return apiError(429, "Too many requests. Try again later.");
         }
       }
+      // League reads: 600 a minute per network (G.2 decision 7). The binding is declared with the League; a League
+      // that is configured without it fails closed.
+      if ((request.method === "GET" || request.method === "HEAD") && /^\/api\/arcade\/league(?:\/|$)/i.test(pathname)) {
+        if (env.LEAGUE_READ_LIMITER) {
+          if (!(await env.LEAGUE_READ_LIMITER.limit({ key: networkKey(clientIp, env.AUTH_TOKEN_SECRET) })).success) {
+            return new Response(JSON.stringify({ code: "rate_limited", message: "Too many requests. Try again in a moment." }), {
+              status: 429, headers: { "Content-Type": "application/json", "Cache-Control": "no-store", "Retry-After": "60" } });
+          }
+        } else if (leagueOn(env) && roundProtocolConfig.loadRoundKeys(env)) {
+          return apiError(503, "Service temporarily unavailable.");
+        }
+      }
       const limiter = request.method === "POST" && /^\/api\/auth\/login\/?$/i.test(pathname)
         ? env.LOGIN_RATE_LIMITER
         : /^\/api\/admin(?:\/|$)/i.test(pathname) && ["POST", "PUT", "PATCH", "DELETE"].includes(request.method)
@@ -136,15 +155,15 @@ export default {
     }
   },
   async scheduled(controller, env) {
-    const league = Boolean(roundProtocolConfig.loadRoundKeys(env));
-    // The 00:00 Riyadh trigger publishes the day's leaderboard copy (Stage F-1), and only that. A failure is
-    // logged and fails the run; the hourly upkeep then takes the missed copy (RD-5).
+    const league = leagueOn(env) && Boolean(roundProtocolConfig.loadRoundKeys(env));
+    // The publication check takes the day's leaderboard copy when it is due (Stage F-1; schedule, migration 025),
+    // and only that. A failure is logged and fails the run; the next check or the hourly upkeep takes it (RD-5).
     if (controller?.cron === LEAGUE_PUBLICATION_CRON) {
       if (!league) return;
       const pool = createPool(env);
       try {
-        const report = await leaguePublication.publishMidnight(pool);
-        logPublication("league_publication", report);
+        const report = await leaguePublication.publishScheduled(pool);
+        if (report.created) logPublication("league_publication", report);
       } catch (error) {
         console.error(JSON.stringify({ event: "league_publication_failed", code: codeOf(error) }));
         throw error;

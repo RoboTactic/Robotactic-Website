@@ -15,8 +15,9 @@ export default defineConfig({
       notFoundHandling: "single-page-application",
       runWorkerFirst: ["/api", "/api/*"],
     },
-    // Hourly upkeep (analytics and League), and the League's daily leaderboard publication at 00:00 Riyadh.
-    triggers: [triggers.scheduled({ schedule: "17 * * * *" }), triggers.scheduled({ schedule: "0 21 * * *" })],
+    // Hourly upkeep (analytics and League), and every 5 minutes the League's publication check: it takes the day's
+    // leaderboard copy once the time saved in the Dashboard schedule (default 00:00 Riyadh) has come.
+    triggers: [triggers.scheduled({ schedule: "17 * * * *" }), triggers.scheduled({ schedule: "*/5 * * * *" })],
     // Custom CPU limits require Workers Paid. Keep password hashing unchanged on Free.
     ...(settings.WORKERS_PAID_PLAN === "true" ? { limits: { cpuMs: 1000 } } : {}),
     observability: {
@@ -41,6 +42,11 @@ export default defineConfig({
       // Worker secret or a build variable, never here. Without a secret its part answers 503 (fail closed);
       // scripts/checkCloudflareConfig.mjs refuses to deploy an incomplete League configuration.
       ...(settings.ENABLE_LEAGUE === "true" ? {
+        // The runtime half of G.2 decision 4: the League answers as available only when this is "true" and its
+        // secrets are set; the public build flag VITE_ENABLE_LEAGUE must match ENABLE_LEAGUE (deploy check).
+        LEAGUE_ENABLED: bindings.text("true"),
+        // League reads: 600 a minute per network (G.2 decision 7).
+        LEAGUE_READ_LIMITER: bindings.rateLimit({ namespace: "1005", simple: { limit: 600, period: 60 } }),
         PLAYER_IDENTITY_SECRET: bindings.secret(),
         ROUND_CONTENT_SECRET: bindings.secret(),
         ROUND_CONTENT_KEY_VERSION: bindings.text(settings.ROUND_CONTENT_KEY_VERSION || "1"),

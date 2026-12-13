@@ -25,3 +25,8 @@
 .la-error { margin: 0; color: var(--color-status-live); }
 .la-rename { display: flex; flex-wrap: wrap; align-items: end; gap: 8px; inline-size: 100%; }
 .la .dash-action { min-block-size: 44px; }
+/* Competition schedule (LeagueSchedule.jsx) */
+.ls-group { display: grid; gap: 8px; margin: 0; padding: 0; border: 0; }
+.ls-group legend { margin-block-end: 4px; color: var(--color-text-primary); font-weight: 700; }
+.ls-group input[type='date'], .ls-group input[type='time'] { min-block-size: 44px; padding-inline: 12px; font: inherit; color: var(--color-text-primary);
+  background: var(--color-surface-elevated, var(--color-surface-card)); border: 1px solid var(--color-border-default); border-radius: 10px; }

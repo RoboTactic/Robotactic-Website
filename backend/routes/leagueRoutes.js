@@ -9,6 +9,7 @@ const { logServerError } = require("../middleware/errorHandler");
 /*
   Competitive League rounds (RELEASE-PLAN.md stage D), under /api/arcade/league. Every route needs the
   League player's device cookie (stage C); the database finds the player from it.
+    GET  /availability                        → 200 { available } (the League is configured on this server; no cookie needed)
     GET  /status                              → 200 { levels: [{ game, level, attemptsLeft, best, openRound }] }
     GET  /board?game=&level=                  → 200 { game, level, publishedAt, windowState, rows: [{ place, nickname, hidden, deleted,
                                                 points, playTimeMs, movement, you }], you }
@@ -25,9 +26,17 @@ const { logServerError } = require("../middleware/errorHandler");
   Without PLAYER_IDENTITY_SECRET or ROUND_CONTENT_SECRET every route answers 503 unavailable. The
   competition itself stays closed until an operator sets its window (migration 021). No-store responses.
 */
-function createLeagueRoutes({ pool, corsOrigins, identitySecret, roundKeys, poolKeys = null, now }) {
+function createLeagueRoutes({ pool, corsOrigins, identitySecret, roundKeys, poolKeys = null, now, readLimiter = null }) {
   const router = express.Router();
   router.use((_request, response, next) => { response.set("Cache-Control", "no-store"); next(); });
+  // 600 reads a minute per network (G.2 decision 7), before anything else: 429 rate_limited, Retry-After 60.
+  if (readLimiter) router.use((request, _response, next) => {
+    if ((request.method === "GET" || request.method === "HEAD") && !readLimiter.take(request.ip)) return next(leagueError("rate_limited"));
+    next();
+  });
+  // Whether the League is configured on this server (G.2 decision 4): the website shows League screens only when
+  // its build flag is on AND this answers true, so a partial configuration is never exposed. No player data.
+  router.get("/availability", (_request, response) => { response.json({ available: Boolean(identitySecret && roundKeys) }); });
   if (!identitySecret || !roundKeys) {
     router.use((_request, _response, next) => next(leagueError("unavailable")));
   } else {

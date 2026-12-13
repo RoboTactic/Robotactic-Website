@@ -8,6 +8,7 @@ import { formatDuration } from '../services/stopwatch';
 import { useArcadeTitle } from '../hooks/useArcadeTitle';
 import { useLanguage } from '../../services/api/publicContentLanguage';
 import { leagueStatus, openLeagueRound, viewLeagueRound } from './leagueApi';
+import { useLeagueAvailable } from './useLeagueAvailable';
 import { createLeagueRound } from './leagueRound';
 import { LEAGUE, PRACTICE, problemText, reasonText } from './leagueText';
 import { LeaguePlayerEntry, usePlayer } from './LeaguePlayer';
@@ -23,7 +24,12 @@ import './league.css';
 */
 export const STREAMED = Object.freeze(['robo-factory', 'robo-snake']);
 export const leagueHref = (gameId, levelId) => `/arcade/${gameId}/${levelId}/league`;
-export const useArcadeMode = () => (useSearchParams()[0].get('mode') === 'league' ? 'league' : 'practice');
+// League mode only while the League is shown (G.2 decision 4); otherwise every sheet is Practice, ?mode=league included.
+export const useArcadeMode = () => {
+  const league = useSearchParams()[0].get('mode') === 'league';
+  const available = useLeagueAvailable();
+  return league && available === true ? 'league' : 'practice';
+};
 const pointsText = (points) => `${points} / 1000`;
 /* A round's time left, h:mm:ss (rounds last up to two hours). */
 const clockText = (ms) => {
@@ -36,6 +42,7 @@ const clockText = (ms) => {
 export function ModeSwitch({ gameId }) {
   const { t } = useLanguage();
   const mode = useArcadeMode();
+  if (useLeagueAvailable() !== true) return null; // no League entry point unless the League is shown
   return (
     <nav className="lg-mode" aria-label={t('وضع اللعب', 'Play mode')}>
       <Link to={`/arcade/${gameId}`} className="lg-mode__option" aria-current={mode === 'practice' ? 'page' : undefined}>

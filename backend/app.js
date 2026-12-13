@@ -4,14 +4,18 @@ const { createApiRoutes } = require("./routes");
 const { notFound, errorHandler } = require("./middleware/errorHandler");
 const { analyticsConfig, collectionPath, isPath } = require("./config/visitorAnalytics");
 const { createLocalAnalyticsLimiter } = require("./middleware/rateLimitAnalytics");
+const { createLeagueReadLimiter } = require("./middleware/rateLimitLeagueReads");
 
 // Shared by the Node server and the Workers HTTP adapter; no startup I/O here.
 function createApp({ pool, getPool, getClientIp, analytics, analyticsEdgeLimited = false,
-  authTokenSecret, corsOrigins, nodeEnv, supabaseUrl, supabaseSecretKey, arcadeSessionSecret, playerIdentitySecret, roundKeys = null, poolKeys = null, leagueClock }) {
+  authTokenSecret, corsOrigins, nodeEnv, supabaseUrl, supabaseSecretKey, arcadeSessionSecret, playerIdentitySecret, roundKeys = null, poolKeys = null, leagueClock,
+  leagueReadsEdgeLimited = false, leagueReadLimiter, leagueEnabled = true }) {
   const app = express();
   const analyticsSettings = analytics === undefined ? analyticsConfig({}) : analytics;
   const analyticsLimiter = analyticsSettings && !analyticsEdgeLimited
     ? createLocalAnalyticsLimiter(analyticsSettings, authTokenSecret) : null;
+  // League reads (decision 7): one limiter for the app's lifetime; the Worker limits at the edge instead.
+  const leagueReads = leagueReadLimiter ?? (leagueReadsEdgeLimited ? null : createLeagueReadLimiter({ secret: authTokenSecret }));
   app.disable("x-powered-by");
   if (getClientIp) app.use((request, _response, next) => {
     Object.defineProperty(request, "ip", { value: getClientIp() });
@@ -48,7 +52,7 @@ function createApp({ pool, getPool, getClientIp, analytics, analyticsEdgeLimited
     next();
   });
   const options = { pool, authTokenSecret, corsOrigins, isProduction: nodeEnv === "production",
-    analytics: analyticsSettings, arcadeSessionSecret, playerIdentitySecret, roundKeys, poolKeys, leagueClock,
+    analytics: analyticsSettings, arcadeSessionSecret, playerIdentitySecret, roundKeys: leagueEnabled ? roundKeys : null, poolKeys, leagueClock, leagueReads,
     storage: { supabaseUrl, supabaseSecretKey } };
   // Workers pools belong to one request. Never share their sockets or pending queries.
   app.use("/api", getPool

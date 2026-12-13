@@ -1,4 +1,5 @@
 const service = require("../services/leagueAdminService");
+const schedule = require("../services/leagueScheduleService");
 
 // League admin tools. Authorization (scope "league") is applied by the router.
 function createLeagueAdminController(pool) {
@@ -9,6 +10,9 @@ function createLeagueAdminController(pool) {
     rename: async (request, response) => response.json({ data: await service.rename(pool, request.admin, request.params.id, request.body) }),
     exclude: async (request, response) => response.json({ data: await service.exclude(pool, request.admin, request.params.id, request.body) }),
     audit: async (_request, response) => response.json({ data: await service.audit(pool) }),
+    // The competition schedule: Super Admin only (scope "league-schedule", checked by the router).
+    schedule: async (_request, response) => response.json({ data: await schedule.get(pool) }),
+    setSchedule: async (request, response) => response.json({ data: await schedule.update(pool, request.admin, request.body) }),
   };
 }
 
