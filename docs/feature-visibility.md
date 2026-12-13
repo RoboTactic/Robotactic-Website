@@ -24,6 +24,21 @@ How they combine:
 - **Audit:** every section change, Games included, is written to the append-only admin audit log (old value, new
   value, who, when) in the same statement as the change.
 
+### From inside Hidden Protocol (Super Admin only)
+
+A Super Admin signed in to the Dashboard can also hide and show the Games section from the Hidden Protocol sector
+menu (the `ADMIN // GAMES SECTION` panel). How it works:
+- **Same setting, same rules:** the panel calls the Dashboard's own endpoint
+  (`PATCH /api/admin/section-visibility/games`), so the server checks sign-in, Super Admin, the site origin and the
+  admin write rate limit. Every change lands in the same append-only audit log.
+- **Confirmation:** each change asks for confirmation. Success and errors are shown in Arabic and English.
+- **Who sees it:** only a Super Admin.
+  - Everyone else sees Hidden Protocol exactly as before: no panel and no Games status. Their session check simply
+    answers "not signed in".
+  - A panel already on screen whose session has since ended gets "Denied" from the server on its next change.
+- **Unchanged:** the footer `>_ ???` entry, `#hidden-protocol` and `/hidden-protocol` follow Hacker Mode's own state
+  only, so hiding Games never removes them.
+
 ## What each state does
 
 | | Public | Private Preview | Hidden |

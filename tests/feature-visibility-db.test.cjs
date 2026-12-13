@@ -151,6 +151,8 @@ test("Feature visibility and the admin audit log: Super Admin only, audited atom
     await t.test("the Games section (migration 027): Super Admin only, works with each game's state, audited, direct access kept", async () => {
       const section = (who, visible) => request("PATCH", "/admin/section-visibility/games", { cookie: cookies[who], body: { visible } });
       assert.equal((await section("manager", false)).status, 403, "a Competition Manager cannot hide Games");
+      assert.equal((await request("PATCH", "/admin/section-visibility/games", { cookie: cookies.super, body: { visible: false }, origin: "https://evil.example.com" })).status, 403, "a foreign origin cannot, even with a Super Admin cookie");
+      assert.equal((await request("GET", "/public/section-visibility", { origin: null })).body.data.games, true, "refused attempts change nothing");
       assert.equal((await request("PATCH", "/admin/section-visibility/games", { body: { visible: false } })).status, 401);
       const statesBefore = (await request("GET", "/admin/feature-visibility", { cookie: cookies.super })).body.data.map((item) => [item.feature, item.state]);
       const listedBefore = await publicList();
@@ -172,6 +174,12 @@ test("Feature visibility and the admin audit log: Super Admin only, audited atom
       assert.equal((await owner.query("SELECT count(*)::int AS c FROM admin_audit_log WHERE action = 'section_visibility_changed'")).rows[0].c, 1, "no change: no audit row");
       assert.equal((await section("super", true)).status, 200);
       assert.deepEqual(await publicList(), listedBefore, "showing Games again restores exactly the earlier listing");
+      assert.deepEqual((await request("GET", "/admin/feature-visibility", { cookie: cookies.super })).body.data.map((item) => [item.feature, item.state]), statesBefore, "restoring changes no game's state");
+      // Both transitions are in the append-only log, each with who, from, to and when (also when made from Hidden Protocol,
+      // which calls this same endpoint).
+      const transitions = (await owner.query("SELECT actor_login, detail, at FROM admin_audit_log WHERE action = 'section_visibility_changed' AND target_id = 'games' ORDER BY id")).rows;
+      assert.deepEqual(transitions.map((row) => [row.actor_login, row.detail.from, row.detail.to]), [["fixture_super", true, false], ["fixture_super", false, true]]);
+      assert.ok(transitions.every((row) => row.at instanceof Date));
     });
 
     await t.test("admin permission changes are audited in the same transaction, never with a password", async () => {

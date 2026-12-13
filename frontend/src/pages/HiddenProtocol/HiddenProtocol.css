@@ -262,3 +262,18 @@ html.hp-active #root { visibility: hidden; } /* the page underneath: kept as it 
   .hp *, .hp *::before, .hp *::after { animation: none !important; transition: none !important; }
   .hp.is-glitch .hp-stage { animation: none; }
 }
+
+/* Super Admin only: the website's Games section (GamesSectionControl.jsx). The same terminal look, with the state in
+   words (never colour alone): green while visible, red while hidden. */
+.hp-admin { display: grid; gap: 8px; margin-block-start: 6px; padding: 12px; border: 1px dashed var(--hp-line); border-radius: 2px; background: rgb(16 29 43 / .55); }
+.hp-admin__title { margin: 0; font-size: 12px; font-weight: 700; color: var(--hp-cyan); letter-spacing: var(--hp-track); }
+.hp-admin__state, .hp-admin__note, .hp-admin__confirm, .hp-admin__feedback { margin: 0; }
+.hp-admin__state strong { font-family: var(--hp-mono); letter-spacing: .04em; }
+.hp-admin__state[data-state='visible'] strong { color: var(--hp-lime); }
+.hp-admin__state[data-state='hidden'] strong { color: var(--hp-red); }
+.hp-admin__note { color: var(--hp-dim); }
+.hp-admin__confirm { color: var(--hp-red-soft); }
+.hp-admin__feedback--ok { color: var(--hp-lime); }
+.hp-admin__feedback--danger { color: var(--hp-red-soft); }
+.hp-btn--danger { border-color: var(--hp-red); background: rgb(255 59 69 / .12); color: var(--hp-red-soft); }
+.hp-btn:disabled { opacity: .55; cursor: not-allowed; }

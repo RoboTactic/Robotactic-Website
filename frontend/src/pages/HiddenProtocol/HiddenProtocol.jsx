@@ -8,6 +8,7 @@ import { completeLevel, emptyProgress, formatSeconds, readProgress, saveProgress
 import { applyEvents, createEffects, createRenderer, updateEffects } from '../../game/hiddenProtocol/render';
 import { ENDING, INTRO, SECTORS, WELCOME, createStory, storyStep } from '../../game/hiddenProtocol/story';
 import { useLanguage } from '../../services/api/publicContentLanguage';
+import GamesSectionControl from './GamesSectionControl';
 import './HiddenProtocol.css';
 
 /*
@@ -432,6 +433,8 @@ export default function HiddenProtocol({ onExit }) {
               <button type="button" className="hp-btn hp-btn--primary" onClick={() => startLevel(levelIndex)}>{arabic ? <>ابدأ اختراق القطاع <Ltr>{pad(level.id)}</Ltr></> : `[ BREACH SECTOR ${pad(level.id)} ]`}</button>
               {(progress.unlocked > 1 || progress.finished) && <button type="button" className="hp-btn" onClick={wipe}>{confirmWipe ? t('تأكيد: امسح كل التقدم', '[ CONFIRM: ERASE PROGRESS ]') : t('ابدأ من جديد', '[ START OVER ]')}</button>}
             </div>
+            {/* Super Admin only (shown to nobody else): the website's Games section, the Dashboard's own setting. */}
+            <GamesSectionControl t={t} />
           </section>
         )}
 
