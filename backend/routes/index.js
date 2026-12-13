@@ -24,6 +24,7 @@ const { createRecognitionController } = require("../controllers/recognitionContr
 const { createArcadeRoutes } = require("./arcadeRoutes");
 const { createPlayerRoutes } = require("./playerRoutes");
 const { createLeagueRoutes } = require("./leagueRoutes");
+const { createLeagueAdminController } = require("../controllers/leagueAdminController");
 
 const CONTENT_SCOPES = {
   competitions: "competitions", teams: "teams", workshops: "workshops",
@@ -131,6 +132,19 @@ function createApiRoutes({ pool, authTokenSecret, corsOrigins, isProduction, sto
   recognitionRouter.post("/:id/unpublish", recognitionController.unpublish);
   recognitionRouter.delete("/:id", recognitionController.remove);
   adminRouter.use("/recognition", recognitionRouter);
+
+  // League admin tools (stage F): hide or rename a nickname, review flagged results, exclude a result
+  // with a reason. Super Admin and Competition Manager only; every change is audited in the database.
+  const leagueAdmin = createLeagueAdminController(pool);
+  const leagueAdminRouter = express.Router();
+  leagueAdminRouter.use(authorize("league"));
+  leagueAdminRouter.get("/players", leagueAdmin.players);
+  leagueAdminRouter.post("/players/:id/hidden", leagueAdmin.setHidden);
+  leagueAdminRouter.post("/players/:id/rename", leagueAdmin.rename);
+  leagueAdminRouter.get("/results", leagueAdmin.results);
+  leagueAdminRouter.post("/results/:id/exclude", leagueAdmin.exclude);
+  leagueAdminRouter.get("/audit", leagueAdmin.audit);
+  adminRouter.use("/league", leagueAdminRouter);
 
   for (const [resource, scope] of Object.entries(CONTENT_SCOPES)) {
     const resourceRouter = express.Router();

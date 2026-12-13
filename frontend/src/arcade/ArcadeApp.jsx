@@ -18,6 +18,7 @@ import CircuitGame from './games/circuit/CircuitGame';
 import RecallGame from './games/recall/RecallGame';
 import SnakeGame from './games/snake/SnakeGame';
 import { LeagueLevelRoute } from './league/LeagueScreens';
+import LeagueBoards from './league/LeagueBoards';
 import NotFound from '../pages/NotFound/NotFound';
 import { ARCADE_GAMES, ARCADE_LEVELS, findGame } from './data/games';
 import { ArcadeShellContext } from './hooks/useGameHooks';
@@ -34,6 +35,7 @@ import './games/snake/snake.css';
 /*
   RoboTactic Arcade (lazy-loaded by ArcadeRoute for /arcade/*).
     /arcade                       Hub
+    /arcade/league                League leaderboards: the Top 10 of each game, per level and over all levels
     /arcade/robo-pairs            Robo Pairs game sheet (how to play, levels)
     /arcade/robo-pairs/:level     a round of Robo Pairs (trainee | engineer | expert | master | legend)
     /arcade/face-lab              Face Lab game sheet
@@ -107,6 +109,7 @@ export default function ArcadeApp() {
     <Routes>
       <Route element={<ArcadeLayout />}>
         <Route index element={<ArcadeHub />} />
+        <Route path="league" element={<LeagueBoards />} />
         {ARCADE_GAMES.map((game) => {
           const Sheet = PLAYABLE_SHEETS[game.id];
           return <Route key={game.id} path={game.id} element={Sheet ? <Sheet /> : <GamePreview game={game} />} />;

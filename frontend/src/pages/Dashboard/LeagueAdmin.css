@@ -1,0 +1,27 @@
+/* League admin tools (/dashboard/league). Site tokens; logical properties; mobile first. */
+.la { display: grid; gap: 16px; }
+.la-section { gap: 12px; }
+.la-section h2 { margin: 0; font-size: 18px; }
+.la-section__head { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 12px; }
+.la-inline { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; color: var(--color-text-secondary); font-size: 14px; }
+.la-inline :is(input, select), .la-field :is(input, textarea) {
+  min-block-size: 44px; padding-inline: 12px; font: inherit; color: var(--color-text-primary);
+  background: var(--color-surface-elevated, var(--color-surface-card)); border: 1px solid var(--color-border-default); border-radius: 10px;
+}
+.la-field { display: grid; gap: 6px; color: var(--color-text-secondary); font-size: 14px; }
+.la-field textarea { padding-block: 10px; resize: vertical; }
+.la-list { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.la-item {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px;
+  padding: 12px; border: 1px solid var(--color-border-default); border-radius: 12px;
+}
+.la-item__main { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; flex: 1 1 18rem; min-inline-size: 0; }
+.la-item__actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.la-item--log { justify-content: flex-start; }
+.la-flags { color: var(--color-text-primary); }
+.la-chip { padding: 2px 10px; font-size: 13px; border-radius: 999px; border: 1px solid var(--color-brand-primary); color: var(--color-text-primary); }
+.la-chip--off { border-color: var(--color-border-default); color: var(--color-text-secondary); }
+.la-muted { margin: 0; color: var(--color-text-secondary); font-size: 14px; }
+.la-error { margin: 0; color: var(--color-status-live); }
+.la-rename { display: flex; flex-wrap: wrap; align-items: end; gap: 8px; inline-size: 100%; }
+.la .dash-action { min-block-size: 44px; }

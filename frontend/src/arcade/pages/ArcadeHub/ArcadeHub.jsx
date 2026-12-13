@@ -1,3 +1,4 @@
+import ArcadeButton from '../../components/ArcadeButton/ArcadeButton';
 import ArcadeIcon from '../../components/ArcadeIcon/ArcadeIcon';
 import ArcadeWorld from '../../components/ArcadeWorld/ArcadeWorld';
 import { ARCADE_GAMES } from '../../data/games';
@@ -18,6 +19,17 @@ export default function ArcadeHub() {
   return (
     <>
       <ArcadeWorld />
+      {/* The League (release decision 12): the competition's leaderboards, one step from the World Map. */}
+      <div className="container arc-hub__body">
+        <section className="arc-hub__league" aria-labelledby="arc-hub-league">
+          <div>
+            <p className="arc-hub__league-kicker"><ArcadeIcon name="clock" size={16} /> {t('الدوري', 'League')}</p>
+            <h2 id="arc-hub-league" className="arc-hub__league-title">{t('نافس على لوحة الصدارة', 'Compete on the leaderboards')}</h2>
+            <p className="arc-hub__league-text">{t('اختر «الدوري» في صفحة أي لعبة لتلعب جولات تنافسية، ثم تابع ترتيبك هنا.', 'Choose League on any game’s page to play competitive rounds, then follow your place here.')}</p>
+          </div>
+          <ArcadeButton to="/arcade/league" variant="primary" icon="next" iconClassName="arc-flip-rtl">{t('لوحة الصدارة', 'Leaderboards')}</ArcadeButton>
+        </section>
+      </div>
       {inDevelopment.length > 0 && (
         <div className="container arc-hub__body">
           <div className="arc-notice arc-notice--dev" role="note">
