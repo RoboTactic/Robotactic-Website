@@ -61,7 +61,9 @@ test('the Sponsors page is hidden unless its setting is exactly true, and its Ho
   assert.ok(section.switchLabel.every(Boolean) && section.note.every(Boolean));
 });
 
-test('Games hides only the Arcade home and its link, never a game page (direct URLs keep working)', () => {
+// /arcade is "visible" here in the sense of its public entry points (the Games link, buttons to /arcade, and the map's
+// noindex while hidden). No route is blocked by it: /arcade and every game open by their direct links in every state.
+test('Games controls only the Arcade map entry points (the Games link), never a page: no game page depends on it', () => {
   const games = publicSections.find(section => section.key === 'games');
   assert.deepEqual([games.path, games.exact, games.resource], ['/arcade', true, 'feature-visibility']);
   const hidden = { ...Object.fromEntries(publicSections.map(section => [section.key, true])), games: false };

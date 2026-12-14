@@ -2,9 +2,10 @@ export const publicSections = [
   { key: 'competitions', resource: 'competitions', path: '/competitions', label: ['المسابقات', 'Competitions'] },
   { key: 'workshops', resource: 'workshops', path: '/workshops', label: ['ورش العمل', 'Workshops'] },
   { key: 'projects', resource: 'projects', path: '/projects', label: ['معرض المشاريع', 'Project showcase'] },
-  // Games (Super Admin only): `exact` hides only the /arcade home page and the Games link, never a game's own page,
-  // so direct game URLs always work. Each game's own state (Public / Private Preview / Hidden) still applies: the
-  // server lists a game only while this section is visible AND the game is Public.
+  // Games (Super Admin only; Dashboard → Game visibility): the Arcade map's visibility on the website. `path` marks
+  // its public entry points (the Games link and any button to /arcade), which show only while this is visible; it
+  // never blocks a page: /arcade and every game open by their direct links in every state (the map is marked noindex
+  // while this is hidden). The games inside the map follow only their own state (Public / Private Preview / Hidden).
   { key: 'games', resource: 'feature-visibility', path: '/arcade', exact: true, label: ['الألعاب', 'Games'] },
   // Hidden Protocol (Super Admin only), independent of Games: no page of its own; it controls the footer Easter egg
   // entry, which shows while this is visible AND Hacker Mode's own state is Public (applied by the server's list).

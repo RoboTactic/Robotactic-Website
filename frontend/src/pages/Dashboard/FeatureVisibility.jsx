@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { apiRequest } from '../../services/api/client';
 import { messageForError } from './errorMessages';
+import { arcadeMapChoice, arcadeMapSaveRequest } from '../../data/arcadeMap';
 import './SponsorsManager.css'; // the shared dialog (sp-dialog)
 import './LeagueAdmin.css'; // the shared admin list styles (la-*)
 
@@ -128,6 +129,73 @@ function useList(path) {
   return { ...state, reload: () => load(true) };
 }
 
+/*
+  The Arcade map on the website: the existing Games section setting (`games`, migration 027), saved through the
+  existing PATCH /api/admin/section-visibility/games (the server checks sign-in, Super Admin scope and the site
+  origin, and writes the change to the admin audit log). Visibility only: hidden takes the Games link and the buttons
+  to /arcade off the website and marks the map noindex; the map and every game keep opening by their direct links,
+  and the games inside the map follow only their own state above.
+*/
+function ArcadeMapVisibility({ language, onSaved }) {
+  const sections = useList('/admin/section-visibility');
+  const savedChoice = arcadeMapChoice(sections.rows);
+  const current = savedChoice === null ? null : savedChoice === 'shown';
+  const [choice, setChoice] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState(null);
+  useEffect(() => { if (savedChoice !== null) setChoice(savedChoice); }, [savedChoice]);
+  const apply = async (event) => {
+    event.preventDefault();
+    if (busy || choice === null) return;
+    setBusy(true); setMessage(null);
+    try {
+      const request = arcadeMapSaveRequest(choice);
+      const saved = await apiRequest(request.path, { method: request.method, body: JSON.stringify(request.body) });
+      sections.reload();
+      setMessage({ ok: true, text: t(saved?.visible
+        ? ['حُفظ: خريطة الألعاب ظاهرة في الموقع.', 'Saved: the Arcade map is shown on the website.']
+        : ['حُفظ: خريطة الألعاب مخفية من الموقع. رابطها المباشر ما زال يعمل.', 'Saved: the Arcade map is hidden from the website. Its direct link still works.'], language) });
+      onSaved?.();
+    } catch (issue) {
+      setMessage({ ok: false, text: messageForError(issue, language) });
+    } finally { setBusy(false); }
+  };
+  const options = [
+    ['shown', ['ظاهرة في الموقع', 'Shown on the website'], ['يظهر رابط «الألعاب» في قائمة الموقع، وتصل إليها الأزرار المؤدية إلى /arcade.', 'The Games link shows in the site menu, and buttons lead to /arcade.']],
+    ['hidden', ['مخفية من الموقع', 'Hidden from the website'], ['لا يظهر لها رابط في الموقع، وتُطلب من محركات البحث عدم فهرستها. رابطها المباشر يبقى يعمل.', 'No link to it on the website, and search engines are asked not to index it. Its direct link keeps working.']],
+  ];
+  return (
+    <section className="dash-card la-section" aria-labelledby="fv-map">
+      <h2 id="fv-map">{t(['خريطة الألعاب في الموقع', 'Arcade map on the website'], language)}</h2>
+      <p className="la-muted">{t(['يتحكم هذا الإعداد في ظهور خريطة الألعاب في الموقع العام فقط، لا في تشغيلها: الرابط المباشر /arcade يفتح الخريطة كاملة في الحالتين، والألعاب داخلها تتبع حالة كل لعبة أدناه. ليس وسيلة حماية.',
+        'This controls only whether the public website shows the Arcade map, not whether it runs: the direct link /arcade opens the whole map either way, and the games inside it follow each game’s own state below. It is not a protection.'], language)}</p>
+      {sections.error && <p className="la-error" role="alert">{messageForError(sections.error, language)}</p>}
+      {current !== null && (
+        <form onSubmit={apply} noValidate>
+          <fieldset className="la-item fv-map" disabled={busy}>
+            <legend className="sr-only">{t(['ظهور خريطة الألعاب', 'Arcade map visibility'], language)}</legend>
+            <div className="la-item__main">
+              <span>{t(['الحالة الحالية:', 'Current:'], language)} <span className={`la-chip${current ? '' : ' la-chip--off'}`}>{t(current ? options[0][1] : options[1][1], language)}</span></span>
+              {options.map(([value, label, help]) => (
+                <label key={value} className="sp-radio">
+                  <input type="radio" name="fv-map" value={value} checked={choice === value} onChange={() => setChoice(value)} />
+                  <span><strong>{t(label, language)}</strong> <span className="la-muted">{t(help, language)}</span></span>
+                </label>
+              ))}
+            </div>
+            <div className="la-item__actions">
+              <button type="submit" className="dash-action dash-action--primary" disabled={busy || choice === savedChoice}>
+                {busy ? t(['جارٍ الحفظ…', 'Saving…'], language) : t(['تطبيق', 'Apply'], language)}
+              </button>
+            </div>
+          </fieldset>
+        </form>
+      )}
+      {message && <p className={message.ok ? 'la-muted' : 'la-error'} role={message.ok ? 'status' : 'alert'}>{message.text}</p>}
+    </section>
+  );
+}
+
 function auditLine(row, language) {
   const detail = row.detail || {};
   if (row.action === 'visibility_changed') return `${t(NAMES[row.targetId] ?? [row.targetId, row.targetId], language)}: ${t(STATES[detail.from] ?? [detail.from, detail.from], language)} → ${t(STATES[detail.to] ?? [detail.to, detail.to], language)}`;
@@ -166,6 +234,7 @@ export default function FeatureVisibility({ language, notify }) {
             'Choose what the public website lists, not who can play: every game’s direct link works for anyone in every state. Every change is confirmed and logged.'], language)}</p>
         </div>
       </header>
+      <ArcadeMapVisibility language={language} onSaved={() => { audit.reload(); notify?.(t(['حُفظ التغيير وسُجّل.', 'Saved and logged.'], language)); }} />
       {features.error && <p className="la-error" role="alert">{messageForError(features.error, language)}</p>}
       {features.rows && groups.map(([kind, label]) => (
         <section key={kind} className="dash-card la-section" aria-labelledby={`fv-${kind}`}>

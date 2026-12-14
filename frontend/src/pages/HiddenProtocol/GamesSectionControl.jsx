@@ -10,8 +10,9 @@ import { useFeatureVisibility } from '../../services/api/FeatureVisibility';
       session check answers "not signed in" (401) and this renders nothing; no state is shown to visitors.
     - Who can change it: the server decides (PATCH /api/admin/section-visibility/games: sign-in, Super Admin scope,
       site origin, admin write rate limit). It writes the append-only audit row (old value, new value, who, when).
-    - Hiding Games removes the Games link, the /arcade home page and every game listing; each game's own state,
-      every direct game URL, leaderboard links and this game itself stay as they are.
+    - Hiding Games removes only the website's entry points to the Arcade map (the Games link, buttons to /arcade) and
+      marks the map noindex; /arcade itself, the games inside it (by their own state), every direct game URL,
+      leaderboard links and this game itself stay as they are (product owner, 14 December 2026).
 */
 const SECTION = 'games';
 
@@ -58,11 +59,11 @@ export default function GamesSectionControl({ t }) {
     try {
       const saved = await apiRequest(`/admin/section-visibility/${SECTION}`, { method: 'PATCH', body: JSON.stringify({ visible: !visible }) });
       setVisible(saved.visible);
-      apply?.(saved);        // the site's navigation and /arcade follow at once
+      apply?.(saved);        // the site's navigation (the Games link) follows at once
       features?.reload?.();  // and the game listings
       setFeedback({ tone: 'ok', text: saved.visible
         ? ['تمت استعادة قسم الألعاب في الموقع.', 'Games section restored on the website.']
-        : ['تم إخفاء قسم الألعاب من الموقع. الروابط المباشرة للألعاب ما زالت تعمل.', 'Games section hidden from the website. Direct game links still work.'] });
+        : ['تم إخفاء خريطة الألعاب من الموقع. رابطها المباشر وروابط الألعاب ما زالت تعمل.', 'Arcade map hidden from the website. Its direct link and the game links still work.'] });
     } catch (issue) {
       setFeedback({ tone: 'danger', text: issue?.status === 403 || issue?.status === 401
         ? ['مرفوض: هذا الإجراء للمشرف العام فقط.', 'Denied: Super Admin only.']
@@ -81,8 +82,8 @@ export default function GamesSectionControl({ t }) {
         {t('حالة قسم الألعاب في الموقع:', 'Website Games section:')} <strong>{stateText}</strong>
       </p>
       <p className="hp-admin__note">{t(
-        <>يتحكم في رابط الألعاب وصفحة <bdi dir="ltr" lang="en" className="hp-mono">/arcade</bdi> وقوائم الألعاب فقط. تبقى حالة كل لعبة وروابطها المباشرة كما هي.</>,
-        'Controls the Games link, the /arcade page and the game lists only. Each game’s own state and direct links stay as they are.')}</p>
+        <>يتحكم في ظهور خريطة الألعاب في الموقع فقط (رابط الألعاب والأزرار المؤدية إليها). الرابط المباشر <bdi dir="ltr" lang="en" className="hp-mono">/arcade</bdi> يفتح الخريطة دائمًا، وتبقى حالة كل لعبة وروابطها المباشرة كما هي.</>,
+        'Controls only whether the website shows the Arcade map (the Games link and buttons to it). The direct link /arcade always opens the map, and each game’s own state and direct links stay as they are.')}</p>
       {confirming && (
         <p className="hp-admin__confirm" role="alert">{visible
           ? t('تأكيد: إخفاء قسم الألعاب من الموقع العام؟ اضغط مرة أخرى للتنفيذ.', 'Confirm: hide the Games section from the public website? Press again to run.')

@@ -6,23 +6,27 @@ Visibility controls whether the public website **lists** a game. It never contro
 
 | Setting | Where | Who |
 |---|---|---|
-| **Games section** (visible or hidden) | Dashboard home → website section visibility, the "الألعاب" row, next to Competitions, Workshops, Projects, Announcements and About Us (migration 027) | Super Admin |
+| **Games section = the Arcade map's visibility** (shown or hidden) | Dashboard → Game visibility → "Arcade map on the website"; also the "الألعاب" row of the website section list on the Dashboard home (migration 027; the same setting) | Super Admin |
 | **Hidden Protocol section** (visible or hidden) | The same list, the "البروتوكول المخفي" row (migration 028) | Super Admin |
 | **Each game's state, and Hacker Mode's** (Public, Private Preview, Hidden) | Dashboard → Game visibility | Super Admin |
 
-How they combine:
-- A game is **listed** only while the Games section is visible **and** the game is Public.
-- **Hiding the Games section** removes:
+How they combine (product owner, 14 December 2026: the map's visibility is separate from whether it runs):
+- A game is **listed** inside the Arcade (World Map, leaderboard chooser, Arcade home text) while **its own state**
+  is Public. The Games section never changes that.
+- **Hiding the Games section** (the Arcade map hidden from the website) removes only its public entry points:
   - the Games link in the site navigation;
-  - the `/arcade` home page, which shows "not found";
-  - every game from the World Map, the leaderboard chooser and the Arcade home text;
-  - links back to the Arcade home (breadcrumb, back buttons).
+  - any site button to `/arcade`;
+  - and it marks the `/arcade` map `noindex` for search engines (removed again when it is shown). `noindex` is about
+    discovery only; it protects nothing.
 - **What hiding the section keeps:**
-  - each game's own state;
-  - every game's own pages and **direct URLs**;
-  - League rounds, results, leaderboards opened by link, and the Preview notice and `noindex` of each game.
+  - the `/arcade` map itself, complete, by its **direct link** (earlier it showed "not found");
+  - the games inside it, by their own state (Private Preview and Hidden games stay unlisted, Public ones listed);
+  - the Arcade's own links back to the map (breadcrumb, back buttons);
+  - each game's own state, every game's own pages and **direct URLs**;
+  - League rounds, results, leaderboards opened by link, players' progress, and the Preview notice and `noindex`
+    of each game.
 - **Games and Hidden Protocol are independent sections.** Changing one never changes the other.
-  - **Games** controls public discovery of the Games section: the Games link, `/arcade` and the game listings.
+  - **Games** controls public discovery of the Arcade map: the Games link and buttons to `/arcade`.
   - **Hidden Protocol** controls discovery of the footer Easter egg only: the `>_ ???` entry shows while the Hidden
     Protocol section is visible **and** Hacker Mode's own state is Public.
   - Neither changes how Hidden Protocol works once opened. Its trigger, animations, security layers and the
@@ -30,12 +34,13 @@ How they combine:
 
 | Games | Hidden Protocol | Result |
 |---|---|---|
-| Visible | Visible | Games listed; footer entry shown |
-| Visible | Hidden | Games listed; no footer entry |
-| Hidden | Visible | No Games link, `/arcade` not found, no game listed; footer entry shown |
-| Hidden | Hidden | Neither |
+| Visible | Visible | Games link shown; footer entry shown |
+| Visible | Hidden | Games link shown; no footer entry |
+| Hidden | Visible | No Games link, the map `noindex` (it still opens by `/arcade`); footer entry shown |
+| Hidden | Hidden | No Games link, the map `noindex`; no footer entry |
 
-  In every case, direct game URLs, leaderboard links and the League keep working.
+  In every case `/arcade` opens, the Public games are listed inside it, and direct game URLs, leaderboard links and
+  the League keep working.
 - **Audit:** every section change, Games included, is written to the append-only admin audit log (old value, new
   value, who, when) in the same statement as the change.
 

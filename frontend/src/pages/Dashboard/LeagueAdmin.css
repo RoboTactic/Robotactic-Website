@@ -16,6 +16,9 @@
   padding: 12px; border: 1px solid var(--color-border-default); border-radius: 12px;
 }
 .la-item__main { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; flex: 1 1 18rem; min-inline-size: 0; }
+/* Game visibility → Arcade map: the two choices stacked inside a fieldset that looks like a list item. */
+.fv-map { margin: 0; min-inline-size: 0; }
+.fv-map .la-item__main { flex-direction: column; align-items: flex-start; gap: 8px; }
 .la-item__actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .la-item--log { justify-content: flex-start; }
 .la-flags { color: var(--color-text-primary); }

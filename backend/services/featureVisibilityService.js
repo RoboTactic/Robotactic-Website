@@ -13,7 +13,6 @@ const sectionVisibility = require("../database/sectionVisibilityRepository");
 */
 const FEATURES = Object.freeze(["robo-factory", "robo-pairs", "face-lab", "circuit-rush", "robo-recall", "robo-snake", "hidden-protocol"]);
 const STATES = Object.freeze(["public", "private_preview", "hidden"]);
-const GAME_KEYS = FEATURES.filter((key) => key !== "hidden-protocol");
 
 const feature = (value) => { if (!FEATURES.includes(value)) throw httpError(404, "Feature not found."); return value; };
 
@@ -30,13 +29,15 @@ async function competitionOpen(pool) {
 module.exports = {
   FEATURES,
   STATES,
-  // What the website lists: Public features, minus the six games while the Games section is hidden (migration 027),
-  // minus Hacker Mode while the Hidden Protocol section is hidden (migration 028). The two sections never affect each
-  // other. Discovery only: no direct URL depends on this.
+  // What the website lists: Public features, minus Hacker Mode while the Hidden Protocol section is hidden (migration
+  // 028). The six games are listed by their own state only: the Games section (migration 027) controls only the public
+  // entry points to the Arcade map (the Games link and buttons to /arcade), never the games inside the map, which
+  // opens by its direct link in every state (product owner, 14 December 2026). Discovery only: no direct URL depends
+  // on this.
   async listPublic(pool) {
-    const [keys, gamesShown, hiddenProtocolShown] = await Promise.all([repository.listPublic(pool),
-      sectionVisibility.isVisible(pool, "games"), sectionVisibility.isVisible(pool, "hidden_protocol")]);
-    return keys.filter((key) => (GAME_KEYS.includes(key) ? gamesShown : key === "hidden-protocol" ? hiddenProtocolShown : true));
+    const [keys, hiddenProtocolShown] = await Promise.all([repository.listPublic(pool),
+      sectionVisibility.isVisible(pool, "hidden_protocol")]);
+    return keys.filter((key) => (key === "hidden-protocol" ? hiddenProtocolShown : true));
   },
   async stateOf(pool, value) {
     return { feature: feature(value), state: (await repository.stateOf(pool, value)) ?? "public" };

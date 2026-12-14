@@ -148,8 +148,12 @@ test("Feature visibility and the admin audit log: Super Admin only, audited atom
       assert.equal((await set("super", "robo-pairs", { state: "public", confirm: true })).status, 200);
     });
 
-    await t.test("the Games section (migration 027): Super Admin only, works with each game's state, audited, direct access kept", async () => {
+    await t.test("the Games section (migration 027) is the Arcade map's visibility only: Super Admin only, audited, the games inside the map keep their own state", async () => {
       const section = (who, visible) => request("PATCH", "/admin/section-visibility/games", { cookie: cookies[who], body: { visible } });
+      const setGame = (feature, state) => request("PATCH", `/admin/feature-visibility/${feature}`, { cookie: cookies.super, body: { state, confirm: true, confirmCompetition: true } });
+      // One game in Private Preview and one Hidden, so the check also covers games that must stay unlisted.
+      assert.equal((await setGame("robo-recall", "private_preview")).status, 200);
+      assert.equal((await setGame("robo-snake", "hidden")).status, 200);
       assert.equal((await section("manager", false)).status, 403, "a Competition Manager cannot hide Games");
       assert.equal((await request("PATCH", "/admin/section-visibility/games", { cookie: cookies.super, body: { visible: false }, origin: "https://evil.example.com" })).status, 403, "a foreign origin cannot, even with a Super Admin cookie");
       assert.equal((await request("GET", "/public/section-visibility", { origin: null })).body.data.games, true, "refused attempts change nothing");
@@ -157,11 +161,22 @@ test("Feature visibility and the admin audit log: Super Admin only, audited atom
       const statesBefore = (await request("GET", "/admin/feature-visibility", { cookie: cookies.super })).body.data.map((item) => [item.feature, item.state]);
       const listedBefore = await publicList();
       assert.ok(listedBefore.includes("robo-pairs"));
+      // The Dashboard card's own errors: an invalid body is refused with a message and changes nothing.
+      for (const body of [{ visible: "no" }, {}, { visible: false, extra: 1 }]) {
+        const bad = await request("PATCH", "/admin/section-visibility/games", { cookie: cookies.super, body });
+        assert.equal(bad.status, 400, JSON.stringify(body));
+        assert.equal(typeof bad.body.message, "string");
+      }
+      assert.equal((await request("GET", "/admin/section-visibility", { cookie: cookies.super })).body.data.games, true, "refused bodies change nothing");
       assert.deepEqual((await section("super", false)).body.data, { section: "games", visible: false });
       assert.equal((await request("GET", "/public/section-visibility", { origin: null })).body.data.games, false);
-      // No game is listed while Games is hidden; Hacker Mode follows only its own state.
+      // The card reads the same saved setting back (GET /admin/section-visibility).
+      assert.equal((await request("GET", "/admin/section-visibility", { cookie: cookies.super })).body.data.games, false);
+      // Hiding the map changes nothing inside it (product owner, 14 December 2026): the Public games are still listed,
+      // the Private Preview and Hidden ones still are not, and Hacker Mode follows only its own state.
       const listed = await publicList();
-      assert.deepEqual(listed.filter((key) => key !== "hidden-protocol"), []);
+      assert.deepEqual(listed, listedBefore, "the same listing while the map is hidden");
+      assert.ok(listed.includes("robo-pairs") && !listed.includes("robo-recall") && !listed.includes("robo-snake"));
       assert.equal(listed.includes("hidden-protocol"), listedBefore.includes("hidden-protocol"));
       // Each game's own state is kept, and a game page still reads it (Preview notice, noindex).
       assert.deepEqual((await request("GET", "/admin/feature-visibility", { cookie: cookies.super })).body.data.map((item) => [item.feature, item.state]), statesBefore);
@@ -180,6 +195,8 @@ test("Feature visibility and the admin audit log: Super Admin only, audited atom
       const transitions = (await owner.query("SELECT actor_login, detail, at FROM admin_audit_log WHERE action = 'section_visibility_changed' AND target_id = 'games' ORDER BY id")).rows;
       assert.deepEqual(transitions.map((row) => [row.actor_login, row.detail.from, row.detail.to]), [["fixture_super", true, false], ["fixture_super", false, true]]);
       assert.ok(transitions.every((row) => row.at instanceof Date));
+      assert.equal((await setGame("robo-recall", "public")).status, 200);
+      assert.equal((await setGame("robo-snake", "public")).status, 200);
     });
 
     await t.test("Games and Hidden Protocol are independent sections: all four combinations (migration 028)", async () => {
@@ -199,7 +216,7 @@ test("Feature visibility and the admin audit log: Super Admin only, audited atom
         const now = await flags();
         assert.deepEqual([now.games, now.hidden_protocol], [games, hp], `flags ${games}/${hp}`);
         const listed = await publicList();
-        assert.equal(listed.includes("robo-pairs"), games, `games listed for ${games}/${hp}`);
+        assert.equal(listed.includes("robo-pairs"), true, `a Public game stays listed in the map for ${games}/${hp}`);
         assert.equal(listed.includes("hidden-protocol"), hp, `footer entry for ${games}/${hp}`);
         // Direct access is unaffected in every combination.
         assert.equal((await request("GET", "/arcade/league/board?game=robo-pairs&level=trainee", { origin: null })).status, 200);
