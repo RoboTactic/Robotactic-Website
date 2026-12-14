@@ -33,3 +33,44 @@
 .ls-group legend { margin-block-end: 4px; color: var(--color-text-primary); font-weight: 700; }
 .ls-group input[type='date'], .ls-group input[type='time'] { min-block-size: 44px; padding-inline: 12px; font: inherit; color: var(--color-text-primary);
   background: var(--color-surface-elevated, var(--color-surface-card)); border: 1px solid var(--color-border-default); border-radius: 10px; }
+
+/* Official results (LeagueFinalization.jsx, F-2a). */
+.lf-title { margin: 0; font-size: 18px; }
+.lf-times { display: grid; gap: 8px; margin: 0; }
+.lf-times div { display: grid; gap: 2px; }
+.lf-times dt { color: var(--color-text-muted); font-size: 13px; }
+.lf-times dd { margin: 0; overflow-wrap: anywhere; }
+.lf-code { font-size: 12px; overflow-wrap: anywhere; }
+.lf-facts { margin: 0; }
+.lf-table { inline-size: 100%; border-collapse: collapse; font-size: 14px; }
+.lf-table :is(th, td) { padding: 10px 8px; border-block-end: 1px solid var(--color-border-subtle); text-align: start; vertical-align: top; }
+.lf-table thead th { color: var(--color-text-muted); font-weight: 600; }
+.lf-table tbody th { font-weight: 700; }
+/* A game whose results changed since closing: a marked edge and a word (never colour alone). */
+.lf-table tr[data-changed='yes'] > * { background: rgb(182 242 58 / .06); }
+.lf-table tr[data-changed='yes'] > th { box-shadow: inset -4px 0 0 var(--color-brand-accent); }
+[dir='ltr'] .lf-table tr[data-changed='yes'] > th { box-shadow: inset 4px 0 0 var(--color-brand-accent); }
+.lf-flag { display: inline-block; margin-inline-start: 8px; padding: 1px 8px; border: 1px solid var(--color-brand-accent); border-radius: 999px; color: var(--color-text-accent); font-size: 12px; font-weight: 600; }
+.lf-podium { margin: 0; padding: 0; list-style: none; display: grid; gap: 2px; white-space: nowrap; }
+.lf-muted { color: var(--color-text-muted); }
+.lf-verdict { margin: 0; padding: 10px 14px; border: 1px solid var(--color-border-default); border-inline-start-width: 4px; border-radius: 12px; font-weight: 600; }
+.lf-verdict[data-change='yes'] { border-color: var(--color-brand-accent); }
+.lf-verdict[data-change='no'] { border-color: var(--color-brand-primary); }
+/* Narrow screens: each game is a card with labelled values, no horizontal scrolling. */
+@media (max-width: 720px) {
+  .lf-table thead { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); }
+  .lf-table, .lf-table tbody, .lf-table tr, .lf-table th, .lf-table td { display: block; inline-size: 100%; }
+  .lf-table tr { margin-block-end: 10px; border: 1px solid var(--color-border-default); border-radius: 12px; overflow: hidden; }
+  .lf-table tr[data-changed='yes'] { border-color: var(--color-brand-accent); }
+  .lf-table :is(th, td) { border-block-end: 1px solid var(--color-border-subtle); }
+  .lf-table tr > :last-child { border-block-end: 0; }
+  .lf-table td { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; }
+  .lf-table td::before { content: attr(data-label); color: var(--color-text-muted); font-size: 13px; }
+  .lf-table tr[data-changed='yes'] > th, [dir='ltr'] .lf-table tr[data-changed='yes'] > th { box-shadow: none; }
+}
+.lf-check { display: flex; align-items: flex-start; gap: 8px; min-block-size: 44px; cursor: pointer; }
+.lf-check input { inline-size: 20px; block-size: 20px; margin-block-start: 2px; flex: none; }
+.lf-state { margin: 0; padding: 10px 14px; border: 1px solid var(--color-border-default); border-inline-start-width: 4px; border-radius: 12px; color: var(--color-text-primary); font-weight: 600; }
+.lf-state[data-state='provisional'] { border-style: dashed; border-inline-start-style: solid; border-color: var(--color-brand-primary); }
+.lf-state[data-state='final'] { border-color: var(--color-brand-primary); }
+.lf-verdict[data-change='final'] { border-color: var(--color-brand-primary); }

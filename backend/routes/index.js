@@ -156,6 +156,9 @@ function createApiRoutes({ pool, authTokenSecret, corsOrigins, isProduction, sto
   leagueAdminRouter.get("/audit", leagueAdmin.audit);
   leagueAdminRouter.get("/schedule", authorize("league-schedule"), leagueAdmin.schedule);
   leagueAdminRouter.put("/schedule", authorize("league-schedule"), leagueAdmin.setSchedule);
+  // Closing and official results (F-2a, C90): the review and the finalisation are Super Admin only, on the server.
+  leagueAdminRouter.get("/finalization", authorize("league-finalize"), leagueAdmin.finalization);
+  leagueAdminRouter.post("/finalize", authorize("league-finalize"), leagueAdmin.finalize);
   adminRouter.use("/league", leagueAdminRouter);
 
   for (const [resource, scope] of Object.entries(CONTENT_SCOPES)) {

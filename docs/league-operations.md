@@ -76,7 +76,9 @@ functions that need it refuse with `not_configured` (fail closed).
 **Competition window** (C2, C13): `SELECT arcade_round.set_league_window('<start>'::timestamptz, '<end>'::timestamptz);`
 - The window is half-open, `[start, end)`.
 - `SELECT arcade_round.set_league_window(NULL, NULL);` closes the League.
-- A round that ends at or after the end gets no result (`after_close`).
+- **C14 grace (migration 029):** no round opens at or after the end. A round opened before it may finish during a
+  5-minute grace period: its result counts only if it arrives before `ends_at + 5 minutes` (server clock); at or after
+  that instant it gets no result (`after_close`), and the round is no longer valid (`round_expired`).
 
 **Daily rounds** (C59): five competitive rounds per player per game and level per **Asia/Riyadh calendar day**.
 The day turns over at 00:00 Riyadh time (21:00 UTC). Every opened round counts. Opening another round ends the
@@ -202,8 +204,9 @@ C41, C66, C85, C86, C89):
   reaching 15 GB logs `league_snapshot_storage_alert` and 20 GB logs `league_snapshot_storage_ceiling`, as errors.
 - **What to do:** reaching either limit means stopping and asking the owner. **Never delete or shorten copies to
   save space.**
-- **Retention:** copies are deleted only after final results are fixed, on the C43 date (30 days after the
-  collection day), by the Super Admin's checked deletion that F-2 adds. No automatic deletion exists.
+- **Retention:** daily copies are deleted only after final results are fixed, on the C43 date (30 days after the
+  collection day), by the Super Admin's checked deletion that F-2 adds. No automatic deletion exists. The closing
+  and official copies (§5a) are permanent and never part of that deletion (C4).
 - **Measured locally** (PostgreSQL 17 on a Mac, Stage F-1):
 
   | Players | Size per copy | Publication time |
@@ -247,8 +250,55 @@ boards and cannot win):
 4. **Audit log:** the League admin audit keeps the player's id, and a rename's old and new nicknames, for one
    year (C43). F-2 reviews this with C40.
 
-**After finalisation** (C40: anonymise the final archive): the final archive does not exist until F-2. Do not use
-this procedure after finalisation.
+**After finalisation** (C40): the official copy keeps each player's place and points. As `arcade_round_owner`, run
+`SELECT arcade_round.league_final_anonymise('<player id>');` so the frozen name shows as "Deleted player" (§5a),
+after verifying the request (step 1), then delete the player's row as in step 2. The official results never change.
+
+## 5a. Closing and official results (F-2a, migration 029)
+
+Decisions: `docs/league-f2a-decisions.md` (D41–D49). Two stages, never merged:
+
+1. **Closing copy (automatic, provisional).**
+   - The 5-minute check or the hourly upkeep takes it once, at the first run at or after `ends_at + 10 minutes`. That is
+     after the C14 grace and a drain margin.
+   - It waits for any result still being written, then copies every board and standing (kind `closing`).
+   - It is never changed, and no daily copy is taken after the end.
+   - The public pages say "provisional results, pending verification" and show no podium.
+   - The Worker logs `league_closing_published`. It logs `league_closing_overdue` (error) when the end is 30 minutes
+     past without it.
+2. **Official results (manual, Super Admin).**
+   - Dashboard → Official results shows the closing copy and the differences from the results as they stand now:
+     exclusions since closing, changed level rows, and per game the changed, removed and added players and the podium.
+   - The Super Admin confirms in two steps. The request names the closing copy reviewed (`stale` if it changed).
+   - One transaction then writes:
+     - the official copy, recomputed from the level bests (exclusions and deletions included);
+     - the frozen names;
+     - the record (who, when, input checksum, reconciliation, note);
+     - a League audit row and the general audit row `league_results_finalized`.
+   - A second request returns the same record.
+   - **Review target:** 72 hours after the closing copy. It is never automatic. While provisional, the Dashboard shows
+     a reminder and the Worker logs `league_final_pending` once a day from 24 hours after closing.
+
+**What the public sees** (`results` in every board and standing response):
+
+| `results` | Shown |
+| --- | --- |
+| `live` | as before |
+| `closing_pending` | last daily copy; "the final day's results are published within minutes" |
+| `provisional` | closing copy; "pending verification" |
+| `final` | each game's official podium: places 1–3 by game total, ties shared, empty places empty (`GET /api/arcade/league/final?game=`); each player's own final standing; level boards still from the closing copy, labelled (owner decision open) |
+
+**After finalisation nothing feeds the results:**
+- Exclusions answer `409`. The official copy, the record and the frozen names refuse every change.
+- The only exception is C40 anonymisation, `league_final_anonymise`, an operator procedure.
+- A fraud found later is handled in F-2b by voiding an entitlement (C22).
+
+**Reports:** `SELECT * FROM arcade_round.league_finalization_status();`.
+
+**Rollback** (before any closing copy only): `backend/database/rollback/029_league_closing_and_finalization.down.sql`,
+reviewed and run by the database administrator in one transaction.
+- It refuses when a closing or official copy exists. After that point, fix forward.
+- It restores every function, constraint and grant of 021–028 exactly; this is tested.
 
 ## 6. Safe staging verification
 

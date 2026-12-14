@@ -358,7 +358,8 @@ test("League boards and admin tools: ranking, privacy, permissions, audit and co
       const { runLeagueMaintenance } = require("../backend/services/leagueMaintenance");
       // Until the operator sets the limits, every step reports not_configured and nothing throws.
       const { publication: firstPublication, ...first } = await runLeagueMaintenance(pool);
-      assert.deepEqual(first, { rounds: { error: "not_configured" }, reservations: { error: "not_configured" }, counters: { deleted: 0 } });
+      // F-2a (migration 029): the upkeep also reports the results' state (here the competition is still live).
+      assert.deepEqual(first, { rounds: { error: "not_configured" }, reservations: { error: "not_configured" }, counters: { deleted: 0 }, finalization: { results: "live" } });
       assert.deepEqual([firstPublication.created, firstPublication.storage], [false, "ok"], "today's copy exists: the catch-up does nothing");
       assert.ok(firstPublication.snapshotBytes > 0);
       for (const [name, value] of Object.entries({ owner_live_rounds_max: 5, round_lifetime_seconds: 7200, stored_rounds_max: 1000, retention_seconds: 60,
@@ -374,14 +375,14 @@ test("League boards and admin tools: ranking, privacy, permissions, audit and co
       const boardBefore = (await board("robo-pairs", "trainee")).body;
       const leagueBefore = (await asOwner("SELECT count(*)::int AS c FROM arcade_round.league_rounds")).rows[0].c;
       const { publication: _p1, ...report } = await runLeagueMaintenance(pool);
-      assert.deepEqual(report, { rounds: { deleted: 2, drift: false }, reservations: { released: 0 }, counters: { deleted: 1 } });
+      assert.deepEqual(report, { rounds: { deleted: 2, drift: false }, reservations: { released: 0 }, counters: { deleted: 1 }, finalization: { results: "live" } });
       assert.equal((await asOwner("SELECT count(*)::int AS c FROM arcade_round.rounds")).rows[0].c, 1, "the round within retention stays");
       assert.equal((await asOwner("SELECT value::int FROM arcade_round.usage WHERE name = 'stored_rounds'")).rows[0].value, 1, "the counter follows");
       assert.equal((await asOwner("SELECT count(*)::int AS c FROM arcade_round.league_rounds")).rows[0].c, leagueBefore, "League results are not touched");
       assert.deepEqual((await board("robo-pairs", "trainee")).body, boardBefore, "the leaderboard is unchanged");
       assert.deepEqual((await asOwner("SELECT name FROM arcade_round.rate_counters WHERE name LIKE 'fixture:%'")).rows, [{ name: "fixture:new" }]);
       const { publication: _p2, ...again } = await runLeagueMaintenance(pool);
-      assert.deepEqual(again, { rounds: { deleted: 0, drift: false }, reservations: { released: 0 }, counters: { deleted: 0 } }, "a second run finds nothing");
+      assert.deepEqual(again, { rounds: { deleted: 0, drift: false }, reservations: { released: 0 }, counters: { deleted: 0 }, finalization: { results: "live" } }, "a second run finds nothing");
     });
 
     await t.test("the audit list shows the action log to managers", async () => {

@@ -177,7 +177,8 @@ test("Competition schedule: Super Admin only, approved rules enforced, audited, 
       assert.equal(await open("2026-12-13T00:00:00+03:00", "trainee"), "opened", "the start instant is inside");
       assert.equal(await open("2027-01-07T23:59:59.999+03:00", "engineer"), "opened", "the whole final day is inside");
       assert.equal(await open("2027-01-08T00:00:00+03:00", "expert"), "competition_closed", "the end instant is outside (C13)");
-      // The last copy is the final day's; none is taken for 8 January.
+      // The last daily copy is 7 January's (it holds results up to 6 January); no daily copy is taken for 8 January.
+      // The final day's results reach the closing copy at 8 January 00:10 (migration 029; league-finalization-db).
       const pub = async (iso) => { await owner.query("SET ROLE arcade_round_owner"); try { return (await owner.query("SELECT created FROM arcade_round.league_publish_at('scheduled', $1::timestamptz)", [iso])).rows[0].created; } finally { await owner.query("RESET ROLE"); } };
       assert.equal(await pub("2027-01-07T00:00:00+03:00"), true);
       assert.equal(await pub("2027-01-08T00:00:00+03:00"), false);

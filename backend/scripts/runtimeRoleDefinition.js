@@ -62,6 +62,7 @@ const definerFunctions = Object.freeze({
       "arcade_round.commit_league_batch(text,uuid,integer,bytea,bytea,jsonb,text[],boolean,jsonb,jsonb)",
       "arcade_round.create_player(text,text,bytea,text)", "arcade_round.current_player(text)", "arcade_round.forget_device(text)",
       "arcade_round.league_admin_audit_list(integer)", "arcade_round.league_admin_exclude(text,uuid,text)",
+      "arcade_round.league_admin_finalize(text,bigint,text)", "arcade_round.league_final_podium(text)", "arcade_round.league_finalization_status()",
       "arcade_round.league_admin_schedule()", "arcade_round.league_admin_set_schedule(timestamp with time zone,timestamp with time zone,integer)",
       "arcade_round.league_admin_players(text,integer)", "arcade_round.league_admin_rename(text,uuid,text)",
       "arcade_round.league_admin_results(text,integer)", "arcade_round.league_admin_set_hidden(text,uuid,boolean)",

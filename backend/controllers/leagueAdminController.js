@@ -13,6 +13,9 @@ function createLeagueAdminController(pool) {
     // The competition schedule: Super Admin only (scope "league-schedule", checked by the router).
     schedule: async (_request, response) => response.json({ data: await schedule.get(pool) }),
     setSchedule: async (request, response) => response.json({ data: await schedule.update(pool, request.admin, request.body) }),
+    // Closing and official finalisation (F-2a): Super Admin only (scope "league-finalize", checked by the router).
+    finalization: async (_request, response) => response.json({ data: await service.finalization(pool) }),
+    finalize: async (request, response) => response.json({ data: await service.finalize(pool, request.admin, request.body) }),
   };
 }
 

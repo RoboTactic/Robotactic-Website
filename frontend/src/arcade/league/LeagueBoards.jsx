@@ -6,8 +6,8 @@ import { ARCADE_GAMES } from '../data/games';
 import { useArcadeTitle } from '../hooks/useArcadeTitle';
 import { useLanguage } from '../../services/api/publicContentLanguage';
 import { useFeatureVisibility } from '../../services/api/FeatureVisibility';
-import { leagueBoard, leagueStanding } from './leagueApi';
-import { BOARD_LEVELS, formatPlaySeconds, movementOf, pickLevel, rowName, standingLine, updateLine } from './boardView';
+import { leagueBoard, leagueFinal, leagueStanding } from './leagueApi';
+import { BOARD_LEVELS, formatPlaySeconds, movementOf, pickLevel, resultsNotice, rowName, standingLine, updateLine } from './boardView';
 import { LEAGUE, problemText } from './leagueText';
 import factoryIcon from '../assets/world3d/factory-base.webp';
 import pairsIcon from '../assets/world3d/pairs-base.webp';
@@ -26,6 +26,10 @@ import snakeIcon from '../assets/world3d/snake-base.webp';
   total in the same copy (OD-2): never anyone else's. There is no all-levels board.
   The layout follows the leaderboard prototype (prototypes/league/LeaguePreview.jsx): the World Map's
   buildings as game choices and gold, silver and bronze for the first three; its sample data is not used.
+  F-2a (docs/league-f2a-decisions.md): after the end the page says where the results stand (closing pending,
+  provisional, official). Once official, each game shows its official podium (places 1–3 by game total, ties
+  shared, names as they were when confirmed; D45, D46); the level boards keep the closing copy, labelled. The
+  closing copy never shows a podium.
 */
 const GAME_ICONS = Object.freeze({ 'robo-factory': factoryIcon, 'robo-pairs': pairsIcon, 'face-lab': labIcon, 'circuit-rush': circuitIcon, 'robo-recall': recallIcon, 'robo-snake': snakeIcon });
 const GAMES = ARCADE_GAMES.filter((game) => Object.hasOwn(GAME_ICONS, game.id));
@@ -55,6 +59,32 @@ function BoardRow({ row }) {
   );
 }
 
+// The official podium of this game (F-2a, D45): places 1–3, ties shared; empty places are simply absent (C21).
+function Podium({ podium, gameInfo }) {
+  const { t } = useLanguage();
+  if (!podium) return null;
+  return (
+    <section className="lg-board lg-podium" aria-labelledby="lg-podium-title">
+      <h2 id="lg-podium-title" className="lg-board__title">{t(`النتائج الرسمية · ${t(gameInfo.name)}`, `Official results · ${t(gameInfo.name)}`)}</h2>
+      <p className="lg-board__note">{t('المراكز الثلاثة الأولى بمجموع اللعبة (أفضل نتيجة في كل مستوى). عند التعادل في النقاط والزمن يتقاسم اللاعبون المركز.', 'The top three by game total (the best result at each level). Players equal on points and play time share the place.')}</p>
+      {podium.length === 0 ? <p className="lg-board__empty">{t('لا يوجد لاعبون مؤهلون في هذه اللعبة.', 'No eligible players in this game.')}</p> : (
+        <ol className="lg-board__list">
+          {podium.map((row, index) => {
+            const name = rowName(row);
+            return (
+              <li key={`${row.place}-${index}`} className="lg-board__row" data-tone={TONES[row.place - 1]}>
+                <span className="lg-board__place"><span className="sr-only">{t('المركز', 'Place')} </span><bdi>{row.place}</bdi></span>
+                <span className="lg-board__name">{name.nickname ? <bdi>{name.nickname}</bdi> : <em>{t(name.label)}</em>}</span>
+                <span className="lg-board__points"><bdi dir="ltr">{row.totalPoints.toLocaleString('en-US')} / 5,000</bdi><span className="sr-only"> {t('نقطة', 'points')}</span></span>
+              </li>
+            );
+          })}
+        </ol>
+      )}
+    </section>
+  );
+}
+
 // The player's own overall standing in this game (OD-2): only shown to a player on this device.
 function Standing({ standing, gameInfo }) {
   const { t } = useLanguage();
@@ -71,7 +101,11 @@ function Standing({ standing, gameInfo }) {
           <div><dt>{t('المستويات', 'Levels')}</dt><dd><bdi dir="ltr">{line.levels} / 5</bdi></dd></div>
         </dl>
       )}
-      <p className="lg-standing__note">{t('مجموع أفضل نتيجة لك في المستويات الخمسة، من آخر تحديث. يحدّد المجموع الترتيب النهائي في اللعبة.', 'The sum of your best result at each of the five levels, from the latest update. The game total decides the final standings.')}</p>
+      <p className="lg-standing__note">{standing?.results === 'final'
+        ? t('ترتيبك الرسمي النهائي في اللعبة: مجموع أفضل نتيجة لك في المستويات الخمسة. يظهر لك وحدك.', 'Your official final standing in the game: the sum of your best result at each of the five levels. Only you see it.')
+        : standing?.results === 'provisional'
+          ? t('ترتيبك في نسخة الإغلاق المؤقتة، بانتظار التحقق.', 'Your standing in the provisional closing copy, pending verification.')
+          : t('مجموع أفضل نتيجة لك في المستويات الخمسة، من آخر تحديث. يحدّد المجموع الترتيب النهائي في اللعبة.', 'The sum of your best result at each of the five levels, from the latest update. The game total decides the final standings.')}</p>
     </section>
   );
 }
@@ -89,6 +123,7 @@ export default function LeagueBoards() {
   const level = pickLevel(params.get('level'));
   const [state, setState] = useState({ board: null, problem: null });
   const [standing, setStanding] = useState(null);
+  const [podium, setPodium] = useState(null);
   const [attempt, setAttempt] = useState(0);
   const choose = (next) => setParams({ game, level, ...next }, { replace: true });
 
@@ -110,6 +145,15 @@ export default function LeagueBoards() {
     return () => { active = false; };
   }, [game, attempt]);
 
+  // The official podium, only once the results are final (the board says so). A podium that cannot load is not shown.
+  const final = state.board?.results === 'final';
+  useEffect(() => {
+    if (!game || !final) { setPodium(null); return undefined; }
+    let active = true;
+    leagueFinal(game).then((value) => { if (active) setPodium(value.podium ?? null); }, () => { if (active) setPodium(null); });
+    return () => { active = false; };
+  }, [game, final, attempt]);
+
   const gameInfo = GAMES.find((item) => item.id === game);
   if (!gameInfo) {
     return (
@@ -124,6 +168,7 @@ export default function LeagueBoards() {
   }
   const youBelow = state.board?.you && !state.board.rows.some((row) => row.you) ? state.board.you : null;
   const update = updateLine(state.board, language);
+  const notice = resultsNotice(state.board, language);
 
   return (
     <div className="container lg-boards">
@@ -135,6 +180,7 @@ export default function LeagueBoards() {
         </div>
       </header>
 
+      {notice && <p className="lg-results" data-state={notice.state} role="status"><ArcadeIcon name="info" size={20} /><span>{t(notice.text)}</span></p>}
       <nav className="lg-boards__games" aria-label={t('اختر لعبة', 'Choose a game')}>
         {listedGames.map((item) => (
           <button key={item.id} type="button" className="lg-boards__game" aria-pressed={item.id === game} onClick={() => choose({ game: item.id })}>
@@ -149,6 +195,7 @@ export default function LeagueBoards() {
         ))}
       </div>
 
+      {final && <Podium podium={podium} gameInfo={gameInfo} />}
       <section className="lg-board" aria-labelledby="lg-board-title" aria-busy={!state.board && !state.problem}>
         <h2 id="lg-board-title" className="lg-board__title">
           {t(gameInfo.name)} · {t(BOARD_LEVELS.find((item) => item.id === level).name)} · {t('أفضل 10', 'Top 10')}

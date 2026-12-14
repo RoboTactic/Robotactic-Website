@@ -163,7 +163,7 @@ export default {
       const pool = createPool(env);
       try {
         const report = await leaguePublication.publishScheduled(pool);
-        if (report.created) logPublication("league_publication", report);
+        if (report.created) logPublication(report.kind === "closing" ? "league_closing_published" : "league_publication", report);
       } catch (error) {
         console.error(JSON.stringify({ event: "league_publication_failed", code: codeOf(error) }));
         throw error;
@@ -183,7 +183,10 @@ export default {
       if (league) {
         const report = await leagueMaintenance.runLeagueMaintenance(pool);
         console.log(JSON.stringify({ event: "league_maintenance", ...report }));
-        if (report.publication && !report.publication.error) logPublication("league_publication_catch_up", report.publication);
+        if (report.publication && !report.publication.error) logPublication(report.publication.kind === "closing" && report.publication.created ? "league_closing_published" : "league_publication_catch_up", report.publication);
+        // F-2a reminders (D47): a late closing copy, and the once-a-day reminder while results are provisional.
+        if (report.finalization?.closingOverdue) console.error(JSON.stringify({ event: "league_closing_overdue" }));
+        if (report.finalization?.finalPending) console.warn(JSON.stringify({ event: "league_final_pending", hoursSinceClosing: report.finalization.hoursSinceClosing }));
       }
     } finally { await pool.end(); }
     if (analyticsFailure) throw analyticsFailure; // as before: a failed analytics cleanup fails the run

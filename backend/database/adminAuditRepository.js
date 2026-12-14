@@ -16,4 +16,11 @@ async function list(pool, { limit = 100 } = {}) {
     targetType: row.target_type, targetId: row.target_id, targetLabel: row.target_label, detail: row.detail }));
 }
 
-module.exports = { record, list };
+// The admin who made the latest change of one action, as the log recorded it (login name and full name at the time).
+async function latestActor(pool, action) {
+  const { rows: [row] } = await pool.query(`SELECT a.actor_login, u.full_name FROM admin_audit_log AS a LEFT JOIN admin_users AS u ON u.id = a.actor_id
+    WHERE a.action = $1 ORDER BY a.at DESC, a.id DESC LIMIT 1`, [action]);
+  return row ? { login: row.actor_login, name: row.full_name ?? null } : null;
+}
+
+module.exports = { record, list, latestActor };

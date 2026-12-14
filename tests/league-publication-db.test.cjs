@@ -149,7 +149,9 @@ test("League daily publication: ranking, ties, immutability, one copy a day, cat
     await t.test("the window: no copy on the first day (its 00:00 is before the start) or after the end", async () => {
       assert.equal((await publishAt(at("2027-01-10", "10:17:00"), "catch_up")).created, false, "opening day: no midnight was due");
       assert.equal((await publishAt(at("2027-01-20", "12:00:00"), "catch_up")).created, false, "at ends_at: closed");
-      assert.equal((await publishAt(at("2027-01-21", "00:00:00"))).created, false, "after the end");
+      // No daily copy after the end. The closing copy (migration 029) is taken only from ends_at + 10 minutes; its
+      // own tests are in league-finalization-db.test.cjs, so this file never takes one.
+      assert.equal((await publishAt(at("2027-01-20", "12:09:59.999"))).created, false, "after the end, before the closing copy is due");
       assert.equal((await asOwner("SELECT count(*)::int AS c FROM arcade_round.league_publications")).rows[0].c, 0);
     });
 

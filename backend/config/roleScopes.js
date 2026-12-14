@@ -14,8 +14,9 @@ function hasScope(admin, scope) {
   if (scope === "users") return admin.role_code === "super_admin";
   // League admin tools (stage F): the competition's managers only.
   if (scope === "league") return ["super_admin", "competition_manager"].includes(admin.role_code);
-  // Super Admin only (G.2 decision 3; C36): excluding a League result (final), and the competition schedule.
-  if (scope === "league-exclude" || scope === "league-schedule") return admin.role_code === "super_admin";
+  // Super Admin only (G.2 decision 3; C36): excluding a League result (final), the competition schedule, and the
+  // official finalisation of the results (F-2a, C90/D42).
+  if (scope === "league-exclude" || scope === "league-schedule" || scope === "league-finalize") return admin.role_code === "super_admin";
   if (!SECTION_SCOPES.includes(scope)) return false;
   return admin.role_code === "super_admin" || admin.permissions?.includes(scope) === true;
 }

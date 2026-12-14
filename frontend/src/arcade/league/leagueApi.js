@@ -57,6 +57,8 @@ export const restorePlayer = (nickname, playerCode, options) => request('/player
 export const leagueBoard = (game, level, options) => request(`/league/board?game=${encodeURIComponent(game)}&level=${encodeURIComponent(level)}`, options);
 /* This device's player's own overall standing in a game, from the same daily copy (status no_player: none here). */
 export const leagueStanding = (game, options) => request(`/league/standing?game=${encodeURIComponent(game)}`, options);
+/* The official results of a game (F-2a): its podium once final, else podium null. */
+export const leagueFinal = (game, options) => request(`/league/final?game=${encodeURIComponent(game)}`, options);
 
 /* ── Competitive rounds (stage D) ── */
 export const leagueStatus = (options) => request('/league/status', options);

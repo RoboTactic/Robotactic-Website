@@ -21,12 +21,21 @@ const { logServerError } = require("../middleware/errorHandler");
                                                 place, totalPoints, playTimeMs, levelsPlayed, movement }
                                                 this device's player's own overall place and game total in the same copy (OD-2);
                                                 never another player's
+                                              Both also carry { results: live | closing_pending | provisional | final, publication:
+                                                { kind: daily | closing, publishedAt }, finalizedAt } (F-2a, migration 029). After
+                                                finalisation the standing is the official one; the level boards keep the closing copy.
+    GET  /final?game=                         → 200 { game, results, finalizedAt, podium: [{ place, nickname, hidden, deleted, totalPoints,
+                                                playTimeMs }] | null } the official podium (places 1–3, ties shared), only once final
     POST /rounds               { game, level }  → 201 the round's first view, { roundId, league: { attemptsLeft } }
     GET  /rounds/:roundId                     → 200 the round again, { league: { status, points, playTimeMs, reason } }
     POST /rounds/:roundId/actions { actions, rttMs? } → 200 the next view; at the end, { league: { status, points, playTimeMs, reason } }
   Without PLAYER_IDENTITY_SECRET or ROUND_CONTENT_SECRET every route answers 503 unavailable. The
   competition itself stays closed until an operator sets its window (migration 021). No-store responses.
 */
+// The results' state for every board and standing response (F-2a, docs/league-f2a-decisions.md §3):
+// live | closing_pending | provisional | final, the kind of copy the level boards show, and when results became official.
+const resultsOf = (latest) => ({ results: latest.results, publication: { kind: latest.kind, publishedAt: latest.publishedAt }, finalizedAt: latest.finalizedAt });
+
 function createLeagueRoutes({ pool, corsOrigins, identitySecret, roundKeys, poolKeys = null, now, readLimiter = null }) {
   const router = express.Router();
   router.use((_request, response, next) => { response.set("Cache-Control", "no-store"); next(); });
@@ -54,13 +63,24 @@ function createLeagueRoutes({ pool, corsOrigins, identitySecret, roundKeys, pool
       if (!GAMES.includes(game) || !LEVELS.includes(level)) throw leagueError("bad_request");
       const [latest, rows] = await Promise.all([boards.latestPublication(pool), boards.publishedBoard(pool, { game, level, deviceHash: device(request) })]);
       response.json({ game, level, publishedAt: latest.publishedAt, windowState: latest.windowState, publishTime: latest.publishTime,
-        rows: rows.filter((row) => row.place <= 10), you: rows.find((row) => row.you) ?? null });
+        ...resultsOf(latest), rows: rows.filter((row) => row.place <= 10), you: rows.find((row) => row.you) ?? null });
+    }));
+    // The official results of one game (F-2a, migration 029; D45): its podium, places 1–3 with ties shared, frozen
+    // names. Before finalisation: no podium (the closing copy is provisional and never shows one).
+    router.get("/final", handle(async (request, response) => {
+      const { game } = request.query;
+      if (!GAMES.includes(game)) throw leagueError("bad_request");
+      const latest = await boards.latestPublication(pool);
+      const podium = latest.results === "final" ? await boards.finalPodium(pool, { game }) : null;
+      response.json({ game, results: latest.results, finalizedAt: latest.finalizedAt, podium });
     }));
     router.get("/standing", handle(async (request, response) => {
       const { game } = request.query;
       if (!GAMES.includes(game)) throw leagueError("bad_request");
       const [latest, mine] = await Promise.all([boards.latestPublication(pool), boards.standing(pool, { game, deviceHash: device(request) })]);
-      response.json({ game, publishedAt: latest.publishedAt, publishTime: latest.publishTime, ...mine });
+      // After finalisation the player's own place is the official one (the official copy), dated by finalisation.
+      response.json({ game, publishedAt: latest.results === "final" ? latest.finalizedAt : latest.publishedAt, publishTime: latest.publishTime,
+        ...resultsOf(latest), ...mine });
     }));
     router.post("/rounds", checkOrigin, handle(async (request, response) => {
       response.status(201).json(await service.open(device(request), request.body));

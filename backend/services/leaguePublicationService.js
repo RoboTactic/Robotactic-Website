@@ -5,6 +5,8 @@ const boards = require("../database/leagueBoardRepository");
     publishScheduled run by the Worker every 5 minutes (its 5-minute cron): takes today's copy once the schedule's
                      publication time has come (Dashboard; default 00:00 Riyadh, C66).
     catchUp          run by the hourly upkeep: the same check, a second path if the periodic trigger failed.
+  From the end (F-2a, migration 029) the same check takes, once, the provisional closing copy at ends_at + 10 minutes
+  (kind 'closing'); never a daily copy after the end.
   The database decides "due", "missing" and the stored source (scheduled within 10 minutes of the due time, else
   catch_up, stamped with the real time) under one lock, so no two runs ever publish a day.
   Both report counts, the date and the copies' size only: never a player. The size is checked against the
@@ -22,7 +24,7 @@ function storageLevel(bytes) {
 
 async function run(pool, source) {
   const result = await boards.publish(pool, source);
-  return { source, riyadhDate: result.riyadhDate, created: result.created, snapshotBytes: result.snapshotBytes, storage: storageLevel(result.snapshotBytes) };
+  return { source, kind: result.kind, riyadhDate: result.riyadhDate, created: result.created, snapshotBytes: result.snapshotBytes, storage: storageLevel(result.snapshotBytes) };
 }
 
 module.exports = {

@@ -24,7 +24,15 @@ const STATUS = {
   reason_required: [422, "Write a reason of 5 to 300 characters."],
   already_excluded: [409, "This result is already excluded."],
   not_completed: [409, "Only a completed result can be excluded."],
+  finalized: [409, "The results are official; nothing can be excluded any more."],
 };
+// The official finalisation's refusals (F-2a, migration 029).
+const FINALIZE_STATUS = {
+  not_closed: [409, "The closing copy has not been taken yet; the results cannot be finalised."],
+  stale: [409, "The closing copy changed since this review was loaded. Reload and review again."],
+};
+const REVIEW_TARGET_HOURS = 72; // D47: an operational target for the review, not a deadline
+const iso = (value) => (value ? new Date(value).toISOString() : null);
 const done = (status) => { if (status === "done") return { ok: true }; const [code, message] = STATUS[status] ?? [500, "Internal server error"]; throw httpError(code, message); };
 
 module.exports = {
@@ -71,4 +79,46 @@ module.exports = {
     }
   },
   audit: (pool) => repository.audit(pool, { limit: 100 }),
+  // Closing and official finalisation (F-2a; scope "league-finalize", Super Admin only, checked by the router):
+  // the state, the times, the record and, while provisional, the review preview against the closing copy.
+  async finalization(pool) {
+    const status = await repository.finalizationStatus(pool);
+    const target = status.closedAt ? new Date(new Date(status.closedAt).getTime() + REVIEW_TARGET_HOURS * 3_600_000) : null;
+    // Who confirmed the results, by name, from the general audit log's own row (the record keeps the account id).
+    const confirmedBy = status.finalizedAt ? await audit.latestActor(pool, "league_results_finalized") : null;
+    return { ...status, confirmedBy, endsAt: iso(status.endsAt), graceEnd: iso(status.graceEnd), closingDueAt: iso(status.closingDueAt),
+      closedAt: iso(status.closedAt), finalizedAt: iso(status.finalizedAt),
+      reviewTargetAt: target ? target.toISOString() : null, reviewTargetHours: REVIEW_TARGET_HOURS,
+      reviewOverdue: Boolean(target && status.results === "provisional" && Date.now() > target.getTime()) };
+  },
+  // Body { closingPublication, note?, confirm: true }: bound to the closing copy the admin reviewed (stale otherwise).
+  // The finalisation, its League audit row and its row in the general audit log commit together or not at all. A
+  // second request returns the first record and writes nothing (T-FN04).
+  async finalize(pool, admin, value) {
+    const { closingPublication, note, confirm } = body(value, ["closingPublication", "note", "confirm"]);
+    if (confirm !== true) throw httpError(400, "Confirm the finalisation.");
+    if (!Number.isSafeInteger(closingPublication) || closingPublication < 1) throw httpError(400, "The request is not valid.");
+    if (note !== undefined && (typeof note !== "string" || note.length > 500)) throw httpError(422, "Write a note of at most 500 characters.");
+    const client = await pool.connect();
+    try {
+      await client.query("BEGIN");
+      const result = await repository.finalize(client, { adminRef: adminRef(admin), expectedClosing: closingPublication, note: note?.normalize("NFC") ?? null });
+      if (result.status === "done") {
+        await audit.record(client, { actor: admin, action: "league_results_finalized", targetType: "league_results", targetId: result.finalPublication,
+          detail: { closingPublication: result.closingPublication, finalPublication: result.finalPublication, checksum: result.inputsChecksum } });
+      }
+      await client.query("COMMIT");
+      if (result.status !== "done" && result.status !== "already_finalized") {
+        const [code, message] = FINALIZE_STATUS[result.status] ?? [500, "Internal server error"];
+        throw httpError(code, message);
+      }
+      return { status: result.status, closingPublication: result.closingPublication, finalPublication: result.finalPublication,
+        finalizedAt: iso(result.finalizedAt), finalizedBy: result.finalizedBy, inputsChecksum: result.inputsChecksum, reconciliation: result.reconciliation };
+    } catch (error) {
+      await client.query("ROLLBACK").catch(() => {});
+      throw error;
+    } finally {
+      client.release();
+    }
+  },
 };
