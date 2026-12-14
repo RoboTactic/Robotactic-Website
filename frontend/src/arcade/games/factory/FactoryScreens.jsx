@@ -21,7 +21,12 @@ const STEPS = [
   ['عند البوابة يُفحص كل روبوت. الروبوت الخاطئ يكلّفك فرصة، ولديك ثلاث فرص في المستويين المؤقتين.', 'Each robot is checked at the gate. A wrong robot costs a chance; the timed levels give you three.'],
 ];
 
-const SLOWER_NOTE = ['تحتاج وقتًا أطول؟ فعّل «حزام أبطأ» من الإعدادات: يتحرك الحزام بنصف السرعة في مستويي «مهندس» و«خبير». مستوى «متدرّب» بلا مؤقّت. و«روبوت واحد في كل مرة» يُبقي روبوتًا واحدًا على حزام «خبير»؛ يسري من الوردية التالية.', 'Need more time? Turn on Slower belt in Settings: on Engineer and Expert the belt runs at half speed. Trainee has no timer. One robot at a time keeps a single robot on Expert’s belt; it applies from the next shift.'];
+// Level names from the catalogue: [0] is untimed; from [2] up two robots share the belt (FACTORY_LEVELS spacing).
+const [UNTIMED, , TWO_ROBOTS] = ARCADE_LEVELS.map((level) => level.name);
+const SLOWER_NOTE = [
+  `تحتاج وقتًا أطول؟ فعّل «حزام أبطأ» من الإعدادات: يتحرك الحزام بنصف السرعة في كل المستويات بعد «${UNTIMED[0]}». مستوى «${UNTIMED[0]}» بلا مؤقّت. و«روبوت واحد في كل مرة» يُبقي روبوتًا واحدًا على الحزام من مستوى «${TWO_ROBOTS[0]}» فما فوق؛ يسري من الوردية التالية.`,
+  `Need more time? Turn on Slower belt in Settings: on every level after ${UNTIMED[1]} the belt runs at half speed. ${UNTIMED[1]} has no timer. One robot at a time keeps a single robot on the belt from ${TWO_ROBOTS[1]} up; it applies from the next shift.`,
+];
 
 const seconds = (ms) => (ms / 1000).toFixed(1);
 

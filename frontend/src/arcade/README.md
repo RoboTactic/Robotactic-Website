@@ -41,6 +41,13 @@ Pending Human Playtest (C83, D31). Robo Pairs' rank titles count the game's 15 s
 in Expert and Legend (D8). Face Lab's two new levels need database migration 017 on the server. Known: Robo Factory Legend's
 1-star tier cannot be earned (LQ-6, kept until decided).
 
+**Level names (14 December 2026, product owner).** Players now see, easiest first: Trainee, Expert, Professional, Legend,
+Engineer (متدرّب، خبير، محترف، أسطورة، مهندس; `data/games.js`, the only source of the names). Only the names changed: the ids
+in the code, the saved progress, the League data and the URLs stay `trainee`, `engineer`, `expert`, `master`, `legend`, and
+this document and the older notes name a level by its id. So id `engineer` is shown as Expert, `expert` as Professional,
+`master` as Legend and `legend` as Engineer. Difficulty, unlocking and the Joker are unchanged: the Joker stays on levels 3
+and 5 (ids `expert` and `legend`), now shown as Professional and Engineer.
+
 ## Structure (layers)
 
 ```text

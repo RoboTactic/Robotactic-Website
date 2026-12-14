@@ -4,7 +4,10 @@ import ArcadeDialog from '../ArcadeDialog/ArcadeDialog';
 import Switch from '../Switch/Switch';
 import { useArcade, useSystemReducedMotion } from '../../state/useArcade';
 import { useLanguage } from '../../../services/api/publicContentLanguage';
+import { ARCADE_LEVELS } from '../../data/games';
 import './SettingsDialog.css';
+
+const FIRST_LEVEL = ARCADE_LEVELS[0].name; // the untimed level that is always open
 
 /*
   Arcade settings in the shared modal dialog (focus stays inside, Escape closes it).
@@ -73,7 +76,7 @@ export default function SettingsDialog({ open, onClose }) {
             />
             <Switch
               label={t('حزام أبطأ (مصنع الروبوتات)', 'Slower belt (Robo Factory)')}
-              description={t('يضاعف الوقت عند كل محطة في مستويي «مهندس» و«خبير» (مستوى «متدرّب» بلا مؤقّت)، ويُذكر في النتيجة.', 'Doubles the time at each station on Engineer and Expert (Trainee has no timer), and is noted on the results.')}
+              description={t(`يضاعف الوقت عند كل محطة في كل المستويات بعد «${FIRST_LEVEL[0]}» (مستوى «${FIRST_LEVEL[0]}» بلا مؤقّت)، ويُذكر في النتيجة.`, `Doubles the time at each station on every level after ${FIRST_LEVEL[1]} (${FIRST_LEVEL[1]} has no timer), and is noted on the results.`)}
               checked={record.settings.slowBelt}
               onChange={actions.setSlowBelt}
               onText={t('مفعّل', 'On')} offText={t('مغلق', 'Off')}
@@ -101,8 +104,8 @@ export default function SettingsDialog({ open, onClose }) {
           <div className="arc-dialog__body arc-dialog__confirm" role="group" aria-labelledby="arc-reset-title" aria-describedby="arc-reset-text">
             <h3 id="arc-reset-title" className="arc-dialog__subtitle">{t('إعادة ضبط كل التقدّم؟', 'Reset all progress?')}</h3>
             <p id="arc-reset-text" className="arc-dialog__text">
-              {t('ستُحذف نجومك وأفضل نتائجك وملاحظات «مختبر الوجوه» المحفوظة في الألعاب الثلاث من هذا المتصفح، وتُقفل مستويات «مهندس» و«خبير» من جديد. تبقى إعداداتك كما هي. لا يمكن التراجع عن ذلك.',
-                'This deletes your stars, personal bests and saved Face Lab notes in all three games from this browser and locks Engineer and Expert again. Your settings stay as they are. This can’t be undone.')}
+              {t(`ستُحذف نجومك وأفضل نتائجك وملاحظات «مختبر الوجوه» المحفوظة في كل الألعاب من هذا المتصفح، وتُقفل كل المستويات بعد «${FIRST_LEVEL[0]}» من جديد. تبقى إعداداتك كما هي. لا يمكن التراجع عن ذلك.`,
+                `This deletes your stars, personal bests and saved Face Lab notes in every game from this browser and locks every level after ${FIRST_LEVEL[1]} again. Your settings stay as they are. This can’t be undone.`)}
             </p>
             <div className="arc-dialog__actions">
               <ArcadeButton ref={cancelButtonRef} variant="secondary" onClick={() => backToSettings()}>{t('إلغاء', 'Cancel')}</ArcadeButton>

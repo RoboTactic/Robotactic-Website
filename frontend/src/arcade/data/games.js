@@ -7,12 +7,20 @@
   ('lower' or 'higher'). Only these keys are ever read back from storage.
 */
 
+/*
+  The five levels, easiest first. The display names follow the order the product owner approved on
+  14 Dec 2026 (Trainee, Expert, Professional, Legend, Engineer). The ids are the levels' original
+  internal names and stay as they are: saved progress, League rounds, leaderboards, snapshots and URLs
+  store them. So the id no longer matches the name for levels 2–5 (`engineer` is shown as Expert,
+  `legend` as Engineer), and code comments that name a level mean its id. Difficulty, the Joker
+  (Robo Pairs levels 3 and 5) and every rule are unchanged. Show a level's name only from here.
+*/
 export const ARCADE_LEVELS = Object.freeze([
   Object.freeze({ id: 'trainee', name: Object.freeze(['متدرّب', 'Trainee']) }),
-  Object.freeze({ id: 'engineer', name: Object.freeze(['مهندس', 'Engineer']) }),
-  Object.freeze({ id: 'expert', name: Object.freeze(['خبير', 'Expert']) }),
-  Object.freeze({ id: 'master', name: Object.freeze(['محترف', 'Master']) }),
-  Object.freeze({ id: 'legend', name: Object.freeze(['أسطورة', 'Legend']) }),
+  Object.freeze({ id: 'engineer', name: Object.freeze(['خبير', 'Expert']) }),
+  Object.freeze({ id: 'expert', name: Object.freeze(['محترف', 'Professional']) }),
+  Object.freeze({ id: 'master', name: Object.freeze(['أسطورة', 'Legend']) }),
+  Object.freeze({ id: 'legend', name: Object.freeze(['مهندس', 'Engineer']) }),
 ]);
 
 export const ARCADE_GAMES = Object.freeze([

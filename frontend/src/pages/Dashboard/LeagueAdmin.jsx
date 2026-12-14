@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { apiRequest } from '../../services/api/client';
+import { ARCADE_LEVELS } from '../../arcade/data/games';
 import { messageForError } from './errorMessages';
 import './SponsorsManager.css'; // the shared dialog (sp-dialog)
 import './LeagueAdmin.css';
@@ -18,7 +19,8 @@ const GAME_NAMES = {
   'robo-factory': ['مصنع الروبوتات', 'Robo Factory'], 'robo-pairs': ['ذاكرة القطع', 'Robo Pairs'], 'face-lab': ['مختبر الوجوه', 'Face Lab'],
   'circuit-rush': ['سباق الدوائر', 'Circuit Rush'], 'robo-recall': ['تحدّي التذكّر', 'Robo Recall'], 'robo-snake': ['أفعى الروبوت', 'Robo Snake'],
 };
-const LEVEL_NAMES = { trainee: ['متدرّب', 'Trainee'], engineer: ['مهندس', 'Engineer'], expert: ['خبير', 'Expert'], master: ['محترف', 'Master'], legend: ['أسطورة', 'Legend'] };
+// The level names come from the Arcade catalogue, so the Dashboard always shows the names the players see.
+const LEVEL_NAMES = Object.fromEntries(ARCADE_LEVELS.map((level) => [level.id, level.name]));
 const FILTERS = [['flagged', ['عليها ملاحظات', 'Flagged']], ['rejected', ['مرفوضة', 'Rejected']], ['excluded', ['مستبعدة', 'Excluded']], ['all', ['الكل', 'All']]];
 const ACTIONS = { hide_player: ['إخفاء اسم', 'Hid a nickname'], show_player: ['إظهار اسم', 'Showed a nickname'], rename_player: ['تغيير اسم', 'Renamed'], exclude_result: ['استبعاد نتيجة', 'Excluded a result'] };
 // The server's refusals, in the dashboard's language (by the action and the status it answered).
