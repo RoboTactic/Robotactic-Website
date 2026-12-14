@@ -10,7 +10,7 @@ the visitor's progress in their own browser.
 | --- | --- |
 | Robo Pairs (`robo-pairs`) | **Playable** (Phase 2) |
 | Face Lab (`face-lab`) | **Playable** (Phase 3, count-only feedback on all levels; approved) |
-| Robo Factory (`robo-factory`) | **Playable** (gameplay approved in Phase 4; approved visual redesign built, waiting for review) |
+| Robo Factory (`robo-factory`) | **Playable** (gameplay approved in Phase 4; Nawaf's screen since 3 December 2026, with portrait phone and tablet layouts since 14 December 2026; played in portrait and landscape, Practice and League, no rotate screen) |
 | Circuit Rush (`circuit-rush`) | **Playable** (new, waiting for review) |
 | Robo Recall (`robo-recall`) | **Playable** (new, waiting for review) |
 | Robo Snake (`robo-snake`) | **Playable** (new, waiting for review; part of the competition) |
@@ -203,8 +203,10 @@ Full design notes and decisions: `games/factory/DESIGN.md`.
 
 - Robots ride a belt past four stations: **chassis, shell, antenna, face**, then the gate. Each
   robot carries its order tag from the start; the next two orders wait by the start hatch. The
-  path runs toward the reading end (right to left in Arabic); on portrait phones it folds into two
-  lanes (a U).
+  path runs toward the reading end (right to left in Arabic). (The phone U of the Phase 5 screen is
+  superseded: the current screen has its own layouts for portrait phones, tablets, landscape phones
+  and desktops, and is played in either orientation, League rounds included, with no rotate
+  screen; see `games/factory/DESIGN.md`.)
 - When a robot is under a station arch, the arch lights up and its part dock shows below the scene.
   Tap the part the order asks
   for. A wrong part can be swapped while the robot is still there.
@@ -251,8 +253,10 @@ variable is set.
   polish phase.
 - **Final artwork:** replace the style frames listed in `assets/README.md` (including the Face Lab
   robot kit and its new options, and the Robo Factory kit).
-- **Robo Factory:** the approved visual redesign is built and waiting for the product owner's
-  review (see "Screen (approved visual redesign)" in `games/factory/DESIGN.md`).
+- **Robo Factory:** done (no longer pending): the Phase 5 "approved visual redesign" was replaced
+  by Nawaf's screen on 3 December 2026, and its portrait phone and tablet layouts were added on
+  14 December 2026 ("Screen: Nawaf's Robo Factory design" in `games/factory/DESIGN.md`; test
+  criteria at the top of `TESTING.md`).
 
 ## Circuit Rush rules
 

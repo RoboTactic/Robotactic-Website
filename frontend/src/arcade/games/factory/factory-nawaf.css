@@ -427,4 +427,272 @@ html.rt-factory-shift body { background: radial-gradient(1200px 500px at 80% -10
   .rfn .nexts .num { inline-size: 16px; block-size: 16px; font-size: 9px; }
   .rfn .nexts .mini svg { inline-size: 30px; max-block-size: 44px; }
 }
+/*
+  Phones in portrait (after "Play in portrait instead", D13a): everything a part press needs is on one
+  screen, in this order: one top row (Back, the game's name over the level, then language, sound and
+  Settings); the counts and Pause; the factory scene; the current order as one compact card; Next and
+  Back (or Start shift); the four machines, one row each with their parts and Clear; the coach line.
+  Layout only: the same elements, state and handlers as every other size, and the DOM order is
+  unchanged (the scene is placed before the order card visually). Every button is at least 44 × 44 px;
+  words hidden from sight stay as accessible names. Tablets, landscape and desktop are not affected.
+*/
+@media (orientation: portrait) and (max-width: 599.98px) {
+  .rfn {
+    /* The scene takes the room the other rows (coach line included) leave, within a readable range.
+       The robots follow the scene's width here, so a shorter scene keeps them the same size. */
+    --rfn-scene-h: clamp(180px, 100dvh - 640px, 340px);
+    --rfn-two: 0px; /* the second order card's height, taken from the scene while two robots are on the belt */
+    padding-inline: max(10px, env(safe-area-inset-left)) max(10px, env(safe-area-inset-right));
+    padding-block-end: max(10px, env(safe-area-inset-bottom));
+  }
+
+  /* Top row */
+  .rfn .bar { flex-wrap: nowrap; gap: 6px; padding-block: max(6px, env(safe-area-inset-top)) 6px; margin-block-end: 6px; }
+  .rfn .bar-l { display: grid; grid-template-columns: 44px minmax(0, 1fr); column-gap: 8px; row-gap: 2px; align-items: center; flex: 1 1 auto; }
+  .rfn .bar-back { grid-row: 1 / span 2; inline-size: 44px; block-size: 44px; min-block-size: 44px; }
+  .rfn .brand { min-inline-size: 0; }
+  .rfn .brand img { display: none; }
+  .rfn .brand h1 { overflow: hidden; font-size: 14px; line-height: 18px; white-space: nowrap; text-overflow: ellipsis; }
+  .rfn .chip { justify-self: start; padding: 1px 8px; font-size: 11.5px; line-height: 16px; white-space: nowrap; }
+  .rfn .chip[data-short] { font-size: 0; }
+  .rfn .chip[data-short]::before { content: attr(data-short); content: attr(data-short) / ''; font-size: 11.5px; }
+  .rfn .bar-r { flex: none; flex-wrap: nowrap; gap: 4px; }
+  .rfn :is(.bar, .hud) .btn { min-block-size: 44px; min-inline-size: 44px; padding: 0 10px; font-size: 12.5px; }
+  .rfn .btn.ico { inline-size: 44px; padding: 0; }
+  .rfn .btn .ic { display: block; }
+  .rfn .btn .lbl { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+  /* Counts and Pause, one row */
+  .rfn .hud { flex-wrap: nowrap; gap: 6px; margin-block-end: 6px; }
+  .rfn .hud-l { flex: 1 1 auto; flex-wrap: nowrap; gap: 4px; }
+  .rfn .stat { flex: 1 1 0; flex-direction: column; align-items: center; justify-content: center; gap: 0; min-block-size: 44px; padding: 2px 4px; border-radius: 12px; }
+  .rfn .stat dt { font-size: 10.5px; line-height: 13px; white-space: nowrap; }
+  .rfn .stat dd { font-size: 15px; line-height: 18px; }
+  .rfn .hearts { letter-spacing: 1px; font-size: 13px; }
+
+  /* The scene first, then the current order. Robots follow the scene's height as in landscape. */
+  .rfn:has(.cur.two) { --rfn-two: 60px; }
+  .rfn .floor { gap: 8px; }
+  .rfn .scene { order: 1; block-size: max(140px, var(--rfn-scene-h) - var(--rfn-two)); container-type: size; border-radius: 16px; --bw: min(12cqw, 50cqh - 30px); }
+  .rfn .otag { transform: translateX(calc(-50% * var(--dir))) scale(.85); transform-origin: bottom center; }
+  .rfn .bot:is(.edge-s, .edge-e) .otag { transform: scale(.85); }
+  .rfn .bot.edge-s .otag { transform-origin: bottom left; }
+  .rfn .bot.edge-e .otag { transform-origin: bottom right; }
+  .rfn :is(.hframe, .gframe) span { inset-block-start: -18px; font-size: 10.5px; }
+  .rfn .dock-out span { font-size: 10.5px; }
+  .rfn .tag { font-size: 10px; }
+
+  /* The current order: its number, then its four parts in a row (picture and name). The ordered robot
+     itself is on the belt in the scene above, with the same parts on its tag. */
+  .rfn .ticket { order: 2; display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; padding: 6px; border-radius: 16px; max-block-size: none; overflow: visible; }
+  .rfn .cur { gap: 6px; }
+  .rfn .tcard { grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 4px 8px; padding: 6px 8px; border-radius: 12px; }
+  .rfn .t-head { flex-direction: column; justify-content: center; gap: 2px; font-size: 10.5px; }
+  .rfn .t-head > span { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); }
+  .rfn .ticket .num.big, .rfn .ticket .num { inline-size: 26px; block-size: 26px; font-size: 13px; }
+  .rfn .t-head .layers { margin: 0; padding: 1px 5px; font-size: 10px; }
+  .rfn .t-head .wait-l { margin: 0; font-size: 10.5px; }
+  .rfn .t-row, .rfn .cur.two .t-row { grid-template-columns: minmax(0, 1fr); }
+  .rfn .t-bot, .rfn .cur.two .t-bot { display: none; }
+  .rfn .t-parts { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; }
+  .rfn .t-parts li, .rfn .cur.two .t-parts li {
+    position: relative; grid-template-columns: minmax(0, 1fr); justify-items: center; align-content: center; gap: 2px;
+    min-block-size: 50px; padding: 4px 2px 3px; font-size: 11px; line-height: 13px; text-align: center;
+  }
+  .rfn .t-parts li > i { position: absolute; inset-block-start: 2px; inset-inline-start: 2px; inline-size: 15px; block-size: 15px; font-size: 9px; }
+  .rfn .t-parts li svg, .rfn .cur.two .t-parts li svg { inline-size: 34px; block-size: 22px; }
+  .rfn .t-parts .eyes2 svg { inline-size: 17px; block-size: 14px; }
+  .rfn .t-parts .chips b { inline-size: 11px; block-size: 18px; }
+  .rfn .t-steps { grid-column: 1 / -1; padding: 4px 8px; gap: 2px; font-size: 11.5px; line-height: 1.35; }
+  .rfn .nexts { display: none; }
+
+  /* Next and Back (or Start shift), then the machines, one per row: the number and name at the start,
+     the parts, and Clear at the end of the shell and face rows. */
+  .rfn .dock { grid-template-columns: minmax(0, 1fr); gap: 6px; margin-block-start: 8px; }
+  .rfn .belt-ctl { grid-column: auto; grid-template-rows: none; grid-template-columns: 2fr 1fr; gap: 8px; min-inline-size: 0; }
+  .rfn .belt-ctl :is(.next, .back) { flex-direction: row; gap: 8px; min-block-size: 50px; padding: 4px 10px; font-size: 16px; }
+  .rfn .belt-ctl small { display: none; }
+  .rfn .belt-ctl > :only-child { grid-column: 1 / -1; }
+  /* "Belt running" is a status line, not a button. */
+  .rfn .belt-run { grid-row: auto; display: flex; align-items: center; justify-content: center; gap: 6px; min-block-size: 34px; padding: 4px 8px; font-size: 13px; }
+  .rfn .grp { min-inline-size: 0; padding: 3px 4px; padding-inline-start: 54px; border-radius: 12px; }
+  .rfn .grp:has(.clr) { padding-inline-end: 54px; }
+  .rfn .grp legend {
+    position: absolute; inset-block: 0; inset-inline-start: 2px; inline-size: 50px;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+    padding: 0; font-size: 11px; line-height: 13px; text-align: center; white-space: nowrap;
+  }
+  .rfn .grp legend i { inline-size: 18px; block-size: 18px; font-size: 11px; }
+  .rfn .opts { grid-template-columns: repeat(var(--n, 3), minmax(44px, 1fr)); gap: 4px; }
+  .rfn .opt { min-inline-size: 44px; min-block-size: 50px; padding: 3px 2px; gap: 1px; font-size: 11px; line-height: 13px; }
+  .rfn .opt svg { max-inline-size: 44px; block-size: 24px; }
+  .rfn .clr {
+    inset-block-start: 50%; inset-inline-end: 4px; inline-size: 46px; min-block-size: 44px; padding: 0;
+    transform: translateY(-50%); border-radius: 10px; font-size: 11px; line-height: 1.1;
+  }
+  .rfn .clr::after { inset: 0; }
+
+  /* The coach line and the last message */
+  .rfn .hint { margin-block-start: 8px; font-size: 13.5px; }
+  .rfn :is(.hint.next, .hint.back, .hint.part) { padding: 6px 10px; border-radius: 12px; }
+  .rfn .msg { min-block-size: 0; margin-block-start: 6px; font-size: 12.5px; }
+}
+/* Shorter phones (up to 760 px tall, e.g. 375 × 667): one top row (the level chip names the game's
+   screen; the name stays the page heading for screen readers), tighter rows, and the coach line and
+   the last message side by side, so the scene, the order, Next and Back and all four machines still
+   share one screen. Targets stay at least 44 × 44 px. */
+@media (orientation: portrait) and (max-width: 599.98px) and (max-height: 760px) {
+  /* Less empty space under the last line (the safe area is still respected), so the longest
+     instruction before the shift ("The belt stops at each machine…") does not scroll the page. */
+  .rfn { --rfn-scene-h: clamp(140px, 100dvh - 524px, 340px); padding-block-end: max(4px, env(safe-area-inset-bottom)); }
+  .rfn .bar { padding-block: max(4px, env(safe-area-inset-top)) 4px; margin-block-end: 4px; }
+  .rfn .bar-l { grid-template-columns: 44px auto; }
+  .rfn .bar-back { grid-row: auto; }
+  .rfn .brand { position: absolute; }
+  .rfn .brand h1 { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); }
+  .rfn .chip { padding-block: 3px; font-size: 12px; }
+  .rfn .chip[data-short]::before { font-size: 12px; }
+  .rfn .hud { margin-block-end: 4px; }
+  .rfn .floor { gap: 6px; }
+  /* A smaller order tag over each robot, so it stays under the timer bar in the shorter scene. */
+  .rfn .scene { --bw: min(12cqw, 46cqh - 28px); }
+  .rfn .otag { transform: translateX(calc(-50% * var(--dir))) scale(.72); margin-block-end: 2px; }
+  .rfn .bot:is(.edge-s, .edge-e) .otag { transform: scale(.72); }
+  .rfn .ticket { padding: 4px; }
+  .rfn .tcard { padding: 4px 6px; }
+  .rfn .t-parts li, .rfn .cur.two .t-parts li { min-block-size: 44px; padding-block: 3px 2px; }
+  .rfn .t-parts li svg, .rfn .cur.two .t-parts li svg { inline-size: 30px; block-size: 18px; }
+  /* As in short landscape: the two-press steps box gives way; the "Two presses" badge, both colours or
+     eyes on the order card, the press numbers on the parts and the coach line still say what to press. */
+  .rfn .t-steps { display: none; }
+  .rfn .dock { gap: 4px; margin-block-start: 6px; }
+  .rfn .belt-ctl :is(.next, .back) { min-block-size: 44px; }
+  .rfn .grp { padding-block: 2px; }
+  .rfn .opt { min-block-size: 44px; padding-block: 2px; }
+  .rfn .opt svg { block-size: 20px; }
+  .rfn .lines { display: flex; align-items: center; gap: 6px; margin-block-start: 6px; }
+  .rfn :is(.hint, .msg) { flex: 1 1 0; min-inline-size: 0; margin: 0; font-size: 12px; line-height: 14px; text-align: start; }
+  .rfn :is(.hint.next, .hint.back, .hint.part) { padding: 4px 8px; border-radius: 10px; }
+  /* Up to 760 px tall (320 × 568, 360 × 740, 375 × 667), so a second order card never pushes the last
+     machine or the coach line off screen:
+     - a two-press part's long name ("mix Navy + Lime", "right Smiling · left Hearts") wraps to several
+       lines; as in short landscape it is kept for screen readers only: the card still shows both
+       colours or both eyes and "Two presses", and the coach line says which part to press first;
+     - the "Two presses" badge sits on the card's top edge, so it never widens the number column;
+     - "Belt running" (a status line, not a control; the timer bar in the scene shows it too) is kept
+       for screen readers only. */
+  .rfn .t-parts li:has(.chips b + b, .eyes2) > span:not(.sr-only, .chips, .eyes2) { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .rfn .tcard { position: relative; }
+  .rfn .t-head .layers { position: absolute; inset-block-start: -6px; inset-inline-start: 34px; z-index: 1; padding: 0 6px; font-size: 9.5px; line-height: 12px; white-space: nowrap; }
+  .rfn .belt-ctl:has(> .belt-run) { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); }
+}
+/* The shortest phones (up to 620 px tall, e.g. 320 × 568): a shorter scene and order card, and the
+   coach line alone (the last message is still announced to screen readers through the status line,
+   and the order card marks each part right or wrong), so every machine and Next and Back stay on
+   screen. Buttons stay 44 × 44 px. */
+@media (orientation: portrait) and (max-width: 599.98px) and (max-height: 620px) {
+  .rfn { --rfn-scene-h: clamp(108px, 100dvh - 452px, 340px); padding-block-end: max(4px, env(safe-area-inset-bottom)); }
+  .rfn .scene { block-size: max(108px, var(--rfn-scene-h) - var(--rfn-two)); --bw: min(12cqw, 50cqh - 26px); }
+  .rfn:has(.cur.two) { --rfn-two: 46px; }
+  .rfn .bar { padding-block: max(2px, env(safe-area-inset-top)) 2px; margin-block-end: 2px; }
+  .rfn .hud { margin-block-end: 2px; }
+  .rfn .floor { gap: 4px; }
+  .rfn .stat dt { font-size: 10px; line-height: 12px; }
+  .rfn .t-parts li, .rfn .cur.two .t-parts li { min-block-size: 38px; padding-block: 2px 1px; gap: 1px; }
+  .rfn .t-parts li svg, .rfn .cur.two .t-parts li svg { inline-size: 26px; block-size: 16px; }
+  .rfn .dock { margin-block-start: 2px; }
+  .rfn .opt svg { block-size: 18px; }
+  .rfn .lines { margin-block-start: 4px; }
+  .rfn .msg { display: none; }
+}
+/* The narrowest phones (under 360 px): a narrower machine column, so every part name keeps one line
+   and every machine row keeps one height. */
+@media (orientation: portrait) and (max-width: 359.98px) {
+  .rfn .grp { padding-inline-start: 46px; }
+  .rfn .grp:has(.clr) { padding-inline-end: 52px; }
+  .rfn .grp legend { inline-size: 44px; font-size: 10.5px; }
+  .rfn .clr { inline-size: 44px; }
+  .rfn .opts { gap: 3px; }
+  .rfn .opt > span { max-inline-size: 100%; overflow: hidden; font-size: 10.5px; white-space: nowrap; text-overflow: ellipsis; }
+  /* English only (Arabic is never letter-spaced): "Surprised" needs 45 px in a 42 px Face button. */
+  .arcade[lang='en'] .rfn .opt > span { font-size: 10px; letter-spacing: -.2px; }
+  .rfn .t-parts li { font-size: 10px; line-height: 11px; }
+  /* A few pixels of the order card's spacing, so the longest part name ("وسادة هوائية") keeps one line
+     and the card keeps one height (two lines made it 10 px taller and pushed the coach line off screen). */
+  .rfn .tcard { padding-inline: 4px; column-gap: 4px; }
+  .rfn .t-parts { gap: 3px; }
+  .rfn .t-parts li, .rfn .cur.two .t-parts li { padding-inline: 1px; }
+}
+/* Part names a little larger where phones are wide enough for them on one line. */
+@media (orientation: portrait) and (min-width: 360px) and (max-width: 599.98px) {
+  .rfn .opt { font-size: 11.5px; }
+  .rfn .t-parts li { font-size: 11.5px; }
+  .rfn .stat dt { font-size: 11px; }
+  .rfn .grp legend { font-size: 11.5px; }
+}
+/* Tall phones: the orders coming next return under the current one. */
+@media (orientation: portrait) and (max-width: 599.98px) and (min-height: 860px) {
+  .rfn { --rfn-scene-h: clamp(180px, 100dvh - 722px, 340px); } /* room for the row of orders coming next */
+  .rfn .nexts { display: block; }
+  .rfn .nexts h3 { margin-block-end: 4px; font-size: 11px; }
+  .rfn .nexts ol { gap: 8px; flex-wrap: nowrap; }
+  .rfn .nexts li { padding: 4px 4px 1px; }
+  .rfn .nexts .num { inline-size: 16px; block-size: 16px; font-size: 9px; }
+  .rfn .nexts .mini svg { inline-size: 30px; max-block-size: 40px; }
+}
+/*
+  Tablets in portrait (600–900 px wide): the scene first and taller, the current order as one card
+  beside the orders coming next (the robot as ordered and its four parts in two rows), then Next and
+  Back and the four machines two by two, so the whole shift fits a tablet screen without scrolling.
+*/
+@media (orientation: portrait) and (min-width: 600px) and (max-width: 900px) {
+  .rfn { --rfn-scene-h: clamp(240px, 100dvh - 760px, 440px); }
+  .rfn .bar { padding-block: max(10px, env(safe-area-inset-top)) 10px; margin-block-end: 10px; }
+  .rfn .floor { gap: 10px; }
+  .rfn .scene { order: 1; }
+  .rfn .ticket { order: 2; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 12px; padding: 10px; }
+  .rfn .nexts { grid-column: auto; }
+  .rfn .nexts ol { flex-wrap: nowrap; gap: 8px; }
+  .rfn .nexts li { padding: 4px 4px 1px; }
+  .rfn .nexts .mini svg { inline-size: 40px; max-block-size: 60px; }
+  /* Two robots on the belt: the two cards one above the other, each in one row: its number, its four
+     parts side by side, and (for a two-press order) its steps beside them. The robots as ordered are
+     the two on the belt in the scene above, as on phones. So the machines and the coach line stay on
+     screen. */
+  .rfn .cur.two { grid-template-columns: minmax(0, 1fr); gap: 6px; }
+  /* …and the scene 36 px shorter while they are (back to its height with one robot); the robots follow
+     its height (about 68 px instead of 76), keeping their usual place under the machines. */
+  .rfn:has(.cur.two) .scene { block-size: calc(var(--rfn-scene-h) - 36px); container-type: size; --bw: min(10.5cqw, 30cqh); }
+  .rfn .cur.two .tcard { grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; padding: 6px 10px; }
+  .rfn .cur.two .t-head { flex-direction: column; gap: 2px; }
+  .rfn .cur.two .t-head > span { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); }
+  .rfn .cur.two .t-head .layers, .rfn .cur.two .t-head .wait-l { margin: 0; padding: 0 6px; font-size: 11px; }
+  .rfn .tcard { padding: 8px 10px; gap: 6px; }
+  .rfn .cur .t-row { grid-template-columns: 76px minmax(0, 1fr); align-items: center; gap: 10px; }
+  .rfn .tcard .t-bot, .rfn .cur.two .t-bot { block-size: 92px; }
+  .rfn .t-parts { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+  .rfn .t-parts li, .rfn .cur.two .t-parts li { grid-template-columns: 20px 34px minmax(0, 1fr); gap: 6px; padding: 4px 6px; font-size: 14px; }
+  .rfn .cur.two .t-row { grid-template-columns: minmax(0, 1fr); }
+  .rfn .cur.two .t-steps { grid-column: 3; grid-row: 1; inline-size: 230px; }
+  .rfn .cur.two .t-bot { display: none; }
+  .rfn .cur.two .t-parts { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; }
+  .rfn .cur.two .t-parts li {
+    position: relative; grid-template-columns: minmax(0, 1fr); justify-items: center; align-content: center; gap: 2px;
+    min-block-size: 52px; padding: 4px 4px 3px; font-size: 13px; line-height: 15px; text-align: center;
+  }
+  .rfn .cur.two .t-parts li > i { position: absolute; inset-block-start: 3px; inset-inline-start: 3px; inline-size: 16px; block-size: 16px; font-size: 10px; }
+  .rfn .cur.two .t-parts li svg { inline-size: 30px; block-size: 20px; }
+  .rfn .t-parts li svg, .rfn .cur.two .t-parts li svg { inline-size: 34px; block-size: 22px; }
+  .rfn .t-steps { padding: 6px 10px; font-size: 12.5px; }
+  .rfn .dock { gap: 8px; margin-block-start: 10px; }
+  .rfn .belt-ctl :is(.next, .back) { min-block-size: 52px; }
+  .rfn .belt-ctl > :only-child { grid-column: 1 / -1; }
+  .rfn .belt-run { grid-row: auto; display: flex; align-items: center; justify-content: center; gap: 8px; min-block-size: 34px; padding-block: 4px; } /* a status line, not a button */
+  .rfn .opt { min-block-size: 60px; }
+  .rfn .opt svg { block-size: 30px; }
+  /* The last message keeps its 15 px text with ordinary line spacing (it inherited 28 px lines), and a
+     little less space around it, so its two lines in English end on screen. */
+  .rfn { padding-block-end: max(2px, env(safe-area-inset-bottom)); }
+  .rfn .msg { margin-block-start: 6px; line-height: 1.5; }
+}
 @media (prefers-reduced-motion: reduce) { .rfn * { animation: none !important; transition: none !important; } }

@@ -2,8 +2,6 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react
 import { useNavigate } from 'react-router-dom';
 import ArcadeButton from '../../components/ArcadeButton/ArcadeButton';
 import ArcadeIcon from '../../components/ArcadeIcon/ArcadeIcon';
-import OrientationGate from '../../components/OrientationGate/OrientationGate';
-import { useOrientationGate } from '../../hooks/useOrientationGate';
 import { KitDefinitions } from './FactoryArt';
 import './factory-nawaf.css';
 import FactoryScene from './FactoryScene';
@@ -154,8 +152,10 @@ function coachHint(state, manual, t) {
     if (status === 'now') {
       if (!two) return { cue: 'part', text: t(`الروبوت ${n} تحت الآلة ${robot.pos + 1}: اضغط ${partName(station, want[0], t)}.`, `Robot ${n} is under machine ${robot.pos + 1}: press ${partName(station, want[0], t)}.`) };
       return { cue: 'part', text: station === 'shell'
-        ? t(`الروبوت ${n}: يريد لونين ممزوجين. اضغط ${partName(station, want[0], t)} أولًا.`, `Robot ${n} wants two mixed colours. Press ${partName(station, want[0], t)} first.`)
-        : t(`الروبوت ${n}: يريد عينين مختلفتين. اضغط ${partName(station, want[0], t)} للعين اليمنى أولًا.`, `Robot ${n} wants two different eyes. Press ${partName(station, want[0], t)} for the right eye first.`) };
+        // Kept to one line on a 320 px phone (product owner, 14 Dec 2026): the two colours or eyes are on
+        // the order card, and the second press has its own line ("now press … for the left eye").
+        ? t(`الروبوت ${n}: لونان ممزوجان — اضغط ${partName(station, want[0], t)} أولًا.`, `Robot ${n}: two colours — press ${partName(station, want[0], t)} first.`)
+        : t(`الروبوت ${n}: عينان مختلفتان — اضغط ${partName(station, want[0], t)} لليمنى أولًا.`, `Robot ${n}: right eye first — press ${partName(station, want[0], t)}.`) };
     }
     if (status === 'half') {
       return { cue: 'part', text: station === 'shell'
@@ -236,14 +236,12 @@ export default function FactoryGame({ levelId, onRestart, league = null }) {
 
   const finished = state.phase !== 'playing';
   const paused = pauseMode !== null;
-  // Rotate screen (D13): a phone held in portrait freezes the belt like a hidden tab; back in
-  // landscape during a shift, Pause opens with Resume focused (D13b).
-  const roundUnderway = !finished && (state.step > 0 || state.event !== null || (level.belt === 'auto' && started));
-  const gate = useOrientationGate({ enabled: !finished, inProgress: roundUnderway, onReturn: () => setPauseMode('pause') });
+  // No rotate screen here (product owner, 14 Dec 2026): Robo Factory has its own portrait phone layout
+  // (factory-nawaf.css), so a phone in either orientation plays directly. The other games keep D13.
   const durationMs = stepDuration(levelId, state.step, slowBelt, { oneRobot: state.oneRobot });
-  const beltRunning = isBeltRunning({ belt: level.belt, started, finished, paused, settingsOpen, hidden: hidden || gate.active });
+  const beltRunning = isBeltRunning({ belt: level.belt, started, finished, paused, settingsOpen, hidden });
   const onElapse = useCallback(() => dispatch({ type: 'advance' }), [dispatch]);
-  usePauseSignal(league, dispatch, paused || settingsOpen || hidden || gate.active, started && !finished);
+  usePauseSignal(league, dispatch, paused || settingsOpen || hidden, started && !finished);
   const timer = useStepTimer({ durationMs, running: beltRunning, stepKey: state.step, onElapse });
 
   // While a shift is open the site header is hidden (the game has its own bar) and the page starts at the top.
@@ -300,7 +298,7 @@ export default function FactoryGame({ levelId, onRestart, league = null }) {
   // so it is ignored if Next or Back has already moved the belt.
   const autoMoveTimer = useRef(null);
   if (autoMoveTimer.current === null) autoMoveTimer.current = createAutoMoveTimer();
-  const pendingMove = pendingAutoMove(state, { paused, settingsOpen, hidden: hidden || gate.active });
+  const pendingMove = pendingAutoMove(state, { paused, settingsOpen, hidden });
   useEffect(() => {
     autoMoveTimer.current.sync(pendingMove, (move) => dispatch({ type: 'advance', from: move.step, by: 'auto', at: performance.now() }));
   }, [pendingMove]);
@@ -427,7 +425,6 @@ export default function FactoryGame({ levelId, onRestart, league = null }) {
         {state.event || (started && (level.belt === 'auto' || introAnnounced)) ? message : ''}
       </p>
 
-      <OrientationGate active={gate.active} mission={`${t('مصنع الروبوتات', 'Robo Factory')} · ${t(levelInfo.name)}`} onPlayInPortrait={gate.playInPortrait} />
       <FactoryPauseDialog mode={pauseMode} shipped={shipped} total={level.robots} best={best ? best.toLocaleString('en') : null}
         threeStar={t(`${level.stars.three} من ${level.robots}`, `${level.stars.three} of ${level.robots}`)} note={settingNote}
         onResume={() => setPauseMode(null)} onRestart={onRestart} onSettings={(e) => openSettings(e.currentTarget)} onLeave={leave} />

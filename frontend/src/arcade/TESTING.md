@@ -1,5 +1,32 @@
 # RoboTactic Arcade: test record
 
+## Current testing criteria (product owner, 14 December 2026)
+
+These apply from 14 December 2026. The sections below are a dated record and keep the criteria of
+their time; where they differ, this section wins.
+
+- **Touch targets:** every button and control at least 44 × 44 CSS px (the project standard in
+  `AGENTS.md`), judged by the real tap area: a smaller drawn control counts when its tap area reaches
+  44 px (for example Robo Factory's Clear pill on tablets, 30 px drawn, 48 px to tap). Larger
+  targets measured in older runs (48 px) are results, not a requirement.
+- **Robot size:** no minimum. Robo Factory's robot follows the responsive layout (on a 320 × 568
+  phone it is about 31 px, about 37–49 px on other phones, about 68–76 px on a portrait tablet); it
+  must stay readable, inside the scene and under its machine.
+- **Orientation:** Robo Factory is played in portrait and in landscape, Practice and League alike,
+  with no rotate screen; turning the device during a shift or a League round must keep the round's
+  state. Robo Pairs and Face Lab keep the rotate screen (D13).
+- **Fit:** at 320 × 568, 360 × 740, 375 × 667, 390 × 844, 430 × 932 and 768 × 1024 in portrait the
+  whole Robo Factory shift (machines, buttons and coach line) stays on one screen with no sideways
+  scrolling, in Arabic and English, with one or two robots on the belt; desktop and landscape keep
+  their own layouts.
+- **Level names:** players see Trainee, Expert, Professional, Legend, Engineer; the sections below
+  name levels by their unchanged ids (`engineer` is shown as Expert, `expert` as Professional,
+  `master` as Legend, `legend` as Engineer; see "Level names" in `README.md`).
+- **Superseded:** the Phase 5 criteria below (*Robo Factory visual redesign (Phase 5)* and *Phase 5
+  review round 2*): a robot of at least 95 px on portrait phones 664 px tall or more (194 px on
+  desktops 790 px tall or more, 75–80 px at 568 × 320) and every control at least 48 × 48 px. Phase
+  5's screen itself was replaced by Nawaf's design on 3 December 2026 (`games/factory/DESIGN.md`).
+
 Phase 4 (Robo Factory) results are at the end, after Phase 2 and Phase 3.
 
 Results of the Phase 2 run, on 29 Nov 2026, against the `feature/robotactic-arcade` worktree and
@@ -407,6 +434,10 @@ backend running.
 
 # Robo Factory visual redesign (Phase 5)
 
+> **Superseded (14 December 2026).** Kept as a record. The robot minimums (95 / 194 / 75–80 px) and
+> the 48 × 48 px controls in this section and in *Phase 5 review round 2* are no longer criteria: see
+> *Current testing criteria* at the top. This screen was replaced by Nawaf's design on 3 December 2026.
+
 Built from the approved wireframes and the product owner's approvals (lime + emerald, the phone U,
 48 px parts, robot previews on phones, the mascot on the gate, fit to height with the header hidden,
 and the five small fixes). The mechanics did not change: `rules.js`, `traineeBelt.js`,
@@ -493,6 +524,9 @@ Short screens (320 × 568 and landscape phones) were first compared as layout al
 separate prototype copy (`phase-5-redesign/alternatives/`); the approved one, Slim bars, is below.
 
 ## Phase 5 review round 2: Slim bars on short screens
+
+> **Superseded (14 December 2026).** A record of the Phase 5 screen: its robot minimums and 48 px
+> controls are no longer criteria (see *Current testing criteria* at the top).
 
 Screens under 600 px tall use Slim bars (see the game's `DESIGN.md`); a phone held in landscape
 always gets the wave path. From 600 px up nothing changed. Written for the Arcade (not copied from
@@ -630,3 +664,42 @@ Results and before/after screenshots are in `robotactic-arcade-qa/world-map-impl
 - Mascot and bubble 36/36, with 0 layout measurements during hover and focus; runtime re-fit 2/2; locks 24/24.
 - Phase 1 Hub suite 10/11 (the same stale developer-tool step as above).
 - Unit tests 149/149; backend 31/31; worker 2/2; `typecheck:config` passes; `npm run build` passes (Arcade 73.17 KB JS and 12.48 KB CSS gzipped).
+
+# Level names and Robo Factory on phones and tablets (14 December 2026)
+
+Checked against *Current testing criteria* at the top. Local dev server, browser at emulated sizes,
+plus Safari on an iPhone 17 Pro simulator (iOS 26.5); no real device yet.
+
+**Level names** (display names only; the ids `trainee`, `engineer`, `expert`, `master`, `legend`
+are unchanged): Trainee, Expert, Professional, Legend, Engineer (Arabic متدرّب، خبير، محترف، أسطورة،
+مهندس). `data/games.test.js` (4 tests): the names and their order in both languages, the ids, no
+duplicate names, and Robo Pairs' Joker still on levels 3 and 5 (ids `expert` and `legend`, now named
+Professional and Engineer). Shown in the level lists, League levels, leaderboards and the Dashboard's
+League page in Arabic and English at 320 px.
+
+**Robo Factory, portrait phones and tablets** (`games/factory/DESIGN.md`):
+- Whole shifts played by pressing the real buttons, two robots on the belt most of the time, one
+  wrong part left and one Clear on purpose: the 14-robot level in Arabic and English at 320 × 568,
+  375 × 667 and 768 × 1024, Arabic at 360 × 740; earlier passes at 375 × 812, 390 × 844 and the
+  12-robot level at 320 × 568. In every frame (about 430 per shift): every machine, every button and
+  the coach line on screen, no clipped text, no overlap, no sideways scrolling, every control at
+  least 44 px (Clear on tablets: 30 px drawn, 48 px tap area).
+- Before the shift starts, the page fits exactly at 375 × 667 (667 px) and 768 × 1024 (1024 px) in
+  both languages; 390 × 844 and 430 × 932 fit too.
+- Clear empties a wrong part; a wrong robot costs a chance and resets the streak; Pause stops the
+  belt and Resume continues; Settings opens and closes; scores, stars, unlocking and saved progress
+  after a refresh behave as before.
+- Orientation: no rotate screen in Practice or League. A local League round started in portrait,
+  turned to landscape and back mid-round kept the same step, score, part marks, robot position and
+  round timer, and finished with the server's result (1000 / 1000). The same in Practice at
+  320 × 568 ↔ 568 × 320, and in Safari on the simulator.
+- Desktop (1280 × 800), landscape (568 × 320, 844 × 390, 1024 × 768): every measured element at the
+  same place and size with the new portrait rules switched on and off.
+
+Totals: frontend 394/394, backend 79/79, worker 6/6, League 59/59, database permissions 9/9,
+visibility 17/17, Factory + level names + orientation + Robo Pairs 97/97; `typecheck:config`,
+`npm run build` and the deploy dry run pass.
+
+Not covered yet: a real iPhone and Android phone (safe areas: `index.html` has no
+`viewport-fit=cover`, so the browser keeps the page inside the safe area itself), VoiceOver and
+TalkBack, and a League round on a deployed server.

@@ -153,7 +153,9 @@ A failed shift earns no star and doesn't unlock the next level; Retry is offered
 ## Classic rules (A1, D2, D3, D4, D26; built for the local playtest)
 
 Approved in the adoption plan (Robo Factory, sections 1, 5.1 and 7); Classic / Orders only. Time
-Attack, the tutorials and the rotate screen are not part of this build. Rules in `rules.js`, tests
+Attack, the tutorials and the rotate screen are not part of this build (the rotate screen came
+later with D13 and was removed from Robo Factory on 14 December 2026; see the current screen
+section). Rules in `rules.js`, tests
 in `rules.test.js`, `traineeBelt.test.js` and `shiftClock.test.js`.
 
 1. **Four live machines (A1).** All four trays and their buttons are always on screen and live. A
@@ -271,8 +273,62 @@ tests decide every fit, Clear, move, ship, score and star; the screen only draws
 - The robot and part art is our generated kit, which is built from the same art library as Nawaf's
   art.js (same gradients, coordinates and icon frames), so nothing is redrawn.
 - Verified at 1280 × 800 in Arabic and English (fits without scrolling) and through full shifts on
-  all three levels. Not adapted for phones: at 568 × 320 the page scrolls and the part buttons are
-  29 px wide (Nawaf's four-group dock does not fit that width); deferred with the mobile work.
+  all three levels. Phones in landscape have their own short-landscape layout (factory-nawaf.css).
+- **Both orientations, Practice and League** (product owner, 14 December 2026): Robo Factory is
+  played in portrait and in landscape, and it shows no rotate screen, League rounds included (they use
+  this same screen, `FactoryGame.jsx`). A phone in portrait opens the shift or the round directly;
+  turning the device mid-shift or mid-round only changes the layout: the belt is not paused for it
+  and the round's state, timing and score are unchanged (the League's rules, scoring and round state
+  were not changed). Robo Pairs and Face Lab keep the rotate screen (D13) unchanged.
+- **Design criteria** (product owner, 14 December 2026): the current responsive design is the
+  standard. Buttons and controls at least 44 × 44 px, judged by their real tap area (Clear on
+  tablets is drawn 30 px tall with a 48 px tap area); no minimum robot size: the robot follows the
+  layout and must stay readable, inside the scene and under its machine. The Phase 5 criteria (a
+  95 px robot on portrait phones, 194 px on desktops, 48 × 48 px controls) are superseded; they
+  remain below and in `../../TESTING.md` as a record.
+- **Level names in this document** are the levels' ids, which did not change: since 14 December
+  2026 players see Trainee, Expert (id `engineer`), Professional (`expert`), Legend (`master`) and
+  Engineer (`legend`); see "Level names" in `../../README.md`.
+- **Phones in portrait** (14 December 2026): a layout of its own, CSS only, for portrait screens under
+  600 px wide. One top
+  row; the counts and Pause; the scene (first, sized to what is left, robots following its width);
+  the current order as one compact card (number and four parts with picture and name; the robot as
+  ordered is the one on the belt); Next and Back or Start shift; the four machines one per row, with
+  Clear at the end of the shell and face rows; the coach line. Up to 760 px tall the rows are tighter
+  and the two-press steps box gives way, as in short landscape; from 860 px tall the orders coming
+  next return. Same elements, state and handlers; every button at least 44 × 44 px. Verified with full
+  shifts (Trainee at 375 × 812 Arabic, the timed level at 375 × 667 English with Pause and Settings,
+  the two-robot level at 390 × 844 Arabic with a wrong part, Clear and a lost chance) and measured at
+  320 × 568, 360 × 740 and 430 × 932. Second pass (same day): up to 620 px tall a shorter scene and
+  order card, the last message line and the static "Belt running" line kept for screen readers only;
+  under 360 px wide a narrower machine column so part names keep one line; slightly larger part names
+  from 360 px wide. Final check (same day, full shifts at 320 × 568 in Arabic and English): up to
+  620 px tall a two-press part's long name is kept for screen readers only (both colours or eyes, the
+  "Two presses" badge and the coach line say the same), the badge sits on the card's top edge, and in
+  English under 360 px the part names are 10 px with -0.2 px letter spacing ("Surprised" fits); every
+  machine and button then stayed on screen in every frame, with no clipped text or overlap. The coach
+  line at 320 × 568 with two robots (product owner, 14 Dec 2026): moving Pause to the top bar frees no
+  height and shrinking the scene enough would leave a 17–19 px robot, so instead the two first-press
+  coach lines were shortened to one line ("Robot n: two colours — press X first.", "Robot n: right
+  eye first — press X.", Arabic likewise) and, under 360 px wide, the order card's spacing was trimmed
+  by a few pixels so "وسادة هوائية" keeps one line. Full shifts at 320 × 568 in Arabic and English:
+  the coach line, every machine and every button stayed on screen in every frame. The whole shift
+  fits one screen at 360 × 740, 375 × 667, 390 × 844 and 430 × 932.
+- **Spacing pass** (same day; full shifts in Arabic and English, two robots most of the time): the
+  long English instruction before the shift scrolled 375 × 667 and the tablet by about 5 px; the
+  bottom padding was reduced (the safe area still applies) and, on tablets, the last message keeps its
+  15 px text with ordinary line spacing. The same test found two robots on the belt pushing the coach
+  line off screen at 375 × 667 (by up to 48 px) and the machines off a 768 × 1024 tablet (by up to
+  121 px). The 320 × 568 measures (two-press names for screen readers only, the "Two presses" badge
+  on the card's edge, "Belt running" for screen readers only) now apply up to 760 px tall; on tablets
+  the two cards stack, each in one row (number, four parts, the two-press steps beside them, the
+  robots as ordered shown on the belt above), and the scene is 36 px shorter while two robots are on
+  the belt (robots about 68 px instead of 76). Result: the coach line, every machine and every button
+  stayed on screen in every frame at 320 × 568, 360 × 740, 375 × 667 and 768 × 1024.
+- **Tablets in portrait** (600–900 px wide): the scene first, the current order card beside the orders
+  coming next, Next and Back, then the machines two by two; at 768 × 1024 the shift fits one screen
+  (it was 1,476 px tall). Desktop, landscape (568 × 320, 844 × 390, 1024 × 768) and 1280 × 800 were
+  measured unchanged with the new rules switched on and off.
 
 The two sections below ("Screen (approved visual redesign)" and "Machine trays and order strip")
 describe earlier versions and are kept for the record.
@@ -325,6 +381,10 @@ rest is unchanged).
   - The scene's view leaves out its empty margins (above the signs, below the tags); the style-frame
     label stays in view.
   - Landscape: the trays sit beside the scene (below).
+
+> **Superseded (14 December 2026).** The "approved minimum" robot heights (95 px, 194 px) and the
+> 48 px controls below belong to this earlier screen and are no longer criteria; see "Design
+> criteria" in the current screen section above.
 
 Robot height as measured in the browser before the A1 trays (part buttons and every control at
 least 48 px). The A1 layout changes these, most on landscape and small portrait phones; they need
