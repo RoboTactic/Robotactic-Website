@@ -103,7 +103,7 @@ test('HTTP: every team operation requires sign-in, the Super Admin role and a tr
   app.use((req, _res, next) => { req.cookies = Object.fromEntries((req.headers.cookie || '').split(';').filter(Boolean).map((p) => p.trim().split('='))); next(); });
   app.use('/api', createApiRoutes({ pool, authTokenSecret: process.env.AUTH_TOKEN_SECRET, corsOrigins: ['http://localhost:5173'], isProduction: false }));
   app.use(errorHandler);
-  const server = app.listen(0);
+  const server = app.listen(0, "127.0.0.1");
   await new Promise((resolve) => server.once('listening', resolve));
   const base = `http://127.0.0.1:${server.address().port}/api`;
   const cookie = `${COOKIE_NAME}=${createToken({ id: 90000, role_code: 'super_admin' }, process.env.AUTH_TOKEN_SECRET)}`;

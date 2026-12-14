@@ -37,7 +37,7 @@ async function fixture(run) {
   });
   app.use('/api', createApiRoutes({ pool, authTokenSecret: process.env.AUTH_TOKEN_SECRET, corsOrigins: ['http://localhost:5173'], isProduction: false }));
   app.use(errorHandler);
-  const server = app.listen(0);
+  const server = app.listen(0, "127.0.0.1");
   await new Promise(resolve => server.once('listening', resolve));
   const base = `http://127.0.0.1:${server.address().port}/api`;
   const headers = { Cookie: `${COOKIE_NAME}=${createToken(admin, process.env.AUTH_TOKEN_SECRET)}`, Origin: 'http://localhost:5173', 'Content-Type': 'application/json' };
@@ -164,7 +164,7 @@ test('a visibility database failure returns a safe error before any content is s
   const pool = { query: async () => { throw new Error('Synthetic internal database detail'); } };
   app.get('/', requirePublicSection(pool, 'projects'), () => assert.fail('Content must remain unavailable'));
   app.use(errorHandler);
-  const server = app.listen(0);
+  const server = app.listen(0, "127.0.0.1");
   await new Promise(resolve => server.once('listening', resolve));
   try {
     const response = await fetch(`http://127.0.0.1:${server.address().port}`);

@@ -76,7 +76,7 @@ test("without its secret, every player route answers 503 and sends no-store", as
   const app = express();
   app.use(express.json());
   app.use("/api/arcade/players", createPlayerRoutes({ pool: null, corsOrigins: ["https://robotactic.example.com"], identitySecret: undefined }));
-  const server = await new Promise((resolve) => { const s = app.listen(0, () => resolve(s)); });
+  const server = await new Promise((resolve) => { const s = app.listen(0, "127.0.0.1", () => resolve(s)); });
   try {
     for (const [method, path] of [["GET", "/me"], ["POST", "/"], ["POST", "/restore"], ["POST", "/forget"]]) {
       const response = await fetch(`http://127.0.0.1:${server.address().port}/api/arcade/players${path}`, { method, headers: { "Content-Type": "application/json" }, body: method === "POST" ? "{}" : undefined });
