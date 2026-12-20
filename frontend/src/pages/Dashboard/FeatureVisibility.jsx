@@ -36,6 +36,8 @@ const ACTIONS = {
   admin_deactivated: ['تعطيل حساب', 'Account deactivated'], admin_password_reset: ['إعادة تعيين كلمة المرور', 'Password reset'],
   league_schedule_changed: ['تغيير جدول المسابقة', 'Competition schedule changed'],
   section_visibility_changed: ['تغيير ظهور قسم في الموقع', 'Website section visibility changed'], league_result_excluded: ['استبعاد نتيجة في الدوري', 'League result excluded'],
+  league_results_finalized: ['اعتماد نتائج الدوري الرسمية', 'League results finalised'],
+  league_player_reset: ['تصفير نتائج لاعب في الدوري', 'League player’s scores reset'], league_reset: ['تصفير الدوري بالكامل', 'Whole League reset'], league_reset_undone: ['تراجع عن تصفير الدوري', 'League reset undone'],
 };
 const when = (value, language) => (value ? new Intl.DateTimeFormat(language === 'ar' ? 'ar-SA-u-nu-latn-ca-gregory' : 'en-GB', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Riyadh' }).format(new Date(value)) : '—');
 const directLink = (feature) => `${window.location.origin}${feature === 'hidden-protocol' ? '/#hidden-protocol' : `/arcade/${feature}`}`;
@@ -209,6 +211,8 @@ function auditLine(row, language) {
     return `${name}: ${shownText(detail.from)} → ${shownText(detail.to)}`;
   }
   if (row.action === 'league_result_excluded') return `${t(['الجولة', 'Round'], language)} ${row.targetId.slice(0, 8)}… · ${detail.reason ?? ''}`;
+  if (row.action === 'league_player_reset') return `${t(['اللاعب', 'Player'], language)} ${row.targetId.slice(0, 8)}… · ${t([`${detail.results} نتيجة`, `${detail.results} results`], language)}`;
+  if (row.action === 'league_reset' || row.action === 'league_reset_undone') return t([`${detail.players} لاعب · ${detail.results} نتيجة`, `${detail.players} players · ${detail.results} results`], language);
   if (detail.from) return `${row.targetLabel ?? '#' + row.targetId}: ${detail.from} → ${detail.to}`;
   if (detail.scopes) return `${row.targetLabel ?? '#' + row.targetId}: ${detail.scopes.join('، ')}`;
   return row.targetLabel ?? `#${row.targetId}`;

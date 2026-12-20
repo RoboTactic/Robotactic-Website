@@ -17,7 +17,10 @@ const bin = process.env.PG_TEST_BIN || "";
 const executable = (name) => path.join(bin, name + (process.platform === "win32" ? ".exe" : ""));
 const root = path.resolve(__dirname, "..");
 const readSql = (name) => fs.readFileSync(path.join(root, "backend/database", name), "utf8");
-const migrations = fs.readdirSync(path.join(root, "backend/database/migrations")).filter((name) => /^\d+_[\w-]+\.sql$/.test(name)).sort();
+// Without migrations 031 and 032 (live boards and the player's card, league-boards-db): this suite checks the daily copies themselves, through the
+// readers that show a copy as it is. The same code still shows the closing copy (league-finalization-db).
+const migrations = fs.readdirSync(path.join(root, "backend/database/migrations")).filter((name) => /^\d+_[\w-]+\.sql$/.test(name)).sort()
+  .filter((name) => name < "031");
 const PLAYER_SECRET = "fixture-only-player-identity-secret-32-bytes!";
 
 async function freePort() {

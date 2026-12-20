@@ -19,11 +19,11 @@ import snakeIcon from '../assets/world3d/snake-base.webp';
 /*
   League leaderboards (Stage F-1), /arcade/league: one leaderboard per game, with a level selector (the five
   levels, Trainee first) and the Top 10 of the chosen level, all players tied at 10th included (OD-1, C49,
-  C51). The board is the daily copy taken at the schedule's publication time (C63, C66; default 00:00 Riyadh), ranked by the server: points, then play
-  time in 0.1 s; equal on both is the same place. Each row shows its movement since the previous copy.
+  C51). The board is live (migration 031), ranked by the server: points, then play time in 0.1 s; equal on both is the
+  same place. Each row shows its movement since the latest daily copy.
   Nicknames only; a hidden or deleted player shows a neutral label. The player on this device is marked "You",
   with their place below the Top 10 when they are not in it, and sees their own overall standing and game
-  total in the same copy (OD-2): never anyone else's. There is no all-levels board.
+  total ranked the same way (OD-2): never anyone else's. There is no all-levels board.
   The layout follows the leaderboard prototype (prototypes/league/LeaguePreview.jsx): the World Map's
   buildings as game choices and gold, silver and bronze for the first three; its sample data is not used.
   F-2a (docs/league-f2a-decisions.md): after the end the page says where the results stand (closing pending,
@@ -31,7 +31,7 @@ import snakeIcon from '../assets/world3d/snake-base.webp';
   shared, names as they were when confirmed; D45, D46); the level boards keep the closing copy, labelled. The
   closing copy never shows a podium.
 */
-const GAME_ICONS = Object.freeze({ 'robo-factory': factoryIcon, 'robo-pairs': pairsIcon, 'face-lab': labIcon, 'circuit-rush': circuitIcon, 'robo-recall': recallIcon, 'robo-snake': snakeIcon });
+export const GAME_ICONS = Object.freeze({ 'robo-factory': factoryIcon, 'robo-pairs': pairsIcon, 'face-lab': labIcon, 'circuit-rush': circuitIcon, 'robo-recall': recallIcon, 'robo-snake': snakeIcon });
 const GAMES = ARCADE_GAMES.filter((game) => Object.hasOwn(GAME_ICONS, game.id));
 const TONES = ['gold', 'silver', 'bronze'];
 
@@ -105,45 +105,58 @@ function Standing({ standing, gameInfo }) {
         ? t('ترتيبك الرسمي النهائي في اللعبة: مجموع أفضل نتيجة لك في المستويات الخمسة. يظهر لك وحدك.', 'Your official final standing in the game: the sum of your best result at each of the five levels. Only you see it.')
         : standing?.results === 'provisional'
           ? t('ترتيبك في نسخة الإغلاق المؤقتة، بانتظار التحقق.', 'Your standing in the provisional closing copy, pending verification.')
-          : t('مجموع أفضل نتيجة لك في المستويات الخمسة، من آخر تحديث. يحدّد المجموع الترتيب النهائي في اللعبة.', 'The sum of your best result at each of the five levels, from the latest update. The game total decides the final standings.')}</p>
+          : t('مجموع أفضل نتيجة لك في المستويات الخمسة. يحدّد المجموع الترتيب النهائي في اللعبة.', 'The sum of your best result at each of the five levels. The game total decides the final standings.')}</p>
     </section>
   );
 }
 
-export default function LeagueBoards() {
+const REFRESH_MS = 60_000;
+
+/*
+  The leaderboard itself, on its own page and in the city's cup (LeagueTrophy.jsx). choice: { game, level }, either may
+  be missing or unknown; onChoose gets the next pair. It reads the server again every minute while the page is visible,
+  and at once when the visitor comes back to it; the rows on screen stay until the new ones are here.
+*/
+export function LeagueBoardView({ choice, onChoose }) {
   const { t, language } = useLanguage();
-  useArcadeTitle(['لوحة الصدارة · الدوري | RoboTactic', 'Leaderboards · League | RoboTactic']);
-  const [params, setParams] = useSearchParams();
   // The chooser offers the games the website lists (Private Preview: discovery only). A board reached by its
   // direct link (?game=) works for any game, listed or not; with no game in the link, the first listed one.
   const { isListed, status } = useFeatureVisibility();
-  const linked = GAMES.some((item) => item.id === params.get('game')) ? params.get('game') : null;
+  const linked = GAMES.some((item) => item.id === choice.game) ? choice.game : null;
   const listedGames = GAMES.filter((item) => isListed(item.id) || item.id === linked);
   const game = linked ?? listedGames[0]?.id ?? null;
-  const level = pickLevel(params.get('level'));
-  const [state, setState] = useState({ board: null, problem: null });
-  const [standing, setStanding] = useState(null);
+  const level = pickLevel(choice.level);
+  const [state, setState] = useState({ key: null, board: null, problem: null });
+  const [standing, setStanding] = useState({ game: null, value: null });
   const [podium, setPodium] = useState(null);
-  const [attempt, setAttempt] = useState(0);
-  const choose = (next) => setParams({ game, level, ...next }, { replace: true });
+  const [refresh, setRefresh] = useState(0);
+  const choose = (next) => onChoose({ game, level, ...next });
+
+  useEffect(() => {
+    const again = () => { if (!document.hidden) setRefresh((value) => value + 1); };
+    const timer = window.setInterval(again, REFRESH_MS);
+    document.addEventListener('visibilitychange', again);
+    return () => { window.clearInterval(timer); document.removeEventListener('visibilitychange', again); };
+  }, []);
 
   useEffect(() => {
     if (!game) return undefined;
     let active = true;
-    setState({ board: null, problem: null });
-    leagueBoard(game, level).then((board) => { if (active) setState({ board, problem: null }); },
-      (error) => { if (active) setState({ board: null, problem: error.code }); });
+    const key = `${game}/${level}`;
+    setState((current) => (current.key === key && current.board ? current : { key, board: null, problem: null }));
+    leagueBoard(game, level).then((board) => { if (active) setState({ key, board, problem: null }); },
+      // A refresh that fails keeps the rows; their time says how old they are, and the next one tries again.
+      (error) => { if (active) setState((current) => (current.board ? current : { key, board: null, problem: error.code })); });
     return () => { active = false; };
-  }, [game, level, attempt]);
+  }, [game, level, refresh]);
 
   useEffect(() => {
     if (!game) return undefined;
     let active = true;
-    setStanding(null);
     // A standing that cannot load is simply not shown: the board stays usable.
-    leagueStanding(game).then((value) => { if (active) setStanding(value); }, () => { if (active) setStanding(null); });
+    leagueStanding(game).then((value) => { if (active) setStanding({ game, value }); }, () => {});
     return () => { active = false; };
-  }, [game, attempt]);
+  }, [game, refresh]);
 
   // The official podium, only once the results are final (the board says so). A podium that cannot load is not shown.
   const final = state.board?.results === 'final';
@@ -152,34 +165,18 @@ export default function LeagueBoards() {
     let active = true;
     leagueFinal(game).then((value) => { if (active) setPodium(value.podium ?? null); }, () => { if (active) setPodium(null); });
     return () => { active = false; };
-  }, [game, final, attempt]);
+  }, [game, final, refresh]);
 
   const gameInfo = GAMES.find((item) => item.id === game);
   if (!gameInfo) {
-    return (
-      <div className="container lg-boards">
-        <header className="lg-boards__head">
-          <ArcadeButton to="/arcade" variant="quiet" icon="back" iconClassName="arc-flip-rtl" label={t('العودة إلى الألعاب', 'Back to the Arcade')} />
-          <h1 className="lg-boards__title">{t('لوحة الصدارة', 'Leaderboards')}</h1>
-        </header>
-        <p className="lg-wait" role="status">{status === 'loading' ? t('جارٍ التحميل…', 'Loading…') : t('لا توجد ألعاب معروضة الآن.', 'No games are listed right now.')}</p>
-      </div>
-    );
+    return <p className="lg-wait" role="status">{status === 'loading' ? t('جارٍ التحميل…', 'Loading…') : t('لا توجد ألعاب معروضة الآن.', 'No games are listed right now.')}</p>;
   }
   const youBelow = state.board?.you && !state.board.rows.some((row) => row.you) ? state.board.you : null;
   const update = updateLine(state.board, language);
   const notice = resultsNotice(state.board, language);
 
   return (
-    <div className="container lg-boards">
-      <header className="lg-boards__head">
-        <ArcadeButton to="/arcade" variant="quiet" icon="back" iconClassName="arc-flip-rtl" label={t('العودة إلى الألعاب', 'Back to the Arcade')} />
-        <div>
-          <p className="lg-gate__kicker"><ArcadeIcon name="clock" size={16} /> {t(LEAGUE)}</p>
-          <h1 className="lg-boards__title">{t('لوحة الصدارة', 'Leaderboards')}</h1>
-        </div>
-      </header>
-
+    <div className="lg-boards__view">
       {notice && <p className="lg-results" data-state={notice.state} role="status"><ArcadeIcon name="info" size={20} /><span>{t(notice.text)}</span></p>}
       <nav className="lg-boards__games" aria-label={t('اختر لعبة', 'Choose a game')}>
         {listedGames.map((item) => (
@@ -200,21 +197,19 @@ export default function LeagueBoards() {
         <h2 id="lg-board-title" className="lg-board__title">
           {t(gameInfo.name)} · {t(BOARD_LEVELS.find((item) => item.id === level).name)} · {t('أفضل 10', 'Top 10')}
         </h2>
-        {update && <p className="lg-board__update"><ArcadeIcon name="clock" size={16} /><span>{t(update)}</span></p>}
+        {update && <p className="lg-board__update">{state.board.results === 'live' && state.board.windowState === 'open' ? <i className="lg-live-dot" aria-hidden="true" /> : <ArcadeIcon name="clock" size={16} />}<span>{t(update)}</span></p>}
         <p className="lg-board__note">
           {t('أفضل نتيجة لكل لاعب في هذا المستوى (حتى 1000 نقطة). عند التعادل يتقدّم الأقل زمن لعب.', 'Each player’s best result at this level (up to 1000 points). On equal points, the shorter play time goes first.')}
         </p>
         {state.problem && (
           <div className="lg-problem lg-problem--block" role="alert">
             <ArcadeIcon name="info" size={20} /><span>{t(problemText(state.problem))}</span>
-            <ArcadeButton variant="secondary" onClick={() => setAttempt((value) => value + 1)}>{t('إعادة المحاولة', 'Try again')}</ArcadeButton>
+            <ArcadeButton variant="secondary" onClick={() => setRefresh((value) => value + 1)}>{t('إعادة المحاولة', 'Try again')}</ArcadeButton>
           </div>
         )}
         {!state.board && !state.problem && <p className="lg-wait" role="status">{t('جارٍ التحميل…', 'Loading…')}</p>}
         {state.board && state.board.rows.length === 0 && (
-          <p className="lg-board__empty">{state.board.publishedAt
-            ? t('لا نتائج في هذا المستوى في آخر تحديث. كن أول من يدخل اللوحة!', 'No results at this level in the latest update. Be the first on the board!')
-            : t('لا توجد لوحة منشورة بعد.', 'No leaderboard has been published yet.')}</p>
+          <p className="lg-board__empty">{t('لا نتائج في هذا المستوى بعد. كن أول من يدخل اللوحة!', 'No results at this level yet. Be the first on the board!')}</p>
         )}
         {state.board && state.board.rows.length > 0 && (
           <>
@@ -231,10 +226,28 @@ export default function LeagueBoards() {
           </div>
         )}
       </section>
-      <Standing standing={standing} gameInfo={gameInfo} />
+      <Standing standing={standing.game === game ? standing.value : null} gameInfo={gameInfo} />
       <p className="lg-boards__play">
-        <Link to={`/arcade/${game}?mode=league`} className="lg-boards__link">{t(`العب ${t(gameInfo.name)} في الدوري`, `Play ${t(gameInfo.name)} in the League`)}</Link>
+        <Link to={`/arcade/${game}?mode=league`} className="lg-boards__link">{t(`العب «${t(gameInfo.name)}» الآن`, `Play ${t(gameInfo.name)} now`)}</Link>
       </p>
+    </div>
+  );
+}
+
+export default function LeagueBoards() {
+  const { t } = useLanguage();
+  useArcadeTitle(['لوحة الصدارة · الدوري | RoboTactic', 'Leaderboards · League | RoboTactic']);
+  const [params, setParams] = useSearchParams();
+  return (
+    <div className="container lg-boards">
+      <header className="lg-boards__head">
+        <ArcadeButton to="/arcade" variant="quiet" icon="back" iconClassName="arc-flip-rtl" label={t('العودة إلى الألعاب', 'Back to the Arcade')} />
+        <div>
+          <p className="lg-gate__kicker"><ArcadeIcon name="clock" size={16} /> {t(LEAGUE)}</p>
+          <h1 className="lg-boards__title">{t('لوحة الصدارة', 'Leaderboards')}</h1>
+        </div>
+      </header>
+      <LeagueBoardView choice={{ game: params.get('game'), level: params.get('level') }} onChoose={(next) => setParams(next, { replace: true })} />
     </div>
   );
 }

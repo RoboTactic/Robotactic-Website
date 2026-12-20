@@ -4,8 +4,8 @@ import { ARCADE_LEVELS } from '../data/games.js';
   The leaderboard page's wording and choices (Stage F-1; owner decisions OD-1, OD-2, RD-5, TQ-1 to TQ-3). Pure:
   no React, so the rules are tested on their own (boardView.test.js).
     - One leaderboard per game: the five levels only, Trainee first. There is no all-levels board.
-    - Boards are the daily copy taken at the schedule's publication time (the server's publishTime, Riyadh;
-      default 00:00, C66 v1.29); a late copy shows its real time.
+    - Boards are live until the closing copy (migration 031): the line says when this view was read (asOf), and
+      movement compares with the latest daily copy. From the closing copy on, they show that copy.
     - Play time in seconds with one decimal, cut to the tenth the ranking compares (C75, C78).
 */
 export const BOARD_LEVELS = ARCADE_LEVELS;
@@ -20,12 +20,12 @@ export function formatPlaySeconds(ms) {
   return `${Math.floor(tenths / 10).toLocaleString('en-US')}.${tenths % 10}`;
 }
 
-// Movement against the previous copy: a sign, and words for screen readers (never colour alone).
+// Movement against the latest daily copy: a sign, and words for screen readers (never colour alone).
 const MOVEMENT = Object.freeze({
-  up: Object.freeze({ sign: '▲', label: ['صعد منذ التحديث السابق', 'Up since the last update'] }),
-  down: Object.freeze({ sign: '▼', label: ['نزل منذ التحديث السابق', 'Down since the last update'] }),
-  same: Object.freeze({ sign: '–', label: ['لم يتغيّر منذ التحديث السابق', 'Unchanged since the last update'] }),
-  new: Object.freeze({ sign: '★', label: ['جديد في هذا التحديث', 'New in this update'] }),
+  up: Object.freeze({ sign: '▲', label: ['صعد منذ بداية اليوم', 'Up since the start of the day'] }),
+  down: Object.freeze({ sign: '▼', label: ['نزل منذ بداية اليوم', 'Down since the start of the day'] }),
+  same: Object.freeze({ sign: '–', label: ['لم يتغيّر منذ بداية اليوم', 'Unchanged since the start of the day'] }),
+  new: Object.freeze({ sign: '★', label: ['جديد اليوم', 'New today'] }),
 });
 export function movementOf(value) {
   return MOVEMENT[value] ?? null;
@@ -47,13 +47,12 @@ export function formatPublished(iso, language) {
   }).format(date);
 }
 
-// The line under the board's title: when this copy was taken, or why there is none yet.
-// The publication time the server reports (HH:MM Riyadh), or the default 00:00.
-export const publishTimeOf = (value) => (typeof value?.publishTime === 'string' && /^\d{2}:\d{2}$/.test(value.publishTime) ? value.publishTime : '00:00');
+// The clock time of a live view, in Riyadh time.
+const formatClock = (iso) => new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Riyadh', hour: '2-digit', minute: '2-digit', hour12: false }).format(new Date(iso));
 
+// The line under the board's title: live and when it was read, or which copy it is.
 export function updateLine(board, language) {
   if (!board) return null;
-  const time = publishTimeOf(board);
   // F-2a: after the end, the level boards show the closing copy (provisional, then kept after finalisation; the
   // official results are each game's podium). Its time is the closing copy's real time.
   if ((board.results === 'provisional' || board.results === 'final') && board.publishedAt) {
@@ -62,27 +61,17 @@ export function updateLine(board, language) {
       ? [`لوحات المستويات من نسخة الإغلاق (${closing}). النتائج الرسمية هي منصة اللعبة أعلاه.`, `Level boards from the closing copy (${closing}). The official results are the game’s podium above.`]
       : [`نسخة الإغلاق · ${closing} · تشمل نتائج اليوم الأخير`, `Closing copy · ${closing} · includes the final day’s results`];
   }
-  if (!board.publishedAt) {
-    return board.windowState === 'open' || board.windowState === 'upcoming'
-      ? [`أول تحديث للوحة الصدارة عند الساعة ${time} بتوقيت الرياض.`, `The first leaderboard update is at ${time} Riyadh time.`]
-      : ['لا توجد لوحة صدارة منشورة بعد.', 'No leaderboard has been published yet.'];
-  }
-  const when = formatPublished(board.publishedAt, language);
-  if (board.windowState === 'ended') {
-    return [`انتهت المسابقة · آخر تحديث ${when} · النتائج النهائية بعد التحقق`, `The competition has ended · last update ${when} · final results after verification`];
-  }
-  return [`تُحدَّث يوميًا عند ${time} بتوقيت الرياض · آخر تحديث ${when}`, `Updated daily at ${time} Riyadh time · last update ${when}`];
+  if (board.windowState === 'ended') return ['انتهت المسابقة · النتائج النهائية بعد التحقق', 'The competition has ended · final results after verification'];
+  if (board.windowState !== 'open') return ['لا توجد مسابقة مفتوحة الآن.', 'No competition is open right now.'];
+  const at = formatClock(board.asOf);
+  return [`مباشر · تُحدَّث كل دقيقة · آخر تحديث ${at}`, `Live · updates every minute · last update ${at}`];
 }
 
 // The player's own standing in the game (OD-2): a line to show, or null when there is no player here.
 export function standingLine(standing, gameName) {
   if (!standing || standing.status === 'no_player') return null;
-  if (standing.status === 'not_published') {
-    const time = publishTimeOf(standing);
-    return { text: [`يظهر ترتيبك في اللعبة بعد أول تحديث يومي عند ${time} بتوقيت الرياض.`, `Your standing appears after the first daily update at ${time} Riyadh time.`] };
-  }
   if (standing.status !== 'ok') {
-    return { text: [`العب جولة في الدوري في «${gameName[0]}» ليكون لك ترتيب فيها.`, `Play a League round in ${gameName[1]} to get a standing in it.`] };
+    return { text: [`العب جولة في «${gameName[0]}» ليكون لك ترتيب فيها.`, `Play a round of ${gameName[1]} to get a standing in it.`] };
   }
   return {
     place: standing.place,

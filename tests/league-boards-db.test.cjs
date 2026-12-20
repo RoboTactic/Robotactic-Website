@@ -160,16 +160,77 @@ test("League boards and admin tools: ranking, privacy, permissions, audit and co
 
     await t.test("availability (G.2 decision 4): true where the League is configured, with no cookie", async () => {
       const result = await request("GET", "/arcade/league/availability", { origin: null });
-      assert.deepEqual([result.status, result.body], [200, { available: true }]);
+      assert.deepEqual([result.status, result.body], [200, { available: true, open: true, startsAt: result.body.startsAt, endsAt: result.body.endsAt }]);
+      assert.ok(Date.parse(result.body.startsAt) < Date.now() && Date.parse(result.body.endsAt) > Date.now(), "the dates of the window");
     });
 
-    await t.test("before the first copy: no rows and no time; the runtime role then takes today's copy", async () => {
-      const empty = await board("robo-pairs", "trainee");
-      assert.deepEqual([empty.status, empty.body.rows, empty.body.publishedAt, empty.body.windowState], [200, [], null, "open"]);
-      assert.equal((await standing("robo-pairs", "Lima")).body.status, "not_published");
-      const { rows: [first] } = await pool.query("SELECT created, published_at, now() AS db_now FROM arcade_round.league_publish('midnight')");
-      assert.equal(first.created, true);
-      assert.equal((await board("robo-pairs", "trainee")).body.publishedAt, first.published_at.toISOString());
+    await t.test("031: boards and standing are live: before any copy, and the moment a best changes; movement against the daily copy", async () => {
+      const first = await board("robo-pairs", "trainee");
+      assert.deepEqual([first.status, first.body.rows.length, first.body.publishedAt, first.body.windowState, first.body.results], [200, 10, null, "open", "live"]);
+      assert.ok(Math.abs(Date.parse(first.body.asOf) - Date.now()) < 60_000);
+      assert.ok(first.body.rows.every((row) => row.movement === null), "no copy yet: nothing to compare with");
+      assert.deepEqual([(await standing("robo-pairs", "Lima")).body.status, (await standing("robo-pairs", "Lima")).body.movement], ["ok", null]);
+      const { rows: [copy] } = await pool.query("SELECT created, published_at FROM arcade_round.league_publish('midnight')");
+      assert.equal(copy.created, true);
+      // A new result, with no new copy.
+      await addPlayer("LateStar");
+      await addRound("LateStar", "robo-snake", "trainee", { points: 700 });
+      await addRound("Echo", "robo-snake", "trainee", { points: 600 });
+      let live = (await board("robo-snake", "trainee", "LateStar")).body;
+      assert.deepEqual(live.rows.map((row) => [row.place, row.nickname, row.points, row.movement]), [[1, "LateStar", 700, "new"], [2, "Echo", 600, "new"]]);
+      assert.equal(live.publishedAt, copy.published_at.toISOString());
+      await nextDay();
+      await addRound("Echo", "robo-snake", "trainee", { points: 800 });
+      live = (await board("robo-snake", "trainee")).body;
+      assert.deepEqual(live.rows.map((row) => [row.nickname, row.movement]), [["Echo", "up"], ["LateStar", "down"]]);
+      assert.deepEqual([(await standing("robo-snake", "Echo")).body.place, (await standing("robo-snake", "Echo")).body.movement], [1, "up"]);
+      // The copies and the live board rank by one rule.
+      const rows = (await asOwner("SELECT player_id, place FROM arcade_round.league_rank_levels() WHERE game = 'robo-pairs' AND level = 'trainee' AND place <= 10 ORDER BY place")).rows;
+      assert.deepEqual((await board("robo-pairs", "trainee")).body.rows.map((row) => row.place), rows.map((row) => Number(row.place)));
+      await asOwner("DELETE FROM arcade_round.players WHERE nickname = 'LateStar'");
+    });
+
+    await t.test("032: the player's card: best place by the boards' rule, today's rounds, streak and perfect rounds; only their own", async () => {
+      const card = async (nickname) => (await request("GET", "/arcade/league/me", { origin: null, cookie: nickname ? `rt_player=${players[nickname].device.cookie}` : undefined }));
+      assert.deepEqual([(await card()).status, (await card()).body], [200, { player: null }]);
+      for (const [nickname, level] of [["Charlie", "trainee"], ["Delta", "trainee"], ["Alpha", "trainee"]]) {
+        assert.equal((await card(nickname)).body.player.best.place, (await board("robo-pairs", level, nickname)).body.you.place, nickname);
+      }
+      await addPlayer("Streaky");
+      assert.deepEqual((await card("Streaky")).body.player, { nickname: "Streaky", best: null, today: {}, streak: 0, bestStreak: 0, perfectRounds: 0 });
+      // Days back from today: 0, 1, 2 in a row, and an older run of four; two rounds in one day count once.
+      for (const [back, game, points, status] of [[0, "robo-snake", 640, "completed"], [0, "robo-snake", 1000, "completed"], [0, "robo-snake", null, "replaced"], [0, "face-lab", null, "open"],
+        [1, "robo-snake", 1000, "completed"], [2, "robo-snake", 5, "completed"], [3, "robo-snake", null, "rejected"], [5, "robo-snake", 5, "completed"], [6, "robo-snake", 5, "completed"], [7, "robo-snake", 5, "completed"], [8, "robo-snake", 5, "completed"]]) {
+        await asOwner(`INSERT INTO arcade_round.league_rounds (round_id, player_id, game, level, competition_day, status, issued_at, points, play_time_ms, elapsed_ms, scoring_version)
+          VALUES (gen_random_uuid(), $1, $2, 'master', arcade_round.pool_day(now()) - $3::integer, $4, now(), $5, 1000, 1000, 'league-v1')`, [players.Streaky.id, game, back, status, points]);
+      }
+      let mine = (await card("Streaky")).body.player;
+      assert.deepEqual([mine.streak, mine.bestStreak, mine.perfectRounds], [3, 4, 2]);
+      assert.deepEqual(mine.today, { "robo-snake": { used: 3, best: 1000 }, "face-lab": { used: 1, best: null } });
+      await asOwner("UPDATE arcade_round.league_rounds SET excluded_at = now(), excluded_reason = 'fixture' WHERE player_id = $1 AND competition_day = arcade_round.pool_day(now()) AND points = 1000", [players.Streaky.id]);
+      mine = (await card("Streaky")).body.player;
+      assert.deepEqual([mine.perfectRounds, mine.today["robo-snake"].best], [1, 640], "an excluded round earns nothing");
+      await asOwner("DELETE FROM arcade_round.league_rounds WHERE player_id = $1 AND competition_day = arcade_round.pool_day(now())", [players.Streaky.id]);
+      assert.equal((await card("Streaky")).body.player.streak, 2, "today is not over yet: yesterday keeps the streak");
+      await asOwner("DELETE FROM arcade_round.league_rounds WHERE player_id = $1 AND competition_day > arcade_round.pool_day(now()) - 2", [players.Streaky.id]);
+      assert.equal((await card("Streaky")).body.player.streak, 0);
+      await asOwner("DELETE FROM arcade_round.players WHERE nickname = 'Streaky'");
+      await owner.query("CREATE TABLE IF NOT EXISTS public.schema_migrations (name TEXT PRIMARY KEY)");
+      await owner.query(readSql("rollback/032_league_player_summary.down.sql"));
+      assert.equal((await card("Alpha")).status, 503);
+      await owner.query(`BEGIN; ${readSql("migrations/032_league_player_summary.sql")} COMMIT;`);
+      assert.equal((await card("Alpha")).status, 200);
+    });
+
+    await t.test("031: its rollback puts back the readers of 029, and it applies again", async () => {
+      const source = async () => (await owner.query("SELECT md5(string_agg(prosrc, '' ORDER BY proname)) AS md5 FROM pg_proc WHERE proname IN ('league_published_board', 'league_published_standing')")).rows[0].md5;
+      const applied = await source();
+      await owner.query("CREATE TABLE IF NOT EXISTS public.schema_migrations (name TEXT PRIMARY KEY)");
+      await owner.query(readSql("rollback/031_league_live_boards.down.sql"));
+      assert.notEqual(await source(), applied);
+      assert.deepEqual((await board("robo-snake", "trainee")).body.rows.map((row) => row.points), [700, 600], "the last copy again");
+      await owner.query(`BEGIN; ${readSql("migrations/031_league_live_boards.sql")} COMMIT;`);
+      assert.equal(await source(), applied);
     });
 
     await t.test("Top 10 by points, then play time in 0.1 s; equal places shared; 0 points and rejected rounds left out", async () => {
@@ -315,8 +376,6 @@ test("League boards and admin tools: ranking, privacy, permissions, audit and co
       const general = (await owner.query("SELECT actor_login, target_type, target_id, detail FROM admin_audit_log WHERE action = 'league_result_excluded'")).rows;
       assert.deepEqual(general.map((row) => [row.actor_login, row.target_type, row.target_id, row.detail.reason]), [["fixture_super", "league_result", ids.alpha, "Replay on a shared tablet"]]);
       assert.equal((await exclude("super", ids.alpha, "a second time is refused")).status, 409);
-      assert.equal((await board("robo-pairs", "trainee")).body.rows[0].nickname, "Alpha", "the published copy is unchanged until the next day");
-      await nextDay();
       // Alpha's best falls back to 900 in 50 s (more points beats the faster 800).
       const best = (await asOwner("SELECT points, play_time_ms, round_id FROM arcade_round.league_bests WHERE player_id = $1 AND game = 'robo-pairs' AND level = 'trainee'", [players.Alpha.id])).rows[0];
       assert.deepEqual([best.points, Number(best.play_time_ms), best.round_id], [900, 50_000, ids.alphaSecond]);
@@ -379,7 +438,8 @@ test("League boards and admin tools: ranking, privacy, permissions, audit and co
       assert.equal((await asOwner("SELECT count(*)::int AS c FROM arcade_round.rounds")).rows[0].c, 1, "the round within retention stays");
       assert.equal((await asOwner("SELECT value::int FROM arcade_round.usage WHERE name = 'stored_rounds'")).rows[0].value, 1, "the counter follows");
       assert.equal((await asOwner("SELECT count(*)::int AS c FROM arcade_round.league_rounds")).rows[0].c, leagueBefore, "League results are not touched");
-      assert.deepEqual((await board("robo-pairs", "trainee")).body, boardBefore, "the leaderboard is unchanged");
+      const boardAfter = (await board("robo-pairs", "trainee")).body;
+      assert.deepEqual({ ...boardAfter, asOf: boardBefore.asOf }, boardBefore, "the leaderboard is unchanged");
       assert.deepEqual((await asOwner("SELECT name FROM arcade_round.rate_counters WHERE name LIKE 'fixture:%'")).rows, [{ name: "fixture:new" }]);
       const { publication: _p2, ...again } = await runLeagueMaintenance(pool);
       assert.deepEqual(again, { rounds: { deleted: 0, drift: false }, reservations: { released: 0 }, counters: { deleted: 0 }, finalization: { results: "live" } }, "a second run finds nothing");
@@ -390,6 +450,184 @@ test("League boards and admin tools: ranking, privacy, permissions, audit and co
       assert.ok(audit.length >= 8);
       assert.deepEqual(Object.keys(audit[0]).sort(), ["action", "adminRef", "at", "detail", "nickname", "roundId"]);
       assert.equal((await adminAs("workshops", "GET", "/audit")).status, 403);
+    });
+
+    const counts = async () => (await asOwner(`SELECT (SELECT count(*)::int FROM arcade_round.players) AS players, (SELECT count(*)::int FROM arcade_round.league_rounds) AS rounds,
+      (SELECT count(*)::int FROM arcade_round.league_bests) AS bests, (SELECT count(*)::int FROM arcade_round.league_publications) AS copies,
+      (SELECT count(*)::int FROM arcade_round.rounds) AS stored, (SELECT value::int FROM arcade_round.usage WHERE name = 'stored_rounds') AS counter`)).rows[0];
+
+    await t.test("030: its rollback restores the audit lists and functions of 029, and it applies again", async () => {
+      const shape = async () => (await owner.query(`SELECT (SELECT string_agg(p.oid::regprocedure::text, ',' ORDER BY p.oid::regprocedure::text) FROM pg_proc AS p WHERE p.pronamespace = 'arcade_round'::regnamespace) AS functions,
+        (SELECT string_agg(pg_get_constraintdef(oid), ',' ORDER BY conname) FROM pg_constraint WHERE conrelid IN ('arcade_round.league_admin_audit'::regclass, 'public.admin_audit_log'::regclass)) AS lists`)).rows[0];
+      const applied = await shape();
+      await owner.query("CREATE TABLE IF NOT EXISTS public.schema_migrations (name TEXT PRIMARY KEY)");
+      await owner.query(readSql("rollback/030_league_resets.down.sql"));
+      const back = await shape();
+      assert.doesNotMatch(back.functions + back.lists, /reset_player|reset_league|undo_reset|league_reset|league_admin_reset|rebuild_bests/);
+      await owner.query(`BEGIN; ${readSql("migrations/030_league_resets.sql")} COMMIT;`);
+      assert.deepEqual(await shape(), applied);
+    });
+
+    await t.test("resets: Super Admin only, confirmed, and nothing changes when refused", async () => {
+      const before = await counts();
+      const one = `/players/${players.Lima.id}/reset`;
+      for (const who of ["manager", "workshops"]) {
+        assert.equal((await adminAs(who, "POST", one, { confirm: true })).status, 403);
+        assert.equal((await adminAs(who, "POST", "/reset", { confirm: "RESET" })).status, 403);
+      }
+      assert.equal((await request("POST", "/admin/league/reset", { body: { confirm: "RESET" } })).status, 401);
+      for (const bad of [{}, { confirm: "yes" }, { confirm: "RESET", extra: 1 }]) assert.equal((await adminAs("super", "POST", one, bad)).status, 400);
+      for (const bad of [{}, { confirm: true }, { confirm: "reset" }, { confirm: "RESET", extra: 1 }]) assert.equal((await adminAs("super", "POST", "/reset", bad)).status, 400);
+      assert.equal((await adminAs("super", "POST", `/players/${randomUUID()}/reset`, { confirm: true })).status, 404);
+      assert.deepEqual(await counts(), before);
+    });
+
+    await t.test("resetting one player deletes only their results and stored rounds; they leave the live board", async () => {
+      const ofLima = (table) => asOwner(`SELECT count(*)::int AS c FROM arcade_round.${table} WHERE player_id = $1`, [players.Lima.id]).then(({ rows }) => rows[0].c);
+      await asOwner("SELECT arcade_round.set_limit('league_open_per_minute', 100)");
+      const { rows: [opened] } = await pool.query(`SELECT * FROM arcade_round.open_league_round($1, $2::uuid, 'robo-pairs', 'trainee', 1::smallint, $3, $4, '{}', NULL, now())`,
+        [players.Lima.device.hash, randomUUID(), randomBytes(64), randomBytes(32)]);
+      assert.equal(opened.status, "opened");
+      const before = await counts();
+      const mine = { rounds: await ofLima("league_rounds"), bests: await ofLima("league_bests") };
+      const result = await adminAs("super", "POST", `/players/${players.Lima.id}/reset`, { confirm: true });
+      assert.deepEqual([result.status, result.body.data], [200, { ok: true, results: 2 }]);
+      assert.deepEqual(await counts(), { ...before, rounds: before.rounds - mine.rounds, bests: before.bests - mine.bests, stored: before.stored - 1, counter: before.counter - 1 });
+      assert.deepEqual([await ofLima("league_rounds"), await ofLima("league_bests"), await ofLima("players")], [0, 0, 1]);
+      assert.equal((await standing("robo-pairs", "Lima")).body.status, "no_result");
+      const { rows: [again] } = await pool.query(`SELECT * FROM arcade_round.open_league_round($1, $2::uuid, 'robo-pairs', 'trainee', 1::smallint, $3, $4, '{}', NULL, now())`,
+        [players.Lima.device.hash, randomUUID(), randomBytes(64), randomBytes(32)]);
+      assert.deepEqual([again.status, again.attempts_left], ["opened", 4], "today's attempts are back");
+    });
+
+    // Every League row as the owner sees it, ordered: what an undo must bring back exactly.
+    const everything = async () => (await asOwner(`SELECT
+      (SELECT jsonb_agg(to_jsonb(p) ORDER BY p.player_id) FROM arcade_round.players AS p) AS players,
+      (SELECT jsonb_agg(to_jsonb(l) ORDER BY l.round_id) FROM arcade_round.league_rounds AS l) AS rounds,
+      (SELECT jsonb_agg(to_jsonb(b) ORDER BY b.player_id, b.game, b.level) FROM arcade_round.league_bests AS b) AS bests,
+      (SELECT jsonb_agg(to_jsonb(c) ORDER BY c.pub_id) FROM arcade_round.league_publications AS c) AS copies,
+      (SELECT jsonb_agg(to_jsonb(d) ORDER BY d.pub_id, d.game, d.level, d.player_id) FROM arcade_round.league_daily_level AS d) AS levels,
+      (SELECT jsonb_agg(to_jsonb(g) ORDER BY g.pub_id, g.game, g.player_id) FROM arcade_round.league_daily_game AS g) AS games`)).rows[0];
+    const resets = async () => (await adminAs("super", "GET", "/resets")).body.data;
+    const undo = (id, who = "super", body = { confirm: true }) => adminAs(who, "POST", `/resets/${id}/undo`, body);
+
+    await t.test("undo of one player's reset: the results come back next to newer ones; Super Admin only, once", async () => {
+      const [latest] = await resets();
+      assert.deepEqual([latest.kind, latest.nickname, latest.detail.results, latest.canUndo], ["player", "Lima", 2, true]);
+      assert.equal((await undo(latest.resetId, "manager")).status, 403);
+      assert.equal((await adminAs("manager", "GET", "/resets")).status, 403);
+      assert.equal((await undo(latest.resetId, "super", {})).status, 400);
+      assert.equal((await undo("abc")).status, 400);
+      assert.equal((await undo(999999)).status, 404);
+      await addRound("Lima", "robo-pairs", "trainee", { points: 100 }); // worse than the old 870
+      await addRound("Lima", "robo-pairs", "engineer", { points: 900 }); // better than the old 700
+      const result = await undo(latest.resetId);
+      assert.deepEqual([result.status, result.body.data], [200, { ok: true, players: 0, results: 2, renamed: 0 }]);
+      const bests = (await asOwner("SELECT level, points FROM arcade_round.league_bests WHERE player_id = $1 ORDER BY level", [players.Lima.id])).rows;
+      assert.deepEqual(bests, [{ level: "engineer", points: 900 }, { level: "trainee", points: 870 }]);
+      const open = (await asOwner("SELECT count(*)::int AS c FROM arcade_round.league_rounds WHERE player_id = $1 AND status = 'open'", [players.Lima.id])).rows[0].c;
+      assert.equal(open, 1, "only the round opened after the reset is open; the older one came back as replaced");
+      assert.equal((await undo(latest.resetId)).status, 409, "once");
+      assert.deepEqual((await resets()).map((row) => row.canUndo), [false]);
+      await asOwner("DELETE FROM arcade_round.rounds AS r USING arcade_round.league_rounds AS l WHERE l.round_id = r.round_id");
+      await asOwner("SELECT arcade_round.recount_usage()");
+      await asOwner("UPDATE arcade_round.league_rounds SET status = 'replaced', reason = 'replaced', ended_at = now() WHERE status = 'open'");
+    });
+
+    await t.test("undo of a League reset brings back every row exactly, and the copies are immutable again", async () => {
+      const before = await everything();
+      assert.equal((await adminAs("super", "POST", "/reset", { confirm: "RESET" })).status, 200);
+      const one = (await resets())[0];
+      assert.deepEqual([one.kind, one.canUndo], ["league", true]);
+      const parallel = await Promise.all([undo(one.resetId), undo(one.resetId)]);
+      assert.deepEqual(parallel.map((row) => row.status).sort(), [200, 409], "two clicks undo once");
+      assert.deepEqual(await everything(), before);
+      assert.equal((await asOwner("SELECT count(*)::int AS c FROM arcade_round.league_reset_rows")).rows[0].c, 0, "nothing personal stays in the archive");
+      await assert.rejects(asOwner("DELETE FROM arcade_round.league_publications"), /snapshot_immutable/);
+    });
+
+    await t.test("undo after people joined again: same person merged, taken nickname numbered, taken device kept, newest reset first", async () => {
+      const sneak = async (nickname, deviceOf) => {
+        const device = deviceOf ?? identity.newDevice();
+        const { rows: [row] } = await asOwner(`INSERT INTO arcade_round.players (nickname, nickname_key, code_hash, device_hash)
+          VALUES ($1, arcade_round.nickname_key($1), $2, $3) RETURNING player_id`, [nickname, identity.codeHash(generatePlayerCode()), device.hash]);
+        players[`new ${nickname}`] = { id: row.player_id, device };
+        return row.player_id;
+      };
+      const before = await everything();
+      const old = Object.fromEntries(before.players.map((row) => [row.nickname, row.player_id]));
+      await adminAs("super", "POST", "/reset", { confirm: "RESET" });
+      const first = (await resets())[0].resetId;
+      const kilo = await sneak("Kilo", players.Kilo.device); // the same person, back on their device
+      const juliet = await sneak("juliet"); // someone else took the name
+      const stranger = await sneak("Stranger", players.India.device); // another player on India's device
+      await addRound("new Kilo", "robo-pairs", "trainee", { points: 999 });
+      await addRound("new juliet", "robo-pairs", "trainee", { points: 10 });
+      assert.equal((await pool.query("SELECT created FROM arcade_round.league_publish('midnight')")).rows[0].created, true);
+      await adminAs("super", "POST", `/players/${stranger}/reset`, { confirm: true });
+      const second = (await resets())[0].resetId;
+      assert.equal((await undo(first)).status, 409, "the newer reset first");
+      assert.equal((await undo(second)).status, 200);
+      const result = await undo(first);
+      assert.deepEqual([result.status, result.body.data.players, result.body.data.renamed], [200, before.players.length, 1]);
+      const after = await everything();
+      const byId = Object.fromEntries(after.players.map((row) => [row.player_id, row]));
+      assert.equal(after.players.length, before.players.length + 2, "Kilo is one player; the two others are new");
+      assert.equal(byId[old.Kilo], undefined);
+      assert.equal(byId[kilo].nickname, "Kilo");
+      assert.equal(byId[juliet].nickname, "juliet");
+      assert.equal(byId[old.Juliet].nickname, "Juliet_2");
+      assert.deepEqual([byId[old.India].nickname, byId[old.India].device_hash, byId[stranger].device_hash], ["India", null, players.India.device.hash]);
+      assert.equal(after.rounds.length, before.rounds.length + 2);
+      const best = after.bests.find((row) => row.player_id === kilo && row.game === "robo-pairs" && row.level === "trainee");
+      assert.equal(best.points, 999);
+      assert.equal((await board("robo-pairs", "trainee")).body.rows[0].nickname, "Kilo");
+      assert.equal(after.copies.filter((row) => row.kind === "daily" && row.riyadh_date === after.copies.at(-1).riyadh_date).length, 1, "one copy a day still");
+      const names = (await asOwner("SELECT detail FROM arcade_round.league_admin_audit WHERE action = 'rename_player' ORDER BY at DESC LIMIT 1")).rows[0].detail;
+      assert.deepEqual(names, { from: "Juliet", to: "Juliet_2" });
+      const general = (await owner.query("SELECT count(*)::int AS c FROM admin_audit_log WHERE action = 'league_reset_undone'")).rows[0].c;
+      assert.equal(general, 4);
+    });
+
+    await t.test("a failed audit row undoes the reset; a closed competition refuses both", async () => {
+      const before = await counts();
+      await owner.query(`CREATE FUNCTION public.test_fail_reset() RETURNS trigger LANGUAGE plpgsql AS $f$ BEGIN RAISE EXCEPTION 'fixture'; END $f$;
+        CREATE TRIGGER test_fail_reset BEFORE INSERT ON public.admin_audit_log FOR EACH ROW WHEN (NEW.action = 'league_reset') EXECUTE FUNCTION public.test_fail_reset()`);
+      assert.equal((await adminAs("super", "POST", "/reset", { confirm: "RESET" })).status, 500);
+      await owner.query("DROP TRIGGER test_fail_reset ON public.admin_audit_log; DROP FUNCTION public.test_fail_reset()");
+      assert.deepEqual(await counts(), before);
+      // A closing copy, inside a transaction that is rolled back.
+      await owner.query("BEGIN; SET LOCAL ROLE arcade_round_owner");
+      await owner.query("INSERT INTO arcade_round.league_finalization (ends_at, closing_pub_id, closed_at) SELECT now(), max(pub_id), now() FROM arcade_round.league_publications");
+      assert.equal((await owner.query("SELECT status FROM arcade_round.league_admin_reset('1')")).rows[0].status, "results_closed");
+      assert.equal((await owner.query("SELECT status FROM arcade_round.league_admin_reset_player('1', $1)", [players.Alpha.id])).rows[0].status, "results_closed");
+      assert.equal((await owner.query("SELECT status FROM arcade_round.league_admin_undo_reset('1', 1)")).rows[0].status, "results_closed");
+      assert.ok((await owner.query("SELECT bool_or(can_undo) AS any FROM arcade_round.league_admin_resets()")).rows[0].any !== true);
+      await owner.query("ROLLBACK");
+    });
+
+    await t.test("resetting the League empties it, keeps the schedule and other rounds, and the copies are immutable again", async () => {
+      const before = await counts();
+      const window = (await asOwner("SELECT * FROM arcade_round.league_window")).rows;
+      const results = await Promise.all([adminAs("super", "POST", "/reset", { confirm: "RESET" }), adminAs("super", "POST", "/reset", { confirm: "RESET" })]);
+      assert.deepEqual(results.map((result) => result.status), [200, 200], "a second reset finds nothing to delete");
+      assert.equal(Math.max(...results.map((result) => result.body.data.players)), before.players);
+      assert.deepEqual(await counts(), { players: 0, rounds: 0, bests: 0, copies: 0, stored: 1, counter: 1 }, "a round outside the League stays");
+      assert.deepEqual((await asOwner("SELECT * FROM arcade_round.league_window")).rows, window);
+      assert.deepEqual((await board("robo-pairs", "trainee")).body.rows, []);
+      assert.equal((await standing("robo-pairs", "Alpha")).body.status, "no_player", "their device has to join again");
+      const { rows } = await owner.query("SELECT action, target_type, target_id, detail FROM admin_audit_log WHERE action LIKE 'league%reset' ORDER BY action DESC, id DESC");
+      assert.ok(rows.every((row) => row.target_type === "league_results"));
+      assert.ok(rows.some((row) => row.action === "league_player_reset" && row.target_id === players.Lima.id));
+      assert.ok(rows.some((row) => row.action === "league_reset" && row.target_id === "all" && row.detail.copies === before.copies));
+      // The League works again, and no one can change a copy.
+      await addPlayer("Newcomer");
+      await addRound("Newcomer", "robo-pairs", "trainee", { points: 500 });
+      assert.equal((await pool.query("SELECT created FROM arcade_round.league_publish('midnight')")).rows[0].created, true);
+      assert.deepEqual((await board("robo-pairs", "trainee")).body.rows.map((row) => row.nickname), ["Newcomer"]);
+      for (const table of ["league_publications", "league_daily_level", "league_daily_game"]) await assert.rejects(asOwner(`DELETE FROM arcade_round.${table}`), /snapshot_immutable/);
+      await assert.rejects(owner.query(readSql("rollback/030_league_resets.down.sql")), /must not be rolled back/);
+      await owner.query("ROLLBACK");
     });
   } finally {
     if (server) await new Promise((resolve) => server.close(resolve));

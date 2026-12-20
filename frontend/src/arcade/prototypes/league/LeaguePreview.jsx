@@ -147,7 +147,7 @@ function RankList({ entries, final }) {
 /*
   The six competition games and the selected game's board: the Top 3 cards and positions 4–10, side by
   side on wide screens so the whole Top 10 reads at once. Shared by the preview page and the map overlay
-  (LeagueBeacon); `idPrefix` keeps their element ids apart. Each game is shown by its own building from
+  of the journey prototype; `idPrefix` keeps their element ids apart. Each game is shown by its own building from
   the World Map, so the selectors are recognisable at a glance.
 */
 export function LeagueBoard({ view = 'live', gameId, onSelectGame, tabRefs: outerRefs, idPrefix = 'arc-league', compact = false, playerNick = null }) {

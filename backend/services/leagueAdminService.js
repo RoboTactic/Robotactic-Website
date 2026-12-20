@@ -25,6 +25,10 @@ const STATUS = {
   already_excluded: [409, "This result is already excluded."],
   not_completed: [409, "Only a completed result can be excluded."],
   finalized: [409, "The results are official; nothing can be excluded any more."],
+  results_closed: [409, "The competition's results are closed; nothing can be reset or brought back any more."],
+  reset_not_found: [404, "Reset not found."],
+  already_undone: [409, "This reset is already undone."],
+  newer_reset: [409, "Undo the newer reset first."],
 };
 // The official finalisation's refusals (F-2a, migration 029).
 const FINALIZE_STATUS = {
@@ -34,6 +38,23 @@ const FINALIZE_STATUS = {
 const REVIEW_TARGET_HOURS = 72; // D47: an operational target for the review, not a deadline
 const iso = (value) => (value ? new Date(value).toISOString() : null);
 const done = (status) => { if (status === "done") return { ok: true }; const [code, message] = STATUS[status] ?? [500, "Internal server error"]; throw httpError(code, message); };
+
+// A reset (migration 030) and its row in the general append-only audit log commit together or not at all.
+async function runReset(pool, admin, action, targetId, reset) {
+  const client = await pool.connect();
+  try {
+    await client.query("BEGIN");
+    const { status, detail } = await reset(client);
+    if (status === "done") await audit.record(client, { actor: admin, action, targetType: "league_results", targetId, detail });
+    await client.query("COMMIT");
+    return { ...done(status), ...detail };
+  } catch (error) {
+    await client.query("ROLLBACK").catch(() => {});
+    throw error;
+  } finally {
+    client.release();
+  }
+}
 
 module.exports = {
   players: (pool, query) => {
@@ -78,6 +99,23 @@ module.exports = {
       client.release();
     }
   },
+  // A reset keeps what it takes out, so it can be undone; Super Admin only (scope "league-reset", checked by the router).
+  async resetPlayer(pool, admin, playerId, value) {
+    if (body(value, ["confirm"]).confirm !== true) throw httpError(400, "Confirm the reset.");
+    const player = id(playerId);
+    return runReset(pool, admin, "league_player_reset", player, (client) => repository.resetPlayer(client, { adminRef: adminRef(admin), playerId: player }));
+  },
+  // Body { confirm: "RESET" }: the word the admin typed, so no stray request can delete the League.
+  async reset(pool, admin, value) {
+    if (body(value, ["confirm"]).confirm !== "RESET") throw httpError(400, "Type RESET to confirm.");
+    return runReset(pool, admin, "league_reset", "all", (client) => repository.reset(client, { adminRef: adminRef(admin) }));
+  },
+  async undoReset(pool, admin, resetId, value) {
+    if (body(value, ["confirm"]).confirm !== true) throw httpError(400, "Confirm the undo.");
+    if (!/^[1-9]\d{0,14}$/.test(resetId)) throw httpError(400, "Invalid reset.");
+    return runReset(pool, admin, "league_reset_undone", resetId, (client) => repository.undoReset(client, { adminRef: adminRef(admin), resetId }));
+  },
+  resets: (pool) => repository.resets(pool),
   audit: (pool) => repository.audit(pool, { limit: 100 }),
   // Closing and official finalisation (F-2a; scope "league-finalize", Super Admin only, checked by the router):
   // the state, the times, the record and, while provisional, the review preview against the closing copy.

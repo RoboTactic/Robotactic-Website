@@ -269,13 +269,14 @@ export default function FaceLabGame({ levelId, onRestart, league = null }) {
   }, [state?.seq]); // keyed on the event only: one cue per check
 
   useEffect(() => {
-    if (!won || recorded.current || league) return undefined; // League: the server's result, shown by the League screen
+    if (!won || recorded.current) return undefined;
     recorded.current = true;
     const used = state.checks.length;
     const timeMs = Math.min(MAX_BEST_VALUE, Math.max(1, Math.round(readTime())));
     const stars = starsForChecks(levelId, used);
     const result = { stars, checks: used, timeMs };
     const summary = actions.recordLevelResult(GAME_ID, levelId, { stars, bests: { checks: used, timeMs } });
+    if (league) return undefined; // the stars count either way; the League screen shows the server's result
     setOutcome({ result, summary });
     setPauseMode(null); // a check answered while paused can win: the results replace the pause dialog
     const timer = window.setTimeout(() => setResultsOpen(true), reduceMotion ? 250 : 1200);

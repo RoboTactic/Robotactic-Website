@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import ArcadeButton from '../components/ArcadeButton/ArcadeButton';
 import ArcadeDialog from '../components/ArcadeDialog/ArcadeDialog';
 import ArcadeIcon from '../components/ArcadeIcon/ArcadeIcon';
@@ -7,28 +7,37 @@ import { ARCADE_LEVELS, findGame } from '../data/games';
 import { formatDuration } from '../services/stopwatch';
 import { useArcadeTitle } from '../hooks/useArcadeTitle';
 import { useLanguage } from '../../services/api/publicContentLanguage';
-import { leagueStatus, openLeagueRound, viewLeagueRound } from './leagueApi';
-import { useLeagueAvailable } from './useLeagueAvailable';
+import { leagueBoard, leagueMe, leagueStatus, openLeagueRound, viewLeagueRound } from './leagueApi';
+import { arcadeMode } from './leagueFeature';
+import { useLeague, useLeagueAvailable } from './useLeagueAvailable';
 import { createLeagueRound } from './leagueRound';
 import { LEAGUE, PRACTICE, problemText, reasonText } from './leagueText';
 import { LeaguePlayerEntry, usePlayer } from './LeaguePlayer';
+import { GAME_ICONS } from './LeagueBoards';
+import { BadgeMark } from './LeagueHud';
+import { celebrationFor, newBadges } from './playerCard';
+import { shareResult } from './shareCard';
 import './league.css';
 
 /*
   The League inside the Arcade (RELEASE-PLAN.md stage E):
-    /arcade/<game>?mode=league        the game sheet in League mode: the player, and the five levels
-                                      with today's rounds left and the best result
+    /arcade/<game>                    the game sheet. While the competition runs it opens on the League side
+                                      (?mode=practice for Practice): the player, and the five levels with
+                                      today's rounds left and the best result. Play starts the round at once
     /arcade/<game>/<level>/league     a competitive round: a gate (rounds left, best, Start), then the
                                       game's own screen playing on the server, then the server's result
-  Practice keeps its own routes and screens, unchanged. A round's points come only from the server.
+  A League round also earns the level's stars on this device. Practice keeps its own routes and screens. A round's points come only from the server.
 */
 export const STREAMED = Object.freeze(['robo-factory', 'robo-snake']);
 export const leagueHref = (gameId, levelId) => `/arcade/${gameId}/${levelId}/league`;
-// League mode only while the League is shown (G.2 decision 4); otherwise every sheet is Practice, ?mode=league included.
+// Which side a game sheet opens on (leagueFeature.js). The last choice holds for this visit, so leaving a practice
+// round comes back to Practice; the next visit starts with scored play again.
+let chosen = null;
 export const useArcadeMode = () => {
-  const league = useSearchParams()[0].get('mode') === 'league';
-  const available = useLeagueAvailable();
-  return league && available === true ? 'league' : 'practice';
+  const asked = useSearchParams()[0].get('mode');
+  const choice = asked === 'league' || asked === 'practice' ? asked : null;
+  useEffect(() => { if (choice) chosen = choice; }, [choice]);
+  return arcadeMode(choice ?? chosen, useLeague());
 };
 const pointsText = (points) => `${points} / 1000`;
 /* A round's time left, h:mm:ss (rounds last up to two hours). */
@@ -42,16 +51,20 @@ const clockText = (ms) => {
 export function ModeSwitch({ gameId }) {
   const { t } = useLanguage();
   const mode = useArcadeMode();
-  if (useLeagueAvailable() !== true) return null; // no League entry point unless the League is shown
+  const { available, open } = useLeague();
+  if (available !== true) return null; // no League entry point unless the League is shown
   return (
-    <nav className="lg-mode" aria-label={t('وضع اللعب', 'Play mode')}>
-      <Link to={`/arcade/${gameId}`} className="lg-mode__option" aria-current={mode === 'practice' ? 'page' : undefined}>
-        <ArcadeIcon name="flask" size={18} /><span>{t(PRACTICE)}</span>
-      </Link>
-      <Link to={`/arcade/${gameId}?mode=league`} className="lg-mode__option" aria-current={mode === 'league' ? 'page' : undefined}>
-        <ArcadeIcon name="clock" size={18} /><span>{t(LEAGUE)}</span>
-      </Link>
-    </nav>
+    <>
+      <nav className="lg-mode" aria-label={t('وضع اللعب', 'Play mode')}>
+        <Link to={`/arcade/${gameId}?mode=league`} className="lg-mode__option" aria-current={mode === 'league' ? 'page' : undefined}>
+          <ArcadeIcon name="clock" size={18} /><span>{t(LEAGUE)}</span>
+        </Link>
+        <Link to={`/arcade/${gameId}?mode=practice`} className="lg-mode__option" aria-current={mode === 'practice' ? 'page' : undefined}>
+          <ArcadeIcon name="flask" size={18} /><span>{t(PRACTICE)}</span>
+        </Link>
+      </nav>
+      {open && mode === 'practice' && <p className="lg-mode__note">{t('التدريب لا يُحتسب في لوحة الصدارة.', 'Practice doesn’t count on the leaderboard.')}</p>}
+    </>
   );
 }
 
@@ -83,17 +96,24 @@ function Problem({ code, onRetry }) {
 /* The game sheet's League mode: the player, then the five levels. */
 export function LeagueLevels({ gameId }) {
   const { t } = useLanguage();
+  const available = useLeagueAvailable();
   const player = usePlayer();
   const status = useLeagueStatus(player.status === 'ready');
-  if (player.status === 'loading') return <p className="lg-wait" role="status">{t('جارٍ التحميل…', 'Loading…')}</p>;
+  if (available === null || player.status === 'loading') return <p className="lg-wait" role="status">{t('جارٍ التحميل…', 'Loading…')}</p>;
   if (player.status === 'error') return <Problem code={player.problem} onRetry={player.reload} />;
-  if (player.status === 'none') return <LeaguePlayerEntry onReady={player.setPlayer} />;
+  if (player.status === 'none') {
+    return (
+      <LeaguePlayerEntry onReady={player.setPlayer}>
+        <ArcadeButton to={`/arcade/${gameId}?mode=practice`} variant="quiet" icon="flask">{t('العب دون اسم (لا تُحتسب النتيجة)', 'Play without a nickname (scores don’t count)')}</ArcadeButton>
+      </LeaguePlayerEntry>
+    );
+  }
   return (
     <section className="lg-levels" aria-labelledby="lg-levels-title">
       <header className="lg-levels__head">
-        <h2 id="lg-levels-title" className="lg-levels__title">{t('جولات الدوري', 'League rounds')}</h2>
+        <h2 id="lg-levels-title" className="lg-levels__title">{t('كل جولة تُحتسب', 'Every round counts')}</h2>
         <p className="lg-levels__player"><ArcadeIcon name="check" size={16} /> <bdi>{player.player.nickname}</bdi></p>
-        <p className="lg-levels__note">{t('خمس جولات لكل مستوى في اليوم. النقاط يحسبها الخادم عند انتهاء الجولة.', 'Five rounds per level each day. The server works out the points when a round ends.')}</p>
+        <p className="lg-levels__note">{t('خمس جولات لكل مستوى في اليوم، وكل جولة تبدأها تُحسب منها. نتيجتك تظهر في لوحة الصدارة فور انتهاء الجولة.', 'Five rounds per level each day, and every round you start is one of them. Your result is on the leaderboard as soon as the round ends.')}</p>
       </header>
       {status.problem && <Problem code={status.problem} onRetry={status.reload} />}
       {!status.levels && !status.problem && <p className="lg-wait" role="status">{t('جارٍ التحميل…', 'Loading…')}</p>}
@@ -113,10 +133,10 @@ export function LeagueLevels({ gameId }) {
                 </p>
                 {row?.openRound && <p className="lg-level__open"><ArcadeIcon name="pause" size={16} /> {t('لديك جولة مفتوحة هنا', 'You have an open round here')}</p>}
                 {row?.attemptsLeft || row?.openRound
-                  ? <ArcadeButton to={leagueHref(gameId, level.id)} variant="primary" icon="play" label={t(`العب «${name}» في الدوري`, `Play ${name} in the League`)}>
-                    {row?.openRound ? t('متابعة', 'Continue') : t('العب', 'Play')}
+                  ? <ArcadeButton to={leagueHref(gameId, level.id)} state={{ play: true }} variant="primary" icon="play" label={t(`العب «${name}»`, `Play ${name}`)}>
+                    {row?.openRound && !STREAMED.includes(gameId) ? t('متابعة', 'Continue') : t('العب', 'Play')}
                   </ArcadeButton>
-                  : <ArcadeButton variant="secondary" icon="lock" disabled>{t('عد غدًا', 'Back tomorrow')}</ArcadeButton>}
+                  : <ArcadeButton to={`/arcade/${gameId}?mode=practice`} variant="secondary" icon="flask" label={t(`انتهت جولات اليوم في «${name}». تدرّب دون احتساب`, `Today’s rounds at ${name} are used. Practise, not scored`)}>{t('تدرّب حتى الغد', 'Practise until tomorrow')}</ArcadeButton>}
               </li>
             );
           })}
@@ -157,29 +177,69 @@ function LeagueStrip({ client, levelName, notice }) {
   );
 }
 
-function LeagueResultDialog({ open, response, problem, attemptsLeft, onAgain, onBack }) {
-  const { t } = useLanguage();
+// What the player had when the round began: the place at this level (null with none) and the card, each undefined or
+// null when it could not be read. The result compares with it.
+const readBefore = (gameId, levelId) => Promise.all([
+  leagueBoard(gameId, levelId).then((board) => board.you?.place ?? null, () => undefined),
+  leagueMe().catch(() => null),
+]).then(([place, me]) => ({ place, me }));
+
+function LeagueResultDialog({ open, response, problem, attemptsLeft, gameId, levelId, before, nickname, onAgain, onBack }) {
+  const { t, language } = useLanguage();
+  const [place, setPlace] = useState(null);
+  const [cheer, setCheer] = useState(null); // { kind, text } when the round moved the player up
+  const [badges, setBadges] = useState([]);
+  const [sharing, setSharing] = useState(null); // 'busy' | 'failed'
   const primary = useRef(null);
   const league = response?.league ?? {};
   const completed = !problem && league.status === 'completed';
+  // The player's place right now. One that cannot load is simply not shown.
+  useEffect(() => {
+    setPlace(null); setCheer(null); setBadges([]); setSharing(null);
+    if (!open || !completed) return undefined;
+    let active = true;
+    Promise.all([before, readBefore(gameId, levelId)]).then(([then, now]) => {
+      if (!active) return;
+      setPlace(now.place ?? null);
+      setCheer(celebrationFor(then?.place, now.place));
+      setBadges(newBadges(then?.me, now.me));
+    });
+    return () => { active = false; };
+  }, [open, completed, gameId, levelId, before]);
+  const share = async () => {
+    setSharing('busy');
+    try {
+      await shareResult({ language, icon: GAME_ICONS[gameId], nickname, game: t(findGame(gameId).name), level: t(ARCADE_LEVELS.find((item) => item.id === levelId).name), points: league.points, place });
+      setSharing(null);
+    } catch { setSharing('failed'); }
+  };
   return (
     <ArcadeDialog open={open} onCancel={onBack} labelledBy="lg-result-title" initialFocus={primary} className="lg-result">
       <h2 id="lg-result-title" className="arc-dialog__title">
         {problem ? t('توقفت الجولة', 'The round stopped') : completed ? t('نتيجة الجولة', 'Round result') : t('انتهت الجولة', 'Round over')}
       </h2>
       {problem && <p>{t(problemText(problem))}</p>}
+      <div role="status" className="lg-cheers">
+        {cheer && <p className="lg-cheer" data-kind={cheer.kind}>{t(cheer.text)}</p>}
+        {badges.map((badge) => <p key={badge.id} className="lg-cheer lg-cheer--badge"><BadgeMark badge={badge} /> {t('شارة جديدة', 'New badge')}: {t(badge.name)}</p>)}
+      </div>
+      {cheer && <div className="lg-confetti" aria-hidden="true">{Array.from({ length: 24 }, (_, i) => <i key={i} style={{ '--i': i }} />)}</div>}
       {!problem && completed && (
         <dl className="lg-result__figures">
           <div><dt>{t('النقاط', 'Points')}</dt><dd><bdi dir="ltr">{pointsText(league.points)}</bdi></dd></div>
           <div><dt>{t('زمن اللعب', 'Play time')}</dt><dd><bdi>{formatDuration(league.playTimeMs ?? 0)}</bdi></dd></div>
+          {place !== null && <div><dt>{t('مركزك الآن', 'Your place now')}</dt><dd><bdi dir="ltr">#{place}</bdi></dd></div>}
         </dl>
       )}
       {!problem && !completed && <p>{t(reasonText(league.reason))}</p>}
       {attemptsLeft !== null && <p className="lg-result__left">{t(`الجولات المتبقية اليوم في هذا المستوى: ${attemptsLeft}`, `Rounds left today at this level: ${attemptsLeft}`)}</p>}
       <div className="arc-dialog__actions">
         {attemptsLeft > 0 && <ArcadeButton ref={primary} variant="primary" icon="play" onClick={onAgain}>{t('جولة أخرى', 'Another round')}</ArcadeButton>}
-        <ArcadeButton ref={attemptsLeft > 0 ? undefined : primary} variant="secondary" icon="back" iconClassName="arc-flip-rtl" onClick={onBack}>{t('مستويات الدوري', 'League levels')}</ArcadeButton>
+        <ArcadeButton ref={attemptsLeft > 0 ? undefined : primary} variant="secondary" icon="back" iconClassName="arc-flip-rtl" onClick={onBack}>{t('المستويات', 'Levels')}</ArcadeButton>
+        {completed && <ArcadeButton variant="secondary" onClick={share} disabled={sharing === 'busy'}>{t('شارك نتيجتك', 'Share your result')}</ArcadeButton>}
+        {completed && <ArcadeButton to={`/arcade/league?game=${gameId}&level=${levelId}`} variant="quiet">{t('لوحة الصدارة', 'Leaderboard')}</ArcadeButton>}
       </div>
+      {sharing === 'failed' && <p role="alert">{t('تعذّر إنشاء الصورة. حاول مرة أخرى.', 'The picture couldn’t be made. Try again.')}</p>}
     </ArcadeDialog>
   );
 }
@@ -191,6 +251,7 @@ function LeagueResultDialog({ open, response, problem, attemptsLeft, onAgain, on
 export function LeagueLevelRoute({ gameId, levelId, Game }) {
   const { t } = useLanguage();
   const navigate = useNavigate();
+  const location = useLocation();
   const game = findGame(gameId);
   const level = ARCADE_LEVELS.find((item) => item.id === levelId);
   const levelName = t(level.name);
@@ -204,14 +265,15 @@ export function LeagueLevelRoute({ gameId, levelId, Game }) {
   const [ended, setEnded] = useState(null); // { response, problem } once the round is over
   const [notice, setNotice] = useState('');
   const [resultOpen, setResultOpen] = useState(false);
+  const [before, setBefore] = useState(null); // a promise of readBefore, from the round's start
   const streamed = STREAMED.includes(gameId);
   const row = status.levels?.find((item) => item.game === gameId && item.level === levelId) ?? null;
   const backToLevels = useCallback(() => navigate(`/arcade/${gameId}?mode=league`), [navigate, gameId]);
 
   const play = useCallback((opening) => {
     const next = createLeagueRound(opening);
-    setClient(next); setEnded(null); setResultOpen(false); setNotice(''); setRound((value) => value + 1); setPhase('playing');
-  }, []);
+    setBefore(readBefore(gameId, levelId)); setClient(next); setEnded(null); setResultOpen(false); setNotice(''); setRound((value) => value + 1); setPhase('playing');
+  }, [gameId, levelId]);
   const start = async () => {
     setPhase('opening'); setProblem(null);
     try { play(await openLeagueRound(gameId, levelId)); } catch (error) { setProblem(error.code); setPhase('gate'); status.reload(); }
@@ -220,6 +282,16 @@ export function LeagueLevelRoute({ gameId, levelId, Game }) {
     setPhase('opening'); setProblem(null);
     try { play(await viewLeagueRound(row.openRound)); } catch (error) { setProblem(error.code); setPhase('gate'); status.reload(); }
   };
+
+  // Play on the game sheet starts the round at once. Asked once: the address forgets it, so a reload stops at the
+  // gate and never spends a round by itself.
+  const playNow = useRef(location.state?.play === true);
+  useEffect(() => {
+    if (!playNow.current || !row) return;
+    playNow.current = false;
+    navigate(location.pathname, { replace: true, state: null });
+    if (row.openRound && !streamed) resume(); else start();
+  }, [row]); // eslint-disable-line react-hooks/exhaustive-deps -- once, when today's rounds are known
 
   // The round is over when the server says so, or stops when it cannot go on.
   useEffect(() => {
@@ -252,8 +324,8 @@ export function LeagueLevelRoute({ gameId, levelId, Game }) {
         <LeagueStrip client={client} levelName={levelName} notice={notice} />
         <Game key={`${levelId}-league-${round}`} levelId={levelId} league={{ client }} onRestart={() => { setPhase('gate'); status.reload(); }} />
         <LeagueResultDialog open={resultOpen} response={ended?.response} problem={ended?.problem}
-          attemptsLeft={row ? row.attemptsLeft : null}
-          onAgain={() => { setResultOpen(false); setPhase('gate'); }} onBack={backToLevels} />
+          attemptsLeft={row ? row.attemptsLeft : null} gameId={gameId} levelId={levelId} before={before} nickname={player.player?.nickname ?? ''}
+          onAgain={() => { setResultOpen(false); start(); }} onBack={backToLevels} />
       </>
     );
   }

@@ -147,7 +147,8 @@ Boards are generated offline, encrypted with the pool key, imported, and each is
 - `GET /api/arcade/league/board?game=&level=` needs one of the five levels; there is no all-levels board
   (`level=all` answers 400).
 - It returns the chosen level's places up to 10 (every player tied at 10th included), ranked by points, then
-  play time in whole tenths of a second, with movement since the previous copy and the caller's own row.
+  play time in whole tenths of a second, with movement since the latest daily copy and the caller's own row. **Live** (migration 031):
+  a result counts as soon as its round ends, and open pages read the board again every minute (`asOf`: when it was read).
 - `GET /api/arcade/league/standing?game=` returns only the caller's own overall place and game total (the sum of
   their five level bests). Game totals are never a public list; they decide the final standings (F-2).
 - Only results above 0 from completed, not excluded rounds count. Boards show nicknames only. A hidden player
@@ -174,25 +175,25 @@ C41, C66, C85, C86, C89):
   when.
 
 **Daily publication** (migrations 023, 025, 026; C63, C66, C86):
-- **When:** the boards change once a day. Every 5 minutes (Worker cron `*/5 * * * *`) the Worker asks the database
+- **What it is for:** the public boards are live (migration 031). The daily copy is the history and the reference for the
+  movement arrows; the closing copy (§5a) is the one the boards show after the end.
+- **When:** once a day. Every 5 minutes (Worker cron `*/5 * * * *`) the Worker asks the database
   whether today's copy is due: due means the saved publication time (default 00:00 Riyadh) has come and is inside
-  the competition window. The first copy is the first publication time after activation. The public board shows
-  that time ("Updated daily at HH:MM").
+  the competition window. The first copy is the first publication time after activation.
 - **Why every 5 minutes:** Cloudflare cron triggers are fixed at deploy time and cannot follow a time saved in the
   Dashboard. A 5-minute check with 5-minute publication steps means a saved time is always met by a check.
-- **What it takes:** an immutable copy of every level's ranking and every game's totals; readers always see the
-  latest copy.
+- **What it takes:** an immutable copy of every level's ranking and every game's totals.
 - **One copy per day:** each Riyadh date has one copy, which is never replaced or changed.
 - **Source:** `scheduled` when taken within 10 minutes of the due time, else `catch_up`, always with the real time.
-- **Missed run:** the boards keep the last copy. The next 5-minute run or hourly upkeep takes the day's copy once. A
+- **Missed run:** movement keeps comparing with the last copy. The next 5-minute run or hourly upkeep takes the day's copy once. A
   day missed completely is not back-filled.
 - **Schedule changes:** a change and a publication take the same database lock and never interleave.
   - A later time today: today's copy waits for it.
   - An earlier time after today's copy was taken: tomorrow uses it.
   - An earlier time before today's copy was taken: the next run takes it (`catch_up`).
 - **Moderation and exclusions:**
-  - Hide and rename change the displayed name at once; places and points wait for the next copy.
-  - An excluded result leaves the boards at the next copy (release decision 11).
+  - Hide and rename change the displayed name at once; places and points stay.
+  - An excluded result leaves the live boards at once, and the next copy.
 - **Logs:** `league_publication` (when a copy is taken), `league_publication_failed` (with a code), and
   `league_publication_catch_up`; counts and dates only.
 - **Reports:**
@@ -245,14 +246,55 @@ boards and cannot win):
 
    Exactly one row must be returned; otherwise roll back and check the nickname. The player's rounds and bests
    are deleted with them (`ON DELETE CASCADE`), and their device no longer finds a player.
-3. **Do not touch the daily copies.** The current copy keeps every place and shows the row as "Deleted player".
-   The next 00:00 copy no longer has the player, and the players below move up.
+   Then remove them from the reset archive too, with the returned id, so that an undo cannot bring them back:
+
+   ```sql
+   BEGIN;
+   SET LOCAL ROLE arcade_round_owner;
+   DELETE FROM arcade_round.league_reset_rows WHERE data->>'player_id' = '<player id>';
+   COMMIT;
+   ```
+
+   If no player was returned because the League was reset since, find the id first:
+   `SELECT data->>'player_id' FROM arcade_round.league_reset_rows WHERE data->>'nickname_key' = arcade_round.nickname_key('<nickname>');`
+3. **Do not touch the daily copies.** They keep every place. The live boards drop the player at once, and the players
+   below move up.
 4. **Audit log:** the League admin audit keeps the player's id, and a rename's old and new nicknames, for one
    year (C43). F-2 reviews this with C40.
 
 **After finalisation** (C40): the official copy keeps each player's place and points. As `arcade_round_owner`, run
 `SELECT arcade_round.league_final_anonymise('<player id>');` so the frozen name shows as "Deleted player" (§5a),
 after verifying the request (step 1), then delete the player's row as in step 2. The official results never change.
+
+### Player card, daily challenge and prizes (migration 032)
+
+- `GET /api/arcade/league/me` returns only the caller's own card: nickname, best place, today's rounds, streak and perfect
+  rounds. Badges come from these counts. Excluded rounds earn nothing. Points, places and tie rules do not change.
+- The daily challenge is one listed game a day, changing at 00:00 Riyadh (`frontend/src/arcade/league/playerCard.js`). It gives no points.
+- Prizes are the lines in `frontend/src/arcade/league/prizes.js`. While the list is empty the website says they are not announced.
+- Rollback: `backend/database/rollback/032_league_player_summary.down.sql`, before the rollbacks of 031 and 030.
+
+### Resets (Super Admin, migration 030)
+
+Dashboard → League → Players. Both can be undone there until the closing copy (list "Resets").
+
+- **Reset scores** (one player): deletes their rounds, results and bests and gives back today's attempts. The player,
+  nickname and Player Code stay. They leave the boards at once; daily copies do not change.
+- **Reset the League**: the admin types `RESET`. It deletes every player, round, result and daily copy. The schedule,
+  the limits, the Circuit boards (used ones stay used) and both audit logs stay. Everyone joins again. If today's copy
+  was already due, the next 5-minute check takes a new one.
+- **Undo** puts the removed rows back from the archive (`league_resets`, `league_reset_rows`) and keeps what was played
+  since; each level keeps the better result. Only the newest reset still standing can be undone, so undo several from the
+  newest back.
+  - Someone who joined again on the same device with the same nickname stays one player, with their new Player Code.
+  - If someone else took a nickname, the returning player gets `_2` (or the next free number), logged as a rename.
+  - If another player now holds the device, it stays theirs; the returning player uses their Player Code.
+  - Unfinished rounds do not come back. If a copy was taken again for the same date, the newer one stays.
+- All answer `409` from the closing copy on; after that, exclude results instead (§5a).
+- Each writes a League audit row and a general audit row (`league_player_reset`, `league_reset`, `league_reset_undone`).
+
+**Rollback** (before any reset only): `backend/database/rollback/031_league_live_boards.down.sql` (back to daily boards), then
+`030_league_resets.down.sql`.
 
 ## 5a. Closing and official results (F-2a, migration 029)
 
@@ -284,7 +326,7 @@ Decisions: `docs/league-f2a-decisions.md` (D41–D49). Two stages, never merged:
 | `results` | Shown |
 | --- | --- |
 | `live` | as before |
-| `closing_pending` | last daily copy; "the final day's results are published within minutes" |
+| `closing_pending` | live ranking; "the final day's results are published within minutes" |
 | `provisional` | closing copy; "pending verification" |
 | `final` | each game's official podium: places 1–3 by game total, ties shared, empty places empty (`GET /api/arcade/league/final?game=`); each player's own final standing; level boards still from the closing copy, labelled (owner decision open) |
 

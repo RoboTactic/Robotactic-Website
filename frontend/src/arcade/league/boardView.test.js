@@ -31,26 +31,20 @@ test('names: a deleted or hidden player shows a neutral label, never a name', ()
   assert.deepEqual(rowName({ nickname: null, hidden: false, deleted: true }).label, ['لاعب محذوف', 'Deleted player']);
 });
 
-test('the update line: the copy time in Riyadh, the first update, and the ended competition', () => {
-  const open = updateLine({ publishedAt: '2027-01-10T21:00:00.000Z', windowState: 'open' }, 'en');
-  assert.match(open[1], /^Updated daily at 00:00 Riyadh time · last update 11 January(,| at)? 00:00$/);
-  const late = updateLine({ publishedAt: '2027-01-14T00:17:00.000Z', windowState: 'open' }, 'en');
-  assert.match(late[1], /14 January(,| at)? 03:17$/, 'a late copy shows its real time');
-  assert.match(updateLine({ publishedAt: null, windowState: 'open' }, 'en')[1], /first leaderboard update is at 00:00/);
-  assert.match(updateLine({ publishedAt: '2027-01-19T21:00:00.000Z', windowState: 'ended' }, 'en')[1], /has ended .* final results after verification/);
+test('the update line: live with the time it was read in Riyadh; ended; nothing open', () => {
+  const live = { asOf: '2027-01-10T11:05:00.000Z', publishedAt: null, windowState: 'open', results: 'live' };
+  assert.equal(updateLine(live, 'en')[1], 'Live · updates every minute · last update 14:05');
+  assert.equal(updateLine(live, 'ar')[0], 'مباشر · تُحدَّث كل دقيقة · آخر تحديث 14:05');
+  assert.match(updateLine({ ...live, windowState: 'ended', results: 'closing_pending' }, 'en')[1], /has ended .* final results after verification/);
+  for (const windowState of ['closed', 'upcoming']) assert.match(updateLine({ ...live, windowState }, 'en')[1], /No competition is open/);
   assert.equal(updateLine(null, 'en'), null);
-  // The configured publication time, not a hardcoded midnight (C66 v1.29).
-  assert.match(updateLine({ publishedAt: '2027-01-10T03:05:00.000Z', windowState: 'open', publishTime: '06:05' }, 'en')[1], /^Updated daily at 06:05 Riyadh time · last update 10 January(,| at)? 06:05$/);
-  assert.match(updateLine({ publishedAt: null, windowState: 'open', publishTime: '18:30' }, 'ar')[0], /الساعة 18:30 بتوقيت الرياض/);
 });
 
-test('personal standing: only for a player here; waiting, no result, or place and total', () => {
+test('personal standing: only for a player here; no result, or place and total', () => {
   const name = ['روبو سنيك', 'Robo Snake'];
   assert.equal(standingLine({ status: 'no_player' }, name), null);
   assert.equal(standingLine(null, name), null);
-  assert.match(standingLine({ status: 'not_published' }, name).text[1], /after the first daily update at 00:00/);
-  assert.match(standingLine({ status: 'not_published', publishTime: '07:15' }, name).text[1], /at 07:15 Riyadh time/);
-  assert.match(standingLine({ status: 'no_result' }, name).text[1], /Play a League round in Robo Snake/);
+  assert.match(standingLine({ status: 'no_result' }, name).text[1], /Play a round of Robo Snake/);
   const ok = standingLine({ status: 'ok', place: 14, totalPoints: 3250, playTimeMs: 412_345, levelsPlayed: 4, movement: 'up' }, name);
   assert.deepEqual([ok.place, ok.total, ok.seconds, ok.levels, ok.movement.sign], [14, 3250, '412.3', 4, '▲']);
 });

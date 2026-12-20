@@ -42,7 +42,7 @@ test("League reads through the app: 429 rate_limited with Retry-After past the l
     assert.equal((await fetch(`${base}/arcade/league/rounds`, { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" })).status, 503, "writes are not read-limited");
     assert.notEqual((await fetch(`${base}/health`)).status, 429, "other routes are not counted");
     ip = "203.0.113.150";
-    assert.deepEqual(await (await fetch(`${base}/arcade/league/availability`)).json(), { available: false }, "no League secrets: not available");
+    assert.deepEqual(await (await fetch(`${base}/arcade/league/availability`)).json(), { available: false, open: false, startsAt: null, endsAt: null }, "no League secrets: not available");
     ip = "203.0.113.200";
     assert.equal((await fetch(`${base}/arcade/league/board?game=robo-snake&level=trainee`)).status, 503, "another network still reads");
   } finally { await new Promise((resolve) => server.close(resolve)); }

@@ -193,6 +193,13 @@ test("League mode: the Arcade's League client plays six games × five levels ove
       return { last, opening, client };
     }
 
+    const starRules = Object.fromEntries(await Promise.all(["pairs", "facelab", "circuit", "recall"].map(async (name) => [name, await import(`../frontend/src/arcade/games/${name}/rules.js`)])));
+    const STARS = {
+      "robo-pairs": (levelId, view) => starRules.pairs.starsForTurns(levelId, view.turns),
+      "face-lab": (levelId, view) => starRules.facelab.starsForChecks(levelId, view.checks.length),
+      "circuit-rush": (levelId, view) => starRules.circuit.starsForScore(starRules.circuit.scoreRound(levelId, { moves: view.moves, par: view.board.par, timeMs: 60_000 }).score),
+      "robo-recall": (_levelId, view) => { const scored = starRules.recall.scoreChallenge(view); assert.ok(Number.isFinite(scored.score)); return scored.completed ? starRules.recall.starsFor(scored) : 1; },
+    };
     await t.test("six games × five levels: opened, played and scored through the League client", async () => {
       const results = [];
       for (const gameId of GAMES) {
@@ -204,6 +211,8 @@ test("League mode: the Arcade's League client plays six games × five levels ove
           assert.equal(last.league.status, "completed", `${gameId} ${levelId}: ${last.league.reason}`);
           assert.ok(Number.isInteger(last.league.points) && last.league.points >= 0 && last.league.points <= 1000);
           results.push(`${gameId}/${levelId}=${last.league.points}`);
+          // Stepped games: the server's last view is the state the screen earns stars from (streamed games keep their own).
+          if (STARS[gameId]) assert.ok([1, 2, 3].includes(STARS[gameId](levelId, last.view)), `${gameId} ${levelId}: stars`);
         }
       }
       t.diagnostic(`points: ${results.join(" ")}`);

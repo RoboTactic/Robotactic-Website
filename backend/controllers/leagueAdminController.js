@@ -9,6 +9,11 @@ function createLeagueAdminController(pool) {
     setHidden: async (request, response) => response.json({ data: await service.setHidden(pool, request.admin, request.params.id, request.body) }),
     rename: async (request, response) => response.json({ data: await service.rename(pool, request.admin, request.params.id, request.body) }),
     exclude: async (request, response) => response.json({ data: await service.exclude(pool, request.admin, request.params.id, request.body) }),
+    // Resets (migration 030): Super Admin only (scope "league-reset", checked by the router).
+    resetPlayer: async (request, response) => response.json({ data: await service.resetPlayer(pool, request.admin, request.params.id, request.body) }),
+    reset: async (request, response) => response.json({ data: await service.reset(pool, request.admin, request.body) }),
+    undoReset: async (request, response) => response.json({ data: await service.undoReset(pool, request.admin, request.params.id, request.body) }),
+    resets: async (_request, response) => response.json({ data: await service.resets(pool) }),
     audit: async (_request, response) => response.json({ data: await service.audit(pool) }),
     // The competition schedule: Super Admin only (scope "league-schedule", checked by the router).
     schedule: async (_request, response) => response.json({ data: await schedule.get(pool) }),

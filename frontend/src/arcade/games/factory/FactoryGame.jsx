@@ -322,10 +322,11 @@ export default function FactoryGame({ levelId, onRestart, league = null }) {
   // The end of the shift: save a passed shift once, then show the results. Stars, score and the
   // personal best are the same with One robot at a time on or off; the results only note it (D4).
   useEffect(() => {
-    if (!finished || recorded.current || league) return undefined; // League: the server's result, shown by the League screen
+    if (!finished || recorded.current) return undefined;
     recorded.current = true;
     const result = shiftResult(state, { slowBelt: slowBeltUsed.current });
     const summary = result.stars > 0 ? actions.recordLevelResult(GAME_ID, levelId, { stars: result.stars, bests: { score: Math.max(1, state.score) } }) : null;
+    if (league) return undefined; // the stars count either way; the League screen shows the server's result
     setOutcome({ result, summary });
     const delay = window.setTimeout(() => setResultsOpen(true), reduceMotion ? 250 : 900);
     return () => window.clearTimeout(delay);

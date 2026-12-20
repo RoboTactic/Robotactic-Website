@@ -147,12 +147,13 @@ export default function SnakeGame({ levelId, seed, onRestart, onNew, league = nu
 
   // The end: save a completed round once (a crash saves nothing), then show the result.
   useEffect(() => {
-    if (!finished || recorded.current || league) return undefined; // League: the server's result, shown by the League screen
+    if (!finished || recorded.current) return undefined;
     recorded.current = true;
     const timeMs = Math.min(MAX_BEST_VALUE, Math.max(1, Math.round(clock.read())));
     const scored = scoreRun(state);
     const stars = starsFor(scored);
     const summary = scored.completed ? actions.recordLevelResult(GAME_ID, levelId, { stars, bests: { score: scored.score, timeMs } }) : null;
+    if (league) return undefined; // the stars count either way; the League screen shows the server's result
     setOutcome({ result: { ...scored, stars, timeMs }, summary });
     const timer = window.setTimeout(() => setResultsOpen(true), reduceMotion ? 600 : 1200);
     return () => window.clearTimeout(timer);

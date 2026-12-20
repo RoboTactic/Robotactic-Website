@@ -1,4 +1,4 @@
-import { Suspense, lazy, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import ArcadeIcon from '../ArcadeIcon/ArcadeIcon';
 import ArcadeControls from '../ArcadeBar/ArcadeControls';
@@ -6,7 +6,9 @@ import Mascot from '../Mascot/Mascot';
 import Stars from '../Stars/Stars';
 import { ARCADE_GAMES, ARCADE_LEVELS } from '../../data/games';
 import { useFeatureVisibility } from '../../../services/api/FeatureVisibility';
-import { LEAGUE_BUILD_ENABLED } from '../../league/leagueFeature';
+import LeagueHud from '../../league/LeagueHud';
+import LeagueTrophy from '../../league/LeagueTrophy';
+import { useLeagueAvailable } from '../../league/useLeagueAvailable';
 import { MAX_STARS_PER_LEVEL, MAX_TOTAL_STARS, getGameStars, getLevelStates, getTotalStars } from '../../domain/progress';
 import { useArcade, useReducedMotion } from '../../state/useArcade';
 import { useArcadeShell } from '../../hooks/useGameHooks';
@@ -17,10 +19,6 @@ import {
   pickComposition, signAnchor, stageSize, viewFor,
 } from './worldGeometry';
 import './ArcadeWorld.css';
-
-// Competition leaderboard PROTOTYPE (mock data, design review only): a tiny trophy on the map's central pond
-// that opens the leaderboard. Dev server only; production builds leave the module out (import.meta.env.DEV).
-const LeagueBeacon = import.meta.env.DEV ? lazy(() => import('../../prototypes/league/LeagueBeacon')) : null;
 
 /*
   The Arcade Hub as a small world of six places on one road: Robo Factory, Robo Pairs, Face Lab,
@@ -171,6 +169,7 @@ export default function ArcadeWorld() {
   const { t, language } = useLanguage();
   const { record } = useArcade();
   const reduceMotion = useReducedMotion();
+  const leagueShown = useLeagueAvailable() === true; // G.2 decision 4
   // Only games the website lists get a building and a link (Private Preview, revision 5). Stars and totals are
   // unchanged (D-F). Until the list loads, or if it cannot, no game is shown (D-D).
   const { isListed } = useFeatureVisibility();
@@ -292,6 +291,7 @@ export default function ArcadeWorld() {
     <section className="arc-world" aria-labelledby="arc-hub-title" data-kind={plan.kind} data-short={plan.short} data-fit={plan.steps.join('; ') || undefined} data-settled={plan.settled}>
       <span ref={probeRef} className="arc-world__probe" aria-hidden="true" />
       {headingMode !== 'sky' && <Heading mode={headingMode} total={total} tools={headingMode === 'page' ? <WorldTools placement="page" /> : null} />}
+      {leagueShown && plan.kind !== 'wide' && <LeagueHud placement="page" />}
       <div className="arc-world__frame" ref={frameRef}>
         <div className="arc-world__stage" ref={stageRef} data-kind={plan.kind} data-short={plan.short} data-entering={entering || undefined} style={{ inlineSize: `${Math.floor(plan.width)}px`, ...enterOrigin }}>
           <svg className="arc-world__art" viewBox={`0 ${view.y} ${composition.width} ${view.h}`} style={{ aspectRatio: `${composition.width} / ${view.h}` }} aria-hidden="true" focusable="false">
@@ -311,7 +311,7 @@ export default function ArcadeWorld() {
             <div className="arc-world__mascot" style={place(mascot)}>
               <Mascot greet={!reduceMotion} label={t('روبوت روبوتاكتيك، مرشدك في الألعاب', 'The RoboTactic robot, your Arcade guide')} />
             </div>
-            {LeagueBeacon && LEAGUE_BUILD_ENABLED && <Suspense fallback={null}><LeagueBeacon kind={plan.kind} composition={composition} view={view} /></Suspense>}
+            {leagueShown && <LeagueTrophy kind={plan.kind} composition={composition} view={view} />}
             <ul className="arc-world__list" aria-label={t('الألعاب', 'Games')}>
               {places.map(({ id, game, site }) => {
                 const anchor = signAnchor(id);
@@ -326,6 +326,7 @@ export default function ArcadeWorld() {
                 );
               })}
             </ul>
+            {leagueShown && plan.kind === 'wide' && <LeagueHud placement="ground" />}
           </div>
         </div>
       </div>

@@ -33,8 +33,8 @@ const PLAYER_PROBLEMS = {
   device_has_player: ['لهذا الجهاز لاعب بالفعل.', 'This device already has a player.'],
 };
 
-/* Create or restore. onReady(player) once this device holds a player (after the code was acknowledged). */
-export function LeaguePlayerEntry({ onReady }) {
+/* Create or restore. onReady(player) once this device holds a player (after the code was acknowledged). children: another way on, not shown beside the code. */
+export function LeaguePlayerEntry({ onReady, children }) {
   const { t } = useLanguage();
   const [mode, setMode] = useState('create'); // 'create' | 'restore'
   const [nickname, setNickname] = useState('');
@@ -74,7 +74,7 @@ export function LeaguePlayerEntry({ onReady }) {
           <span>{t('حفظت رمز اللاعب', 'I’ve saved my Player Code')}</span>
         </label>
         <ArcadeButton variant="primary" icon="next" iconClassName="arc-flip-rtl" disabled={!saved} onClick={() => onReady(created.player)}>
-          {t('متابعة إلى الدوري', 'Continue to the League')}
+          {t('ابدأ اللعب', 'Start playing')}
         </ArcadeButton>
       </section>
     );
@@ -83,10 +83,10 @@ export function LeaguePlayerEntry({ onReady }) {
   return (
     <section className="lg-player" aria-labelledby={`${id}-title`}>
       <h2 id={`${id}-title`} className="lg-player__title">
-        {mode === 'create' ? t('انضم إلى الدوري', 'Join the League') : t('استعد لاعبك', 'Bring back your player')}
+        {mode === 'create' ? t('اختر اسمك لتُحتسب نتائجك', 'Choose a nickname so your scores count') : t('استعد لاعبك', 'Bring back your player')}
       </h2>
       <p>{mode === 'create'
-        ? t('اختر اسمًا يظهر في المسابقة. لا نطلب بريدًا ولا بيانات شخصية.', 'Choose the nickname shown in the competition. No email or personal details needed.')
+        ? t('يظهر هذا الاسم في لوحة الصدارة. مرة واحدة فقط، ولا نطلب بريدًا ولا بيانات شخصية.', 'This name shows on the leaderboard. Just once, with no email or personal details.')
         : t('أدخل اسمك ورمز اللاعب الذي حفظته عند الانضمام.', 'Enter your nickname and the Player Code you saved when you joined.')}</p>
       <form className="lg-player__form" onSubmit={submit} noValidate>
         <label htmlFor={`${id}-nick`}>{t('الاسم', 'Nickname')}</label>
@@ -109,6 +109,7 @@ export function LeaguePlayerEntry({ onReady }) {
           </ArcadeButton>
         </div>
       </form>
+      {children}
     </section>
   );
 }

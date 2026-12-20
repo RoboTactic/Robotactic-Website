@@ -14,18 +14,32 @@ async function latestPublication(pool) {
     kind: row.kind ?? null, results: row.results, finalizedAt: row.finalized_at ?? null };
 }
 
-// One game and level of the latest copy: places up to 10 (ties at 10th included) and this device's own row.
+// One game and level, ranked now until the closing copy, then from it (migration 031): places up to 10 (ties at 10th included) and this device's own row.
 async function publishedBoard(pool, { game, level, deviceHash }) {
   const { rows } = await pool.query("SELECT * FROM arcade_round.league_published_board($1::text, $2::text, $3::text)", [game, level, deviceHash]);
   return rows.map((row) => ({ place: Number(row.place), nickname: row.nickname, hidden: row.hidden, deleted: row.deleted, points: row.points,
     playTimeMs: ms(row.play_time_ms), movement: row.movement, you: row.is_you === true }));
 }
 
-// This device's player's own overall standing in a game (latest copy); never another player's.
+// This device's player's own overall standing in a game (ranked now, as the boards); never another player's.
 async function standing(pool, { game, deviceHash }) {
   const { rows: [row] } = await pool.query("SELECT * FROM arcade_round.league_published_standing($1::text, $2::text)", [game, deviceHash]);
   if (row.status !== "ok") return { status: row.status };
   return { status: "ok", place: Number(row.place), totalPoints: row.total_points, playTimeMs: ms(row.play_time_ms), levelsPlayed: row.levels_played, movement: row.movement };
+}
+
+// This device's player's own card (migration 032), or null without a player.
+async function playerSummary(pool, { deviceHash, now }) {
+  const { rows: [row] } = await pool.query("SELECT * FROM arcade_round.league_player_summary($1::text, $2::timestamptz)", [deviceHash, new Date(now).toISOString()]);
+  if (!row) return null;
+  return { nickname: row.nickname, best: row.best_place === null ? null : { place: Number(row.best_place), game: row.best_game, level: row.best_level },
+    today: row.today, streak: row.streak, bestStreak: row.best_streak, perfectRounds: row.perfect_rounds };
+}
+
+// When the competition runs, and whether it does now (the website's countdown). Nulls until it is scheduled.
+async function competitionWindow(pool) {
+  const { rows: [row] } = await pool.query("SELECT starts_at, ends_at, COALESCE(now() >= starts_at AND now() < ends_at, false) AS open FROM arcade_round.league_admin_schedule()");
+  return { open: row.open, startsAt: row.starts_at, endsAt: row.ends_at };
 }
 
 // Takes today's copy if it is due and missing (the trigger: scheduled | catch_up; the stored source is decided by
@@ -83,9 +97,29 @@ const rename = (pool, { adminRef, playerId, nickname }) =>
 const exclude = (db, { adminRef, roundId, reason }) =>
   status(db, "SELECT * FROM arcade_round.league_admin_exclude($1::text, $2::uuid, $3::text)", [adminRef, roundId, reason]);
 
+// Resets (migration 030), with the client of the caller's transaction. Counts of what was taken out, for the audit row.
+async function resetPlayer(client, { adminRef, playerId }) {
+  const { rows: [row] } = await client.query("SELECT * FROM arcade_round.league_admin_reset_player($1::text, $2::uuid)", [adminRef, playerId]);
+  return { status: row.status, detail: { results: Number(row.results) } };
+}
+async function reset(client, { adminRef }) {
+  const { rows: [row] } = await client.query("SELECT * FROM arcade_round.league_admin_reset($1::text)", [adminRef]);
+  return { status: row.status, detail: { players: Number(row.players), results: Number(row.results), copies: Number(row.copies) } };
+}
+// → what came back, or the refusal (a reset that is not the newest one standing cannot be undone).
+async function undoReset(client, { adminRef, resetId }) {
+  const { rows: [row] } = await client.query("SELECT * FROM arcade_round.league_admin_undo_reset($1::text, $2::bigint)", [adminRef, resetId]);
+  return { status: row.status, detail: { players: Number(row.players), results: Number(row.results), renamed: Number(row.renamed) } };
+}
+async function resets(pool) {
+  const { rows } = await pool.query("SELECT * FROM arcade_round.league_admin_resets()");
+  return rows.map((row) => ({ resetId: Number(row.reset_id), kind: row.kind, nickname: row.nickname, adminRef: row.admin_ref, detail: row.detail,
+    at: row.created_at, undoneAt: row.undone_at, canUndo: row.can_undo }));
+}
+
 async function audit(pool, { limit }) {
   const { rows } = await pool.query("SELECT * FROM arcade_round.league_admin_audit_list($1::integer)", [limit]);
   return rows.map((row) => ({ at: row.at, adminRef: row.admin_ref, action: row.action, nickname: row.nickname, roundId: row.round_id, detail: row.detail }));
 }
 
-module.exports = { latestPublication, publishedBoard, standing, publish, finalPodium, finalizationStatus, finalize, players, results, setHidden, rename, exclude, audit };
+module.exports = { playerSummary, competitionWindow, latestPublication, publishedBoard, standing, publish, finalPodium, finalizationStatus, finalize, players, results, setHidden, rename, exclude, resetPlayer, reset, undoReset, resets, audit };

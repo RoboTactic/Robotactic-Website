@@ -8,6 +8,16 @@
 */
 export const LEAGUE_BUILD_ENABLED = import.meta.env?.VITE_ENABLE_LEAGUE === 'true';
 
+/*
+  What a game sheet opens as. While the competition is running, play counts by default: no one has to choose the League
+  first. A choice (the address's ?mode=, or the last one of this visit) wins. `available` is null while it is checked.
+*/
+export function arcadeMode(choice, { available, open }) {
+  if (available === false || choice === 'practice') return 'practice';
+  if (available === null || choice === 'league') return 'league'; // pending: the League side shows "Loading…"
+  return open ? 'league' : 'practice';
+}
+
 export function leagueVisible(buildEnabled, available) {
   return buildEnabled === true && available === true;
 }

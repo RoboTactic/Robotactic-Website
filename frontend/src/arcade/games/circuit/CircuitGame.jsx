@@ -109,12 +109,13 @@ export default function CircuitGame({ levelId, boardIndex, onRestart, onNewBoard
 
   // The win: save once, then open the results after the current has run to the core.
   useEffect(() => {
-    if (!finished || recorded.current || league) return undefined; // League: the server's result, shown by the League screen
+    if (!finished || recorded.current) return undefined;
     recorded.current = true;
     const timeMs = Math.min(MAX_BEST_VALUE, Math.max(1, Math.round(clock.read())));
     const scored = scoreRound(levelId, { moves: state.moves, par: state.board.par, timeMs });
     const stars = starsForScore(scored.score);
     const summary = actions.recordLevelResult(GAME_ID, levelId, { stars, bests: { score: scored.score, timeMs } });
+    if (league) return undefined; // the stars count either way; the League screen shows the server's result
     setOutcome({ result: { ...scored, stars, moves: state.moves, par: state.board.par, timeMs }, summary });
     const timer = window.setTimeout(() => setResultsOpen(true), reduceMotion ? 600 : 1300);
     return () => window.clearTimeout(timer);

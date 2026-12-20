@@ -159,6 +159,11 @@ function createApiRoutes({ pool, authTokenSecret, corsOrigins, isProduction, sto
   // Closing and official results (F-2a, C90): the review and the finalisation are Super Admin only, on the server.
   leagueAdminRouter.get("/finalization", authorize("league-finalize"), leagueAdmin.finalization);
   leagueAdminRouter.post("/finalize", authorize("league-finalize"), leagueAdmin.finalize);
+  // Resets (migration 030): taking out one player's results, or every player, result and daily copy, and undoing it. Super Admin only.
+  leagueAdminRouter.post("/players/:id/reset", authorize("league-reset"), leagueAdmin.resetPlayer);
+  leagueAdminRouter.post("/reset", authorize("league-reset"), leagueAdmin.reset);
+  leagueAdminRouter.get("/resets", authorize("league-reset"), leagueAdmin.resets);
+  leagueAdminRouter.post("/resets/:id/undo", authorize("league-reset"), leagueAdmin.undoReset);
   adminRouter.use("/league", leagueAdminRouter);
 
   for (const [resource, scope] of Object.entries(CONTENT_SCOPES)) {

@@ -174,12 +174,13 @@ export default function PairsGame({ levelId, onRestart, league = null }) {
 
   // The win: save once, then open the results after the last tiles have left the board.
   useEffect(() => {
-    if (!finished || recorded.current || league) return undefined; // League: the server's result, shown by the League screen
+    if (!finished || recorded.current) return undefined;
     recorded.current = true;
     const timeMs = Math.min(MAX_BEST_VALUE, Math.max(1, Math.round(clock.read())));
     const stars = starsForTurns(levelId, state.turns);
     const result = { stars, turns: state.turns, timeMs, accuracy: accuracy(state) };
     const summary = actions.recordLevelResult(GAME_ID, levelId, { stars, bests: { moves: state.turns, timeMs } });
+    if (league) return undefined; // the stars count either way; the League screen shows the server's result
     // D10b-1: the rank is computed from the saved best Classic stars (after this result), never stored.
     const totalStars = Math.min(MAX_RANK_STARS, getGameStars(actions.getSnapshot().record, GAME_ID));
     setOutcome({ result, summary, rank: rankForStars(totalStars), totalStars });

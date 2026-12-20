@@ -9,17 +9,19 @@ const { logServerError } = require("../middleware/errorHandler");
 /*
   Competitive League rounds (RELEASE-PLAN.md stage D), under /api/arcade/league. Every route needs the
   League player's device cookie (stage C); the database finds the player from it.
-    GET  /availability                        → 200 { available } (the League is configured on this server; no cookie needed)
+    GET  /availability                        → 200 { available, open, startsAt, endsAt } (configured on this server; the competition is running now; its dates, null until set; no cookie needed)
+    GET  /me                                  → 200 { player: null | { nickname, best: { place, game, level } | null, today: { <game>: { used, best } },
+                                                streak, bestStreak, perfectRounds } } this device's player's own card (migration 032)
     GET  /status                              → 200 { levels: [{ game, level, attemptsLeft, best, openRound }] }
     GET  /board?game=&level=                  → 200 { game, level, publishedAt, windowState, publishTime, rows: [{ place, nickname, hidden, deleted,
                                                 points, playTimeMs, movement, you }], you }
                                                 one game at one of the five levels (required: there is no all-levels board), from the
-                                                latest daily copy, taken at the schedule's publication time (publishTime, Riyadh; migrations
-                                                023, 025, 026): places up to 10, all ties at 10th
+                                                results as they are now (asOf), from the closing copy on from that copy (migration 031);
+                                                movement against the latest daily copy (publishedAt): places up to 10, all ties at 10th
                                                 included; public, nicknames only; `you` is this device's player's row even below
     GET  /standing?game=                      → 200 { game, publishedAt, publishTime, status: ok | no_player | not_published | no_result,
                                                 place, totalPoints, playTimeMs, levelsPlayed, movement }
-                                                this device's player's own overall place and game total in the same copy (OD-2);
+                                                this device's player's own overall place and game total, ranked the same way (OD-2);
                                                 never another player's
                                               Both also carry { results: live | closing_pending | provisional | final, publication:
                                                 { kind: daily | closing, publishedAt }, finalizedAt } (F-2a, migration 029). After
@@ -46,7 +48,12 @@ function createLeagueRoutes({ pool, corsOrigins, identitySecret, roundKeys, pool
   });
   // Whether the League is configured on this server (G.2 decision 4): the website shows League screens only when
   // its build flag is on AND this answers true, so a partial configuration is never exposed. No player data.
-  router.get("/availability", (_request, response) => { response.json({ available: Boolean(identitySecret && roundKeys) }); });
+  // `open`: the competition is running, so normal play counts. A database failure only means "not open".
+  router.get("/availability", async (_request, response) => {
+    const available = Boolean(identitySecret && roundKeys);
+    const closed = { open: false, startsAt: null, endsAt: null };
+    response.json({ available, ...(available ? await boards.competitionWindow(pool).catch(() => closed) : closed) });
+  });
   if (!identitySecret || !roundKeys) {
     router.use((_request, _response, next) => next(leagueError("unavailable")));
   } else {
@@ -58,11 +65,15 @@ function createLeagueRoutes({ pool, corsOrigins, identitySecret, roundKeys, pool
     const handle = (task) => async (request, response, next) => { try { await task(request, response); } catch (error) { next(error); } };
 
     router.get("/status", handle(async (request, response) => { response.json(await service.status(device(request))); }));
+    router.get("/me", handle(async (request, response) => {
+      const deviceHash = device(request);
+      response.json({ player: deviceHash ? await boards.playerSummary(pool, { deviceHash, now: now ? now() : Date.now() }) : null });
+    }));
     router.get("/board", handle(async (request, response) => {
       const { game, level } = request.query;
       if (!GAMES.includes(game) || !LEVELS.includes(level)) throw leagueError("bad_request");
       const [latest, rows] = await Promise.all([boards.latestPublication(pool), boards.publishedBoard(pool, { game, level, deviceHash: device(request) })]);
-      response.json({ game, level, publishedAt: latest.publishedAt, windowState: latest.windowState, publishTime: latest.publishTime,
+      response.json({ game, level, asOf: new Date(), publishedAt: latest.publishedAt, windowState: latest.windowState, publishTime: latest.publishTime,
         ...resultsOf(latest), rows: rows.filter((row) => row.place <= 10), you: rows.find((row) => row.you) ?? null });
     }));
     // The official results of one game (F-2a, migration 029; D45): its podium, places 1–3 with ties shared, frozen

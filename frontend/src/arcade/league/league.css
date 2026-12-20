@@ -230,3 +230,104 @@ html.rt-league-round .rf { block-size: calc(var(--rf-avail, 100dvh) - var(--lg-s
 /* The official podium of a game: places 1–3 (ties shared), the board's medal rows. */
 .lg-podium { margin-block-end: var(--space-16); border-color: var(--arc-border-brand); }
 .lg-podium .lg-board__cols, .lg-podium .lg-board__row { grid-template-columns: 2.5rem minmax(0, 1fr) auto; }
+
+/* Live: a dot beside the words, never the only sign of it. */
+.lg-live-dot { flex: none; display: inline-block; inline-size: 9px; block-size: 9px; border-radius: 50%; background: var(--arc-lime); box-shadow: 0 0 0 3px rgb(182 242 58 / .2); }
+.lg-board__update .lg-live-dot { margin-block-start: 6px; margin-inline: 3px; }
+.lg-mode__note { margin: 0 0 var(--space-4); color: var(--arc-text-2); font-size: 14px; }
+
+/* The leaderboard's cup on the World Map (LeagueTrophy.jsx). The map is a picture, so it is placed with physical
+   left and top, like the buildings, and never mirrors. Its nameplate is the buildings' sign. */
+.lg-cup {
+  position: absolute; display: grid; justify-items: center; min-inline-size: var(--arc-target); padding: 0; border: 0; background: none;
+  color: var(--arc-text); font: inherit; cursor: pointer; pointer-events: auto; translate: -50% -88%; -webkit-tap-highlight-color: transparent;
+}
+.lg-cup__art { display: block; inline-size: 100%; block-size: auto; overflow: visible; filter: drop-shadow(0 8px 10px rgb(0 0 0 / .45)); }
+.lg-cup__numbers { font-family: var(--font-latin); font-weight: 700; }
+.lg-cup__sign {
+  position: absolute; inset-block-start: calc(100% - 6px); left: 50%; translate: -50% 0; display: grid; justify-items: center;
+  padding: 6px 14px; border-radius: 18px; white-space: nowrap; font-size: .9375rem; font-weight: 700; line-height: 1.334;
+  background: var(--arc-world-sign); box-shadow: inset 0 0 0 1px rgb(242 201 76 / .55), var(--arc-world-sign-shadow);
+}
+.lg-cup:focus-visible { outline: none; }
+.lg-cup:focus-visible .lg-cup__sign { outline: 3px solid var(--color-border-focus); outline-offset: 3px; }
+/* Beside the screen's edge: the nameplate ends with the cup instead of passing it. */
+.lg-cup[data-kind='trail'] .lg-cup__sign { left: auto; right: -6px; translate: none; padding: 4px 10px; font-size: .8125rem; }
+@media (hover: hover) and (pointer: fine) { .lg-cup:hover .lg-cup__sign { background: var(--arc-world-sign-lit); } }
+@media (prefers-reduced-motion: no-preference) {
+  .arcade[data-motion='full'] .lg-cup__gold { animation: lg-cup-float 3.6s ease-in-out infinite; }
+  .arcade[data-motion='full'] .lg-live-dot { animation: lg-live 2s ease-in-out infinite; }
+}
+@keyframes lg-cup-float { 50% { transform: translateY(-4px); } }
+@keyframes lg-live { 50% { box-shadow: 0 0 0 6px rgb(182 242 58 / 0); } }
+
+/* The leaderboard opened over the map. */
+.lg-cup-dialog { inline-size: min(760px, 100% - 24px); border-color: rgb(242 201 76 / .45); }
+.lg-cup-dialog__head {
+  position: sticky; inset-block-start: 0; z-index: 1; margin: calc(var(--space-16) * -1) calc(var(--space-20) * -1) 0; padding: var(--space-12) var(--space-20);
+  background: var(--arc-surface-dialog); border-block-end: 1px solid var(--arc-border);
+}
+.lg-cup-dialog .lg-boards__games { margin-block-start: 0; }
+.lg-cup__name { display: inline-flex; align-items: center; gap: 7px; }
+.lg-cup__time { color: #F2C94C; font-size: .8125rem; }
+.lg-cup[data-kind='trail'] .lg-cup__time { font-size: .75rem; }
+
+/* The player's plate (LeagueHud.jsx): on the grass under the road on the wide map, above the map on portrait screens. */
+.lg-hud { display: flex; gap: 1px; overflow: hidden; border-radius: var(--arc-radius-tile); background: rgb(242 201 76 / .35); box-shadow: 0 0 0 1px rgb(242 201 76 / .45), var(--arc-world-sign-shadow); pointer-events: auto; }
+.lg-hud[data-placement='ground'] { position: absolute; right: 2.5%; bottom: 2.2%; max-inline-size: 70%; }
+.lg-hud[data-placement='page'] { flex-wrap: wrap; inline-size: min(1200px, 100% - 40px); margin: 0 auto var(--space-12); }
+.lg-hud__part {
+  flex: 1 1 auto; display: grid; align-content: center; gap: 2px; min-block-size: 56px; min-inline-size: 0; padding: 7px 16px; border: 0;
+  background: #0C1C29; color: var(--arc-text); font: inherit; font-size: .875rem; line-height: 1.4; text-align: start; text-decoration: none; cursor: pointer;
+}
+.lg-hud__name { display: flex; align-items: center; gap: 8px; font-weight: 700; }
+.lg-hud__badges { color: #F2C94C; font-size: .8125rem; }
+.lg-hud__line { display: flex; flex-wrap: wrap; align-items: center; gap: 0 12px; color: var(--arc-text-2); font-size: .8125rem; }
+.lg-hud__line bdi { color: var(--arc-text); font-weight: 700; }
+.lg-hud__part--today .lg-hud__name { color: var(--arc-text-accent); }
+.lg-hud__part--how { grid-auto-flow: column; justify-content: start; align-items: center; gap: 8px; font-weight: 600; }
+.lg-hud__part:focus-visible { outline: 3px solid var(--color-border-focus); outline-offset: -3px; }
+@media (hover: hover) and (pointer: fine) { .lg-hud__part:hover { background: #14293A; } }
+
+/* Phones: two rows; the scoring button is its icon (its name stays for screen readers), beside the player. */
+@media (max-width: 599.98px) {
+  .lg-hud[data-placement='page'] { display: grid; grid-template-columns: minmax(0, 1fr) 56px; }
+  .lg-hud__part { grid-row: 1; }
+  .lg-hud__part--today { grid-row: 2; grid-column: 1 / -1; }
+  .lg-hud__part--how { grid-column: 2; justify-content: center; padding-inline: 0; }
+  .lg-hud__part--how > span { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+}
+
+.lg-panel { inline-size: min(560px, 100% - 24px); }
+.lg-badges { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: var(--space-12); margin: 0; padding: 0; list-style: none; }
+.lg-badge { display: flex; align-items: center; gap: var(--space-12); font-size: 14px; }
+.lg-badge > span { display: grid; }
+.lg-badge__state { color: var(--arc-text-2); }
+.lg-badge__art { flex: none; inline-size: 44px; block-size: 52px; }
+.lg-badge__art text { fill: #3A2604; font-family: var(--font-latin); font-weight: 700; }
+.lg-badge__ribbon { fill: var(--arc-green); } .lg-badge__disc { fill: #F2C94C; } .lg-badge__ring { fill: none; stroke: #A8741A; stroke-width: 1.5; }
+.lg-badge__art[data-earned='false'] { opacity: .55; }
+.lg-badge__art[data-earned='false'] .lg-badge__ribbon { fill: #22384A; } .lg-badge__art[data-earned='false'] .lg-badge__disc { fill: #5B7183; }
+.lg-how { display: grid; gap: var(--space-12); color: var(--arc-text-2); font-size: 15px; line-height: 1.7; }
+.lg-how :is(ul, dl, p, h3) { margin: 0; }
+.lg-how ul { display: grid; gap: var(--space-4); padding-inline-start: var(--space-20); }
+.lg-how dl { display: grid; gap: var(--space-8); }
+.lg-how :is(dt, h3) { color: var(--arc-text); font-weight: 700; }
+.lg-how dd { margin: 0; }
+
+/* Moving up: the words say it; the confetti is only for full motion. */
+.lg-cheers:empty { display: none; }
+.lg-cheers { display: grid; gap: var(--space-8); }
+.lg-cheer { display: flex; align-items: center; justify-content: center; gap: var(--space-8); margin: 0; padding: var(--space-12); border-radius: var(--arc-radius-chip); background: rgb(182 242 58 / .12); color: var(--arc-text-accent); font-size: 18px; font-weight: 700; text-align: center; }
+.lg-cheer:is([data-kind='first'], .lg-cheer--badge) { background: rgb(242 201 76 / .14); color: #F2C94C; }
+.lg-cheer--badge { font-size: 15px; }
+.lg-confetti { display: none; }
+@media (prefers-reduced-motion: no-preference) {
+  .arcade[data-motion='full'] .lg-confetti { display: block; position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+}
+.lg-confetti i {
+  position: absolute; inset-block-start: -14px; left: calc(var(--i) * 4.2%); inline-size: 8px; block-size: 14px; border-radius: 2px;
+  background: var(--arc-lime); animation: lg-fall 1.9s ease-in calc(mod(var(--i) * 7, 11) * 70ms) both;
+}
+.lg-confetti i:nth-child(3n) { background: #F2C94C; } .lg-confetti i:nth-child(3n + 1) { background: #35D6E8; }
+@keyframes lg-fall { to { transform: translateY(560px) rotate(540deg); opacity: 0; } }

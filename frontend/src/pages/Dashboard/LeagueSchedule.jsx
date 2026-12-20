@@ -10,7 +10,7 @@ import './LeagueAdmin.css'; // the shared admin styles (la-*)
       start cannot change. Nothing before activation counts and nothing is back-filled.
     - Final day: the last day of the competition, included in full (C41, v1.29): the competition ends at 00:00 Riyadh
       on the following day. An end that has passed cannot change (C42).
-    - Daily leaderboard update: any time in 5-minute steps (C66, v1.29), default 00:00; the scheduler publishes from it.
+    - Daily leaderboard copy (the boards are live; movement compares with it): any time in 5-minute steps (C66, v1.29), default 00:00; the scheduler publishes from it.
   Every change asks for confirmation and is written to the admin audit log (old and new values, who and when).
 */
 const t = (pair, language) => pair[language === 'ar' ? 0 : 1];
@@ -84,7 +84,7 @@ export default function LeagueSchedule({ language, notify }) {
         <div>
           <span className="dash-overline" lang="en">SCHEDULE</span>
           <h1 tabIndex="-1">{t(['جدول المسابقة', 'Competition schedule'], language)}</h1>
-          <p>{t(['بداية الدوري ونهايته ووقت تحديث لوحات الصدارة اليومي. كل تغيير يحتاج تأكيدًا ويُسجَّل.', 'The League’s start and end and the daily leaderboard update time. Every change is confirmed and logged.'], language)}</p>
+          <p>{t(['بداية الدوري ونهايته ووقت النسخة اليومية للوحات الصدارة. كل تغيير يحتاج تأكيدًا ويُسجَّل.', 'The League’s start and end and the time of the daily leaderboard copy. Every change is confirmed and logged.'], language)}</p>
         </div>
       </header>
       {state.error && <p className="la-error" role="alert">{messageForError(state.error, language)}</p>}
@@ -106,9 +106,9 @@ export default function LeagueSchedule({ language, notify }) {
             <p id="ls-final-help" className="la-muted">{t(['يُحتسب اليوم الأخير كاملًا: تنتهي المسابقة الساعة 00:00 من اليوم التالي (C41).', 'The final day counts in full: the competition ends at 00:00 the next day (C41).'], language)}</p>
           </fieldset>
           <label className="la-field ls-group">
-            <span>{t(['وقت تحديث لوحات الصدارة اليومي', 'Daily leaderboard update time'], language)}</span>
+            <span>{t(['وقت النسخة اليومية للوحات الصدارة', 'Daily leaderboard copy time'], language)}</span>
             <input type="time" step="300" required value={form.publishTime} onChange={set('publishTime')} aria-describedby="ls-publish-help" />
-            <span id="ls-publish-help" className="la-muted">{t(['بخطوات من 5 دقائق (الافتراضي 00:00). يُنشر تحديث اليوم مرة واحدة عند هذا الوقت أو بعده بقليل؛ لا تُضاف أيام فائتة.', 'In 5-minute steps (default 00:00). Each day’s update is published once, at or shortly after this time; missed days are not added.'], language)}</span>
+            <span id="ls-publish-help" className="la-muted">{t(['اللوحات مباشرة دائمًا. تُحفظ نسخة واحدة يوميًا عند هذا الوقت، وتقارن بها أسهم الصعود والنزول. بخطوات من 5 دقائق (الافتراضي 00:00).', 'The boards are always live. One copy is saved each day at this time, and the up and down arrows compare with it. In 5-minute steps (default 00:00).'], language)}</span>
           </label>
           {confirming && (
             <p className="la-error" role="alert">{t(['تأكيد: سيُطبَّق هذا الجدول فورًا على الدوري. اضغط «حفظ» مرة أخرى للمتابعة.', 'Confirm: this schedule applies to the League at once. Press Save again to continue.'], language)}</p>
