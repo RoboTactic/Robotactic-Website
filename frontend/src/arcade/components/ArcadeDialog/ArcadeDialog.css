@@ -2,6 +2,7 @@
 .arc-dialog {
   inline-size: min(520px, 100% - 32px); max-inline-size: none; max-block-size: calc(100dvh - 32px);
   margin: auto; padding: 0; overflow: auto;
+  pointer-events: auto; /* a dialog opened inside the map's click-through layer would inherit none */
   border: 1px solid var(--arc-border-strong); border-radius: var(--arc-radius-card);
   background: var(--arc-key-light), var(--arc-surface-dialog); color: var(--arc-text);
   box-shadow: var(--arc-rim), 0 30px 60px -20px rgb(0 0 0 / .8);

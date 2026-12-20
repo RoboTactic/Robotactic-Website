@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { celebrationFor, challengeDone, challengeGame, countdownText, earnedBadges, newBadges, roundsLeft } from './playerCard.js';
 
 test('the daily challenge: one listed game a day, changing at midnight in Riyadh', () => {
@@ -40,4 +41,9 @@ test('the countdown: to the start, then to the end, then nothing', () => {
   assert.equal(at('2027-01-10T00:00:00Z', 'ar'), 'تنتهي بعد 10 أيام');
   assert.equal(at('2027-01-20T00:00:00Z'), null);
   assert.equal(countdownText({ startsAt: null, endsAt: null }, Date.now(), 'ar'), null);
+});
+
+test('a dialog takes clicks wherever it is opened (the cup opens inside the click-through map layer)', () => {
+  const css = readFileSync(new URL('../components/ArcadeDialog/ArcadeDialog.css', import.meta.url), 'utf8');
+  assert.match(css.match(/^\.arc-dialog \{[^}]*\}/m)[0], /pointer-events: auto/);
 });
