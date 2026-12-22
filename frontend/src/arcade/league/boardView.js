@@ -1,19 +1,14 @@
-import { ARCADE_LEVELS } from '../data/games.js';
-
 /*
   The leaderboard page's wording and choices (Stage F-1; owner decisions OD-1, OD-2, RD-5, TQ-1 to TQ-3). Pure:
   no React, so the rules are tested on their own (boardView.test.js).
-    - One leaderboard per game: the five levels only, Trainee first. There is no all-levels board.
+    - One leaderboard per game, ranked by the game total: each player's best result at each of the five levels, added
+      up (up to 5000). There are no level boards on the website (owner request of 2026-12-22, migration 033).
     - Boards are live until the closing copy (migration 031): the line says when this view was read (asOf), and
       movement compares with the latest daily copy. From the closing copy on, they show that copy.
     - Play time in seconds with one decimal, cut to the tenth the ranking compares (C75, C78).
 */
-export const BOARD_LEVELS = ARCADE_LEVELS;
-
-// The level in the address, or Trainee: an unknown value (an old "all" link included) is never a board.
-export function pickLevel(value) {
-  return BOARD_LEVELS.some((level) => level.id === value) ? value : BOARD_LEVELS[0].id;
-}
+export const GAME_TOTAL_MAX = 5000;
+export const LEVEL_COUNT = 5;
 
 export function formatPlaySeconds(ms) {
   const tenths = Math.floor(Math.max(0, Number(ms) || 0) / 100);
@@ -53,13 +48,12 @@ const formatClock = (iso) => new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/
 // The line under the board's title: live and when it was read, or which copy it is.
 export function updateLine(board, language) {
   if (!board) return null;
-  // F-2a: after the end, the level boards show the closing copy (provisional, then kept after finalisation; the
-  // official results are each game's podium). Its time is the closing copy's real time.
-  if ((board.results === 'provisional' || board.results === 'final') && board.publishedAt) {
+  // F-2a: after the end the board shows the closing copy (provisional), with its real time; once final it is the
+  // official copy itself (the notice above the board says when it became official).
+  if (board.results === 'final') return ['المراكز الرسمية النهائية بمجموع اللعبة.', 'The official final places by game total.'];
+  if (board.results === 'provisional' && board.publishedAt) {
     const closing = formatPublished(board.publishedAt, language);
-    return board.results === 'final'
-      ? [`لوحات المستويات من نسخة الإغلاق (${closing}). النتائج الرسمية هي منصة اللعبة أعلاه.`, `Level boards from the closing copy (${closing}). The official results are the game’s podium above.`]
-      : [`نسخة الإغلاق · ${closing} · تشمل نتائج اليوم الأخير`, `Closing copy · ${closing} · includes the final day’s results`];
+    return [`نسخة الإغلاق · ${closing} · تشمل نتائج اليوم الأخير`, `Closing copy · ${closing} · includes the final day’s results`];
   }
   if (board.windowState === 'ended') return ['انتهت المسابقة · النتائج النهائية بعد التحقق', 'The competition has ended · final results after verification'];
   if (board.windowState !== 'open') return ['لا توجد مسابقة مفتوحة الآن.', 'No competition is open right now.'];

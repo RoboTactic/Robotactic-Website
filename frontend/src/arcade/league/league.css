@@ -125,74 +125,266 @@ html.rt-league-round .rf { block-size: calc(var(--rf-avail, 100dvh) - var(--lg-s
 }
 
 /* Leaderboards (stage F) */
-.lg-boards { padding-block: var(--space-16) var(--space-40); }
+.lg-boards { padding-block: var(--space-12) var(--space-32); }
 .lg-boards__head { display: flex; align-items: center; gap: var(--space-12); }
-.lg-boards__title { margin: 0; font-size: 24px; line-height: 34px; }
+.lg-boards__title { margin: 0; font-size: 24px; line-height: 32px; }
+.lg-boards__view { --lg-ease: cubic-bezier(.23, 1, .32, 1); }
+/* The games: compact tiles (three a row on a phone, six on a tablet), one line each on a desktop. */
 .lg-boards__games {
-  display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-8); margin-block: var(--space-16) var(--space-8);
+  display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-8); margin-block: var(--space-12);
 }
 @media (min-width: 720px) { .lg-boards__games { grid-template-columns: repeat(6, minmax(0, 1fr)); } }
 .lg-boards__game {
-  display: grid; justify-items: center; gap: var(--space-4); min-block-size: 44px; padding: var(--space-8);
-  font: inherit; font-size: 13px; line-height: 18px; color: var(--arc-text-2); text-align: center; cursor: pointer;
-  background: var(--arc-surface-inset); border: 1px solid var(--arc-border); border-radius: var(--arc-radius-chip);
+  position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-block-size: 68px;
+  padding: 6px var(--space-8) var(--space-8); font: inherit; font-size: 13px; font-weight: 600; line-height: 18px; color: var(--arc-text-2);
+  text-align: center; cursor: pointer; background: var(--arc-surface-inset); border: 1px solid var(--arc-border); border-radius: var(--arc-radius-chip);
+  transition: color .18s var(--lg-ease), border-color .18s var(--lg-ease), background-color .18s var(--lg-ease), box-shadow .18s var(--lg-ease), transform .16s var(--lg-ease);
 }
-.lg-boards__game img { inline-size: 44px; block-size: 44px; object-fit: contain; }
-.lg-boards__game[aria-pressed='true'] { color: var(--arc-text); background: var(--arc-surface-chip); box-shadow: inset 0 0 0 2px var(--arc-border-brand); }
-.lg-boards__levels { display: flex; flex-wrap: wrap; gap: var(--space-8); margin-block-end: var(--space-16); }
-.lg-boards__level {
-  min-block-size: 44px; padding-inline: var(--space-16); font: inherit; font-weight: 600; color: var(--arc-text-2); cursor: pointer;
-  background: var(--arc-surface-inset); border: 1px solid var(--arc-border); border-radius: var(--arc-radius-pill);
+.lg-boards__game img { flex: none; inline-size: 36px; block-size: 36px; object-fit: contain; transition: transform .2s var(--lg-ease); }
+@media (min-width: 1024px) {
+  .lg-boards__game { flex-direction: row; gap: var(--space-8); min-block-size: 52px; padding: 6px var(--space-12); font-size: 14px; line-height: 20px; }
+  .lg-boards__game img { inline-size: 34px; block-size: 34px; }
 }
-.lg-boards__level[aria-pressed='true'] { color: var(--arc-text); background: var(--arc-surface-chip); box-shadow: inset 0 0 0 1px var(--arc-border-brand); }
-:is(.lg-boards__game, .lg-boards__level):focus-visible { outline: 2px solid var(--arc-lime); outline-offset: 2px; }
+@media (hover: hover) {
+  .lg-boards__game:hover { color: var(--arc-text); border-color: var(--arc-border-strong); }
+  .lg-boards__game:hover img { transform: translateY(-2px); }
+}
+.lg-boards__game:active { transform: scale(.97); }
+/* The chosen game: a green frame and tint, and a lime bar under it, so it is never the frame's colour alone. */
+.lg-boards__game[aria-pressed='true'] {
+  color: var(--arc-text); border-color: var(--arc-green); box-shadow: inset 0 0 0 1px var(--arc-green);
+  background: linear-gradient(rgb(22 166 106 / .16), rgb(22 166 106 / .16)), var(--arc-surface-inset);
+}
+.lg-boards__game[aria-pressed='true']::after {
+  content: ''; position: absolute; inset-block-end: 3px; inset-inline: 36%; block-size: 3px; border-radius: 3px; background: var(--arc-lime);
+}
+.lg-boards__game[aria-pressed='true'] img { transform: scale(1.08); }
+.lg-boards__game:focus-visible { outline: 2px solid var(--arc-lime); outline-offset: 2px; }
 
 .lg-board {
-  display: grid; gap: var(--space-8); padding: var(--space-16);
+  --lg-pad: var(--space-16);
+  display: grid; gap: var(--space-8); padding: var(--lg-pad); overflow: hidden;
   background: var(--arc-surface-card); border: 1px solid var(--arc-border); border-radius: var(--arc-radius-card);
-}
-.lg-board__title { margin: 0; font-size: 18px; line-height: 28px; }
-.lg-board__note { margin: 0; color: var(--arc-text-2); font-size: 14px; }
-.lg-board__empty { margin: 0; padding-block: var(--space-16); color: var(--arc-text-2); }
-.lg-board__cols, .lg-board__row {
-  display: grid; grid-template-columns: 2.5rem minmax(0, 1fr) auto 4.5rem; align-items: center; gap: var(--space-8);
-}
-.lg-board__cols { padding-inline: var(--space-12); color: var(--arc-text-3); font-size: 13px; }
-.lg-board__cols span:nth-child(n+3), .lg-board__points, .lg-board__time { text-align: end; }
-.lg-board__list { display: grid; gap: var(--space-4); margin: 0; padding: 0; list-style: none; }
-.lg-board__row {
-  min-block-size: 48px; padding: var(--space-8) var(--space-12);
-  background: var(--arc-surface-inset); border: 1px solid var(--arc-border); border-radius: var(--arc-radius-chip);
-}
-.lg-board__place {
-  display: grid; place-items: center; inline-size: 32px; block-size: 32px; border-radius: 50%;
-  font-weight: 700; color: var(--arc-text); background: var(--arc-surface-chip);
-}
-/* The prototype's medal metals (prototypes/league/league.css), the same values. */
-.lg-board {
+  /* The prototype's medal metals (prototypes/league/league.css), the same values. */
   --league-gold: linear-gradient(180deg, #FFE48F 0%, #E9B43C 100%);
+  --league-gold-edge: #F2C94C;
   --league-silver: linear-gradient(180deg, #F1F5F8 0%, #AEBBC6 100%);
+  --league-silver-edge: #C9D3DB;
   --league-bronze: linear-gradient(180deg, #F6C095 0%, #C67C47 100%);
-  --league-on-metal: var(--arc-navy);
+  --league-bronze-edge: #DA9663;
 }
-.lg-board__row[data-tone] .lg-board__place { color: var(--league-on-metal); }
-.lg-board__row[data-tone='gold'] .lg-board__place { background: var(--league-gold); }
-.lg-board__row[data-tone='silver'] .lg-board__place { background: var(--league-silver); }
-.lg-board__row[data-tone='bronze'] .lg-board__place { background: var(--league-bronze); }
-.lg-board__row[data-you='true'] { border-color: var(--arc-lime); box-shadow: inset 0 0 0 1px var(--arc-lime); }
+@media (min-width: 720px) { .lg-board { --lg-pad: var(--space-20); } }
+.lg-board__head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-8) var(--space-12); }
+.lg-board__icon { flex: none; inline-size: 48px; block-size: 48px; object-fit: contain; }
+.lg-board__heading { flex: 1 1 8rem; display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-4) var(--space-12); min-inline-size: 0; }
+.lg-board__title { margin: 0; font-size: 20px; line-height: 28px; }
+.lg-board__kind {
+  margin: 0; padding: 1px var(--space-12); color: var(--arc-text-accent); font-size: 12px; font-weight: 700; line-height: 20px;
+  border: 1px solid var(--arc-border-brand); border-radius: var(--arc-radius-pill);
+}
+.lg-board__update {
+  display: inline-flex; align-items: center; gap: var(--space-8); margin: 0; padding: var(--space-4) var(--space-12);
+  color: var(--arc-text); font-size: 13px; line-height: 20px; background: var(--arc-surface-inset); border: 1px solid var(--arc-border); border-radius: var(--arc-radius-pill);
+}
+.lg-board__update[data-live='true'] { border-color: var(--arc-border-brand); }
+@media (max-width: 399.98px) { .lg-board__update { gap: 6px; padding-inline: 10px; font-size: 12px; } }
+.lg-board__update svg { flex: none; color: var(--arc-text-accent); }
+.lg-board__note { margin: 0; color: var(--arc-text-2); font-size: 13px; line-height: 1.6; }
+.lg-board__empty { margin: 0; color: var(--arc-text); font-size: 14px; font-weight: 600; }
+
+/*
+  The board as a road in the Arcade world (roadBoard.js). The scene's colours are the World Map's own: its green
+  ground, its dark road with the yellow dashes, white signs. The markers and signs are a list in the server's order.
+  The scene fills the card to its edges; the card's own corners round it.
+*/
+.lg-road {
+  --road-ground: #1E5A3C; --road-ground-lit: #2A7049; --road-ground-deep: #174730;
+  --road-ink: #0E2A1F; --road-tar: #25363B; --road-dash: #E8F23A; --road-sign: #FFFFFF; --road-sign-2: #12603F; --road-sign-3: #3D5248;
+  --sign-radius: 12px; --sign-shadow: 0 3px 0 var(--road-ink);
+  position: relative; container-type: inline-size; margin: var(--space-4) calc(var(--lg-pad, 0px) * -1) calc(var(--lg-pad, 0px) * -1);
+}
+.lg-road__scene {
+  position: relative; overflow: hidden; border-block-start: 1px solid rgb(255 255 255 / .08);
+  background:
+    radial-gradient(rgb(255 255 255 / .035) 1.5px, transparent 2px) 0 0 / 26px 26px,
+    radial-gradient(60% 50% at 22% 28%, var(--road-ground-lit) 0, transparent 70%),
+    radial-gradient(55% 50% at 78% 82%, var(--road-ground-deep) 0, transparent 72%), var(--road-ground);
+  box-shadow: inset 0 -48px 64px -48px rgb(0 0 0 / .4);
+}
+.lg-road__stage { position: relative; }
+.lg-road__way { position: absolute; display: block; overflow: visible; }
+.lg-road__way path { fill: none; stroke-linecap: round; stroke-linejoin: round; }
+.lg-road__shade { stroke: rgb(0 0 0 / .26); }
+.lg-road__edge { stroke: var(--road-ink); }
+.lg-road__tar { stroke: var(--road-tar); }
+.lg-road__dash { stroke: var(--road-dash); stroke-linecap: butt; }
+.lg-road__prop, .lg-road__building, .lg-road__light { position: absolute; pointer-events: none; user-select: none; }
+.lg-road__prop, .lg-road__building { block-size: auto; }
+/* One soft light on the ground around the building: the destination, not a glow on everything. */
+.lg-road__light { aspect-ratio: 1; border-radius: 50%; background: radial-gradient(closest-side, rgb(182 242 58 / .17), rgb(182 242 58 / 0)); }
+.lg-road__building { filter: drop-shadow(0 10px 8px rgb(0 0 0 / .3)); }
+.lg-road__list { margin: 0; padding: 0; list-style: none; }
+
+/* A place: the marker (a small robot head with the place on its screen) and its sign. */
+.lg-road__bot { --bot: 44px; --bot-light: var(--arc-lime); position: absolute; z-index: 1; transition: left .6s var(--lg-ease), top .6s var(--lg-ease), inset-inline-start .6s var(--lg-ease); }
+.lg-road__bot[data-tone] { --bot: 50px; }
+.lg-road__bot[data-tone='gold'] { --bot-light: var(--league-gold-edge); --bot-metal: var(--league-gold); }
+.lg-road__bot[data-tone='silver'] { --bot-light: var(--league-silver-edge); --bot-metal: var(--league-silver); }
+.lg-road__bot[data-tone='bronze'] { --bot-light: var(--league-bronze-edge); --bot-metal: var(--league-bronze); }
+.lg-road__bot:hover, .lg-road__bot:focus-within, .lg-road__bot:has([data-open='true']) { z-index: 3; }
+.lg-road__bot[data-you='true'] { z-index: 2; }
+.lg-road__face {
+  position: absolute; inset-block-start: calc(var(--bot) * -.43); inset-inline-start: calc(var(--bot) * -.5);
+  display: grid; place-items: center; inline-size: var(--bot); block-size: calc(var(--bot) * .86);
+  border: 3px solid var(--road-ink); border-radius: 42% 42% 38% 38%; background: var(--bot-metal, #EEF2F1);
+  box-shadow: 0 4px 0 rgb(0 0 0 / .28);
+}
+.lg-road__face::before { content: ''; position: absolute; inset-block-end: 100%; inset-inline-start: calc(50% - 1.5px); inline-size: 3px; block-size: calc(var(--bot) * .2); background: var(--road-ink); }
+.lg-road__face::after { content: ''; position: absolute; inset-block-end: calc(100% + var(--bot) * .16); inset-inline-start: calc(50% - 6px); inline-size: 12px; block-size: 12px; border-radius: 50%; background: var(--bot-light); border: 2px solid var(--road-ink); }
+.lg-road__face bdi {
+  display: grid; place-items: center; inline-size: 76%; block-size: 62%; border-radius: 40%;
+  font-family: var(--font-latin); font-size: calc(var(--bot) * .36); font-weight: 700; line-height: 1; font-variant-numeric: tabular-nums;
+  color: var(--bot-light); background: #0B1512;
+}
+.lg-road__bot[data-you='true'] .lg-road__face { background: var(--arc-lime); }
+/* The sign: one shape, border and shadow for every place. Names and numbers in the Latin face (the Arabic one has no plain digits or Latin letters); Arabic names fall through to the Arabic face. */
+.lg-road__sign {
+  position: absolute; display: grid; gap: 1px; padding: 6px 10px 7px; color: var(--road-ink); background: var(--road-sign);
+  border: 2px solid var(--road-ink); border-radius: var(--sign-radius); box-shadow: var(--sign-shadow); line-height: 1.35;
+  font-family: 'IBM Plex Sans', var(--font-arabic-base); transition: translate .2s var(--lg-ease);
+}
+/* Gold, silver and bronze: a band along the sign's top, with the marker's own metal. */
+.lg-road__bot[data-tone] .lg-road__sign { padding-block-start: 10px; background: linear-gradient(var(--bot-light) 0 5px, var(--road-sign) 5px); }
+.lg-road__bot[data-you='true'] .lg-road__sign { background: var(--arc-lime); }
+.lg-road__bot[data-tone][data-you='true'] .lg-road__sign { background: linear-gradient(var(--bot-light) 0 5px, var(--arc-lime) 5px); }
+.lg-road__sign .lg-board__name { gap: 6px; font-size: 13px; font-weight: 700; line-height: 20px; color: var(--road-ink); }
+.lg-road__sign .lg-board__name em { color: var(--road-sign-3); }
+.lg-road__sign .lg-board__you { padding: 0 var(--space-8); font-size: 11px; line-height: 18px; color: var(--arc-lime); background: var(--road-ink); }
+.lg-road__sign .lg-board__move { font-size: 10px; color: var(--road-sign-3); }
+.lg-road__sign .lg-board__move[data-move='up'] { color: var(--road-sign-2); }
+.lg-road__bot[data-you='true'] .lg-board__move { color: var(--road-ink); }
+.lg-road__points { font-size: 15px; font-weight: 700; line-height: 20px; color: var(--road-sign-2); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.lg-road__bot[data-you='true'] .lg-road__points { color: var(--road-ink); }
+.lg-road__points small { font-size: 11px; font-weight: 600; }
+.lg-road__meta { display: flex; flex-wrap: wrap; column-gap: var(--space-8); font-size: 11.5px; font-weight: 600; line-height: 18px; color: var(--road-sign-3); font-variant-numeric: tabular-nums; }
+.lg-road__bot[data-you='true'] .lg-road__meta { color: var(--road-ink); }
+/* The player's own place below the list: set apart from the last listed place. */
+.lg-road__bot[data-below='true'] .lg-road__sign { border-style: dashed; }
+
+/* The mascot stands on the ground beside the road; its bubble is a sign like the others, with a tail towards it. */
+.lg-road__guide { display: flex; align-items: flex-end; gap: var(--space-12); }
+.lg-road__mascot { flex: none; inline-size: 84px; }
+.lg-road__say {
+  position: relative; margin: 0 0 var(--space-16); padding: var(--space-8) var(--space-12); max-inline-size: 22rem;
+  font-size: 13.5px; font-weight: 600; line-height: 1.55; color: var(--road-ink); background: var(--road-sign);
+  border: 2px solid var(--road-ink); border-radius: var(--sign-radius); box-shadow: var(--sign-shadow);
+}
+.lg-road__say::after {
+  content: ''; position: absolute; inset-block-end: 12px; inset-inline-start: -7px; inline-size: 11px; block-size: 11px; rotate: 45deg;
+  background: var(--road-sign); border: 2px solid var(--road-ink); border-block-start-color: transparent; border-inline-end-color: transparent;
+}
+.lg-road__say:dir(rtl)::after { border-block-start-color: var(--road-ink); border-block-end-color: transparent; }
+
+/* Wide (a desktop): the winding road, a picture (physical left and top, like the World Map; it never mirrors). */
+.lg-road[data-layout='wide'] .lg-road__stage { aspect-ratio: 1280 / 760; direction: ltr; }
+.lg-road[data-layout='wide'] .lg-road__way { inset: 0; inline-size: 100%; block-size: 100%; }
+.lg-road[data-layout='wide'] .lg-road__shade { stroke-width: 70; translate: 0 8px; }
+.lg-road[data-layout='wide'] .lg-road__edge { stroke-width: 68; }
+.lg-road[data-layout='wide'] .lg-road__tar { stroke-width: 58; }
+.lg-road[data-layout='wide'] .lg-road__dash { stroke-width: 5; stroke-dasharray: 24 20; }
+.lg-road[data-layout='wide'] .lg-road__building { right: 1.5%; top: 2%; inline-size: 24%; }
+.lg-road[data-layout='wide'] .lg-road__light { right: -5%; top: -14%; inline-size: 38%; }
+.lg-road[data-layout='wide'] .lg-road__sign {
+  inset-block-end: calc(var(--bot) * .43 + 22px); left: 0; translate: -50% 0; inline-size: clamp(132px, 11.8cqi, 142px); padding-inline: 6px; text-align: center;
+}
+/* The scene is a picture laid out left to right; the words on its signs keep the page's direction. */
+.lg-road[data-layout='wide'] .lg-road__sign:dir(rtl) { direction: rtl; }
+.lg-road[data-layout='wide'] .lg-road__sign .lg-board__name { justify-content: center; }
+.lg-road[data-layout='wide'] .lg-road__meta { justify-content: center; flex-wrap: nowrap; column-gap: 6px; font-size: 11px; line-height: 16px; white-space: nowrap; }
+@media (hover: hover) { .lg-road[data-layout='wide'] .lg-road__bot:not([data-side]):hover .lg-road__sign { translate: -50% -3px; } }
+/* On a bend the road runs upright: the sign stands beside the marker, clear of the road. */
+.lg-road[data-layout='wide'] .lg-road__bot[data-side] .lg-road__sign { inset-block: 0 auto; translate: 0 -50%; }
+.lg-road[data-layout='wide'] .lg-road__bot[data-side='right'] .lg-road__sign { left: calc(3.2cqi + 6px); right: auto; }
+.lg-road[data-layout='wide'] .lg-road__guide { position: absolute; right: 1.5%; bottom: 2.5%; z-index: 2; flex-direction: row-reverse; max-inline-size: 38%; direction: ltr; }
+.lg-road[data-layout='wide'] .lg-road__mascot { inline-size: clamp(76px, 8.4cqi, 108px); }
+.lg-road[data-layout='wide'] .lg-road__say { margin-block-end: var(--space-12); font-size: 13px; }
+.lg-road[data-layout='wide'] .lg-road__say:dir(rtl) { direction: rtl; }
+.lg-road[data-layout='wide'] .lg-road__say::after { inset-inline-start: auto; left: auto; right: -7px; border-color: var(--road-ink); border-bottom-color: transparent; border-left-color: transparent; }
+
+/* Tablet and phone share one road: straight down, the building at its top, the mascot on the ground at its end. */
+.lg-road:is([data-layout='mid'], [data-layout='tall']) .lg-road__shade { stroke-width: 48; translate: 0 5px; }
+.lg-road:is([data-layout='mid'], [data-layout='tall']) .lg-road__edge { stroke-width: 46; }
+.lg-road:is([data-layout='mid'], [data-layout='tall']) .lg-road__tar { stroke-width: 38; }
+.lg-road:is([data-layout='mid'], [data-layout='tall']) .lg-road__dash { stroke-width: 3; stroke-dasharray: 12 12; }
+.lg-road:is([data-layout='mid'], [data-layout='tall']) .lg-road__sign { --reach: 60px; inset-block-start: 0; translate: 0 -50%; }
+/* A short arm joins each sign to its marker, so the signs keep one straight edge while the road sways. */
+.lg-road:is([data-layout='mid'], [data-layout='tall']) .lg-road__sign::before { content: ''; position: absolute; inset-block-start: calc(50% - 1px); block-size: 2px; background: var(--road-ink); }
+.lg-road:is([data-layout='mid'], [data-layout='tall']) .lg-road__sign .lg-board__name bdi { max-inline-size: 100%; }
+.lg-road:is([data-layout='mid'], [data-layout='tall']) .lg-road__guide { position: relative; padding: var(--space-4) var(--space-16) var(--space-16); }
+
+/* The name and the points share the sign's first line, the levels and play time its second (not on the narrowest phones). */
+.lg-road:is([data-layout='mid'], [data-layout='tall']:not([data-slim])) .lg-road__sign { grid-template-columns: minmax(0, 1fr) auto; column-gap: var(--space-12); align-items: center; }
+.lg-road:is([data-layout='mid'], [data-layout='tall']:not([data-slim])) .lg-road__meta { grid-column: 1 / -1; }
+
+/* Phone: the road down the reading side, one place a row, every sign the same width beside it. */
+.lg-road[data-layout='tall'] .lg-road__way { inset-block-start: 0; inset-inline-start: 0; }
+.lg-road[data-layout='tall'] .lg-road__way:dir(rtl) { transform: scaleX(-1); }
+.lg-road[data-layout='tall'] .lg-road__building { inset-block-start: 2px; inset-inline-start: -4px; inline-size: 148px; }
+.lg-road[data-layout='tall'] .lg-road__light { inset-block-start: -70px; inset-inline-start: -70px; inline-size: 280px; }
+.lg-road[data-layout='tall'] .lg-road__sign {
+  inset-inline-start: calc(var(--reach) - var(--lg-dx, 0px)); inline-size: min(100cqi - 48px - var(--reach) - 14px, 19rem);
+}
+.lg-road[data-layout='tall'] .lg-road__sign::before { inset-inline-end: 100%; inline-size: calc(var(--reach) - var(--lg-dx, 0px) - var(--bot) * .5); }
+.lg-road[data-layout='tall'] .lg-road__guide { padding-inline-start: var(--space-8); }
+
+/* Tablet: the road down the centre, the signs on either side in turn (a picture: physical left and right). */
+.lg-road[data-layout='mid'] .lg-road__way { top: 0; left: calc(50% - 48px); }
+.lg-road[data-layout='mid'] .lg-road__building { top: 4px; left: calc(50% - 92px); inline-size: 184px; }
+.lg-road[data-layout='mid'] .lg-road__light { top: -90px; left: calc(50% - 190px); inline-size: 380px; }
+.lg-road[data-layout='mid'] .lg-road__sign { --reach: 68px; inline-size: min(244px, 50cqi - var(--reach) - 20px); }
+/* Too narrow for the scenery beside the signs. */
+@container (max-width: 680px) { .lg-road[data-layout='mid'] .lg-road__prop:nth-of-type(n + 3) { display: none; } }
+.lg-road[data-layout='mid'] .lg-road__bot[data-side='a'] .lg-road__sign { right: calc(var(--reach) + var(--lg-dx, 0px)); }
+.lg-road[data-layout='mid'] .lg-road__bot[data-side='b'] .lg-road__sign { left: calc(var(--reach) - var(--lg-dx, 0px)); }
+.lg-road[data-layout='mid'] .lg-road__bot[data-side='a'] .lg-road__sign::before { left: 100%; inline-size: calc(var(--reach) + var(--lg-dx, 0px) - var(--bot) * .5); }
+.lg-road[data-layout='mid'] .lg-road__bot[data-side='b'] .lg-road__sign::before { right: 100%; inline-size: calc(var(--reach) - var(--lg-dx, 0px) - var(--bot) * .5); }
+.lg-road[data-layout='mid'] .lg-road__guide { justify-content: center; }
+.lg-road[data-layout='mid'] .lg-road__mascot { inline-size: 96px; }
+
+/* The places come in one after another, once; the building and the mascot's line settle in when the game or the line
+   changes; the mascot breathes slowly. Nothing moves for a visitor who asked for less motion. */
+@media (prefers-reduced-motion: no-preference) {
+  .lg-road__bot { animation: lg-rise .36s var(--lg-ease) both; animation-delay: calc(min(var(--lg-i, 0), 11) * 45ms + 120ms); }
+  .lg-road__building { animation: lg-settle .45s var(--lg-ease) both; }
+  .lg-road__say { animation: lg-settle .3s var(--lg-ease) both; animation-delay: .25s; }
+  .lg-road__bot[data-you='true'] .lg-road__face { animation: lg-bob 2.6s ease-in-out infinite; }
+  .arcade[data-motion='full'] .lg-road__mascot { animation: lg-bob 5s ease-in-out infinite; }
+}
+@media (prefers-reduced-motion: reduce) { .lg-road__bot, .lg-road__sign { transition: none; } }
+@keyframes lg-rise { from { opacity: 0; transform: translateY(8px); } }
+@keyframes lg-settle { from { opacity: 0; transform: translateY(6px) scale(.97); } }
+@keyframes lg-bob { 50% { transform: translateY(-4px); } }
+
 .lg-board__name { display: flex; align-items: center; gap: var(--space-8); min-inline-size: 0; font-weight: 600; color: var(--arc-text); }
 .lg-board__name bdi { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .lg-board__name em { font-style: normal; color: var(--arc-text-3); }
+/* A name the sign is too narrow for: a button that opens the whole name over the sign. Its target reaches past the text to the sign's edges and beyond. */
+.lg-name { min-inline-size: 0; display: flex; padding: 0; font: inherit; color: inherit; text-align: inherit; background: none; border: 0; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.lg-name::before { content: ''; position: absolute; inset-block-start: -8px; inset-inline: 0; block-size: 44px; }
+.lg-name:focus-visible { outline: 2px solid var(--road-ink); outline-offset: 2px; border-radius: 4px; }
+.lg-name[data-open='true']:focus-visible { outline: none; }
+.lg-name > bdi:first-child { flex: 1 1 auto; min-inline-size: 0; text-decoration: underline dotted; text-underline-offset: 3px; }
+.lg-board__name .lg-name__full {
+  position: absolute; z-index: 1; inset-block-start: -2px; inset-inline: -2px; padding: 7px 10px; font-weight: 700; line-height: 20px; text-align: center;
+  white-space: normal; overflow-wrap: anywhere; color: #FFFFFF; background: var(--road-ink); border-radius: var(--sign-radius);
+  opacity: 0; visibility: hidden; transition: opacity .15s var(--lg-ease), visibility .15s;
+}
+.lg-name[data-open='true'] .lg-name__full { opacity: 1; visibility: visible; }
+.lg-name:focus-visible .lg-name__full { outline: 3px solid var(--arc-lime); outline-offset: 2px; }
 .lg-board__you {
   flex: none; padding: 2px var(--space-8); font-size: 12px; font-weight: 700; color: var(--arc-text-on-lime);
   background: var(--arc-lime); border-radius: var(--arc-radius-pill);
 }
-.lg-board__points { font-weight: 700; color: var(--arc-text); }
-.lg-board__time { color: var(--arc-text-2); }
-.lg-board__mine { display: grid; gap: var(--space-4); margin-block-start: var(--space-8); padding-block-start: var(--space-8); border-block-start: 1px dashed var(--arc-border-strong); }
-.lg-board__mine p { margin: 0; color: var(--arc-text-2); font-size: 14px; }
-.lg-board__update { display: flex; align-items: flex-start; gap: var(--space-8); margin: 0; color: var(--arc-text); font-size: 14px; }
-.lg-board__update svg { flex: none; margin-block-start: 2px; color: var(--arc-text-accent); }
 /* Movement since the previous daily copy: a sign with words for screen readers (never colour alone). */
 .lg-board__move { flex: none; font-size: 12px; line-height: 1; color: var(--arc-text-2); }
 .lg-board__move[data-move='up'] { color: var(--arc-text-accent); }
@@ -210,30 +402,17 @@ html.rt-league-round .rf { block-size: calc(var(--rf-avail, 100dvh) - var(--lg-s
 .lg-standing__facts dd { display: flex; align-items: center; gap: var(--space-4); margin: 0; font-size: 18px; font-weight: 700; color: var(--arc-text); }
 .lg-boards__play { margin-block-start: var(--space-16); }
 .lg-boards__link { display: inline-flex; align-items: center; min-block-size: 44px; color: var(--arc-text-accent); font-weight: 600; }
-/* Narrow phones: the play time goes under the name, so the name keeps its room. */
-@media (max-width: 479.98px) {
-  .lg-board__cols, .lg-board__row { grid-template-columns: 2.25rem minmax(0, 1fr) auto; row-gap: 0; }
-  .lg-board__place { grid-row: span 2; }
-  .lg-board__time { grid-column: 2; grid-row: 2; text-align: start; font-size: 13px; }
-  .lg-board__cols span:last-child { display: none; }
-}
-
 /* F-2a: the results' state above the board (words first; a marked edge as support, never colour alone). */
 .lg-results {
-  display: flex; align-items: flex-start; gap: var(--space-8); margin: 0 0 var(--space-16); padding: var(--space-12) var(--space-16);
+  display: flex; align-items: flex-start; gap: var(--space-8); margin: var(--space-12) 0; padding: var(--space-12) var(--space-16);
   color: var(--arc-text); background: var(--arc-surface-chip); border: 1px solid var(--arc-border-strong); border-inline-start-width: 4px;
   border-radius: var(--arc-radius-chip); font-weight: 600;
 }
 .lg-results svg { flex: none; margin-block-start: 2px; color: var(--arc-text-accent); }
 .lg-results[data-state='provisional'] { border-style: dashed; border-inline-start-style: solid; }
 .lg-results[data-state='final'] { border-color: var(--arc-border-brand); }
-/* The official podium of a game: places 1–3 (ties shared), the board's medal rows. */
-.lg-podium { margin-block-end: var(--space-16); border-color: var(--arc-border-brand); }
-.lg-podium .lg-board__cols, .lg-podium .lg-board__row { grid-template-columns: 2.5rem minmax(0, 1fr) auto; }
-
 /* Live: a dot beside the words, never the only sign of it. */
 .lg-live-dot { flex: none; display: inline-block; inline-size: 9px; block-size: 9px; border-radius: 50%; background: var(--arc-lime); box-shadow: 0 0 0 3px rgb(182 242 58 / .2); }
-.lg-board__update .lg-live-dot { margin-block-start: 6px; margin-inline: 3px; }
 .lg-mode__note { margin: 0 0 var(--space-4); color: var(--arc-text-2); font-size: 14px; }
 
 /* The leaderboard's cup on the World Map (LeagueTrophy.jsx). The map is a picture, so it is placed with physical
@@ -268,6 +447,8 @@ html.rt-league-round .rf { block-size: calc(var(--rf-avail, 100dvh) - var(--lg-s
   background: var(--arc-surface-dialog); border-block-end: 1px solid var(--arc-border);
 }
 .lg-cup-dialog .lg-boards__games { margin-block-start: 0; }
+/* The dialog is a tablet's width on any screen, so its game tiles keep the picture above the name. */
+.lg-cup-dialog .lg-boards__game { flex-direction: column; gap: 2px; min-block-size: 68px; padding: 6px var(--space-4) var(--space-8); font-size: 13px; line-height: 18px; }
 .lg-cup__name { display: inline-flex; align-items: center; gap: 7px; }
 .lg-cup__time { color: #F2C94C; font-size: .8125rem; }
 .lg-cup[data-kind='trail'] .lg-cup__time { font-size: .75rem; }

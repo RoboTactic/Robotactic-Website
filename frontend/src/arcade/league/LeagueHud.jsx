@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import ArcadeButton from '../components/ArcadeButton/ArcadeButton';
 import ArcadeDialog from '../components/ArcadeDialog/ArcadeDialog';
 import ArcadeIcon from '../components/ArcadeIcon/ArcadeIcon';
-import { ARCADE_GAMES, ARCADE_LEVELS } from '../data/games';
+import { ARCADE_GAMES } from '../data/games';
 import { useLanguage } from '../../services/api/publicContentLanguage';
 import { useFeatureVisibility } from '../../services/api/FeatureVisibility';
 import { leagueMe } from './leagueApi';
@@ -49,7 +49,7 @@ function PlayerPanel({ me }) {
         <div><dt>{t('أيام متتالية', 'Days in a row')}</dt><dd><bdi>{me.streak}</bdi></dd></div>
         <div><dt>{t('جولات كاملة', 'Perfect rounds')}</dt><dd><bdi>{me.perfectRounds}</bdi></dd></div>
       </dl>
-      {me.best && <p className="arc-dialog__text">{t('أفضل مركز في', 'Best place at')}: {nameOf(ARCADE_GAMES, me.best.game)} · {nameOf(ARCADE_LEVELS, me.best.level)}</p>}
+      {me.best && <p className="arc-dialog__text">{t('أفضل مركز في', 'Best place in')}: {nameOf(ARCADE_GAMES, me.best.game)}</p>}
       <h3 className="arc-dialog__subtitle">{t('الشارات', 'Badges')}</h3>
       <ul className="lg-badges">
         {BADGES.map((badge) => {

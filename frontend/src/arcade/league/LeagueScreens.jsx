@@ -177,10 +177,10 @@ function LeagueStrip({ client, levelName, notice }) {
   );
 }
 
-// What the player had when the round began: the place at this level (null with none) and the card, each undefined or
+// What the player had when the round began: the place on the game's board (null with none) and the card, each undefined or
 // null when it could not be read. The result compares with it.
-const readBefore = (gameId, levelId) => Promise.all([
-  leagueBoard(gameId, levelId).then((board) => board.you?.place ?? null, () => undefined),
+const readBefore = (gameId) => Promise.all([
+  leagueBoard(gameId).then((board) => board.you?.place ?? null, () => undefined),
   leagueMe().catch(() => null),
 ]).then(([place, me]) => ({ place, me }));
 
@@ -198,14 +198,14 @@ function LeagueResultDialog({ open, response, problem, attemptsLeft, gameId, lev
     setPlace(null); setCheer(null); setBadges([]); setSharing(null);
     if (!open || !completed) return undefined;
     let active = true;
-    Promise.all([before, readBefore(gameId, levelId)]).then(([then, now]) => {
+    Promise.all([before, readBefore(gameId)]).then(([then, now]) => {
       if (!active) return;
       setPlace(now.place ?? null);
       setCheer(celebrationFor(then?.place, now.place));
       setBadges(newBadges(then?.me, now.me));
     });
     return () => { active = false; };
-  }, [open, completed, gameId, levelId, before]);
+  }, [open, completed, gameId, before]);
   const share = async () => {
     setSharing('busy');
     try {
@@ -237,7 +237,7 @@ function LeagueResultDialog({ open, response, problem, attemptsLeft, gameId, lev
         {attemptsLeft > 0 && <ArcadeButton ref={primary} variant="primary" icon="play" onClick={onAgain}>{t('جولة أخرى', 'Another round')}</ArcadeButton>}
         <ArcadeButton ref={attemptsLeft > 0 ? undefined : primary} variant="secondary" icon="back" iconClassName="arc-flip-rtl" onClick={onBack}>{t('المستويات', 'Levels')}</ArcadeButton>
         {completed && <ArcadeButton variant="secondary" onClick={share} disabled={sharing === 'busy'}>{t('شارك نتيجتك', 'Share your result')}</ArcadeButton>}
-        {completed && <ArcadeButton to={`/arcade/league?game=${gameId}&level=${levelId}`} variant="quiet">{t('لوحة الصدارة', 'Leaderboard')}</ArcadeButton>}
+        {completed && <ArcadeButton to={`/arcade/league?game=${gameId}`} variant="quiet">{t('لوحة الصدارة', 'Leaderboard')}</ArcadeButton>}
       </div>
       {sharing === 'failed' && <p role="alert">{t('تعذّر إنشاء الصورة. حاول مرة أخرى.', 'The picture couldn’t be made. Try again.')}</p>}
     </ArcadeDialog>
@@ -272,8 +272,8 @@ export function LeagueLevelRoute({ gameId, levelId, Game }) {
 
   const play = useCallback((opening) => {
     const next = createLeagueRound(opening);
-    setBefore(readBefore(gameId, levelId)); setClient(next); setEnded(null); setResultOpen(false); setNotice(''); setRound((value) => value + 1); setPhase('playing');
-  }, [gameId, levelId]);
+    setBefore(readBefore(gameId)); setClient(next); setEnded(null); setResultOpen(false); setNotice(''); setRound((value) => value + 1); setPhase('playing');
+  }, [gameId]);
   const start = async () => {
     setPhase('opening'); setProblem(null);
     try { play(await openLeagueRound(gameId, levelId)); } catch (error) { setProblem(error.code); setPhase('gate'); status.reload(); }

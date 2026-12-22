@@ -53,8 +53,9 @@ export const currentPlayer = (options) => request('/players/me', options).then((
 export const createPlayer = (nickname, options) => request('/players', { ...options, method: 'POST', body: { nickname } });
 export const restorePlayer = (nickname, playerCode, options) => request('/players/restore', { ...options, method: 'POST', body: { nickname, playerCode } }).then((data) => data.player);
 
-/* ── Leaderboards (stage F-1): one game at one level, live until the closing copy; `you` is this device's player's row ── */
-export const leagueBoard = (game, level, options) => request(`/league/board?game=${encodeURIComponent(game)}&level=${encodeURIComponent(level)}`, options);
+/* ── Leaderboards (migration 033): one game ranked by its total (each player's best result at each level, added up), live
+   until the closing copy; `you` is this device's player's row ── */
+export const leagueBoard = (game, options) => request(`/league/game-board?game=${encodeURIComponent(game)}`, options);
 /* This device's player's own overall standing in a game, ranked live like the boards (status no_player: none here). */
 export const leagueStanding = (game, options) => request(`/league/standing?game=${encodeURIComponent(game)}`, options);
 /* This device's player's own card (best place, today, streak, perfect rounds), or null without a player. */

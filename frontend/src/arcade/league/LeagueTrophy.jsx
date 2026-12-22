@@ -55,7 +55,7 @@ export default function LeagueTrophy({ kind, composition, view }) {
   useEffect(() => { const timer = window.setInterval(() => setNow(Date.now()), 30_000); return () => window.clearInterval(timer); }, []);
   const countdown = countdownText(league, now, language);
   const [open, setOpen] = useState(false);
-  const [choice, setChoice] = useState({ game: null, level: null });
+  const [choice, setChoice] = useState({ game: null });
   const closeRef = useRef(null);
   const cupRef = useRef(null);
   const wasOpen = useRef(false);

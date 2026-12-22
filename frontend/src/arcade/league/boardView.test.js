@@ -1,11 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { BOARD_LEVELS, formatPlaySeconds, movementOf, pickLevel, resultsNotice, rowName, standingLine, updateLine } from './boardView.js';
+import { GAME_TOTAL_MAX, LEVEL_COUNT, formatPlaySeconds, movementOf, resultsNotice, rowName, standingLine, updateLine } from './boardView.js';
 
-test('one leaderboard per game: the five levels, Trainee first, and never an all-levels board', () => {
-  assert.deepEqual(BOARD_LEVELS.map((level) => level.id), ['trainee', 'engineer', 'expert', 'master', 'legend']);
-  assert.equal(pickLevel('legend'), 'legend');
-  for (const value of ['all', null, undefined, '', 'grandmaster']) assert.equal(pickLevel(value), 'trainee');
+test('one leaderboard per game, by the game total: five levels of up to 1000 points each', () => {
+  assert.deepEqual([LEVEL_COUNT, GAME_TOTAL_MAX], [5, 5000]);
 });
 
 test('play time in seconds with one decimal, cut to the tenth the ranking compares', () => {
@@ -62,11 +60,11 @@ test('F-2a: the results state is said in words: closing pending, provisional (no
   assert.match(final.text[0], /^النتائج الرسمية النهائية · اعتُمدت/);
 });
 
-test('F-2a: after the end the level boards say they are the closing copy; once official, that the podium is the result', () => {
+test('F-2a: after the end the board says it is the closing copy; once official, that it is the official standings', () => {
   const closing = { publishedAt: '2027-01-07T21:10:03.000Z', windowState: 'ended', results: 'provisional' };
   assert.match(updateLine(closing, 'en')[1], /^Closing copy · 8 January(,| at)? 00:10 · includes the final day’s results$/);
-  assert.match(updateLine({ ...closing, results: 'final' }, 'en')[1], /Level boards from the closing copy .* official results are the game’s podium/);
-  assert.match(updateLine({ ...closing, results: 'final' }, 'ar')[0], /النتائج الرسمية هي منصة اللعبة/);
+  assert.equal(updateLine({ ...closing, results: 'final' }, 'en')[1], 'The official final places by game total.');
+  assert.equal(updateLine({ ...closing, results: 'final' }, 'ar')[0], 'المراكز الرسمية النهائية بمجموع اللعبة.');
   // Before the closing copy, after the end: the last daily copy, as before.
   assert.match(updateLine({ publishedAt: '2027-01-06T21:00:00.000Z', windowState: 'ended', results: 'closing_pending' }, 'en')[1], /has ended .* final results after verification/);
 });
