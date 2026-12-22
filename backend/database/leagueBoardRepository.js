@@ -21,6 +21,14 @@ async function publishedBoard(pool, { game, level, deviceHash }) {
     playTimeMs: ms(row.play_time_ms), movement: row.movement, you: row.is_you === true }));
 }
 
+// One game ranked by its total (migration 033): the sum of each player's best result at each level; places up to 10
+// (ties at 10th included) and this device's own row. Live until the closing copy, then that copy, then the official one.
+async function publishedGameBoard(pool, { game, deviceHash }) {
+  const { rows } = await pool.query("SELECT * FROM arcade_round.league_published_game_board($1::text, $2::text)", [game, deviceHash]);
+  return rows.map((row) => ({ place: Number(row.place), nickname: row.nickname, hidden: row.hidden, deleted: row.deleted, points: row.total_points,
+    playTimeMs: ms(row.play_time_ms), levelsPlayed: row.levels_played, movement: row.movement, you: row.is_you === true }));
+}
+
 // This device's player's own overall standing in a game (ranked now, as the boards); never another player's.
 async function standing(pool, { game, deviceHash }) {
   const { rows: [row] } = await pool.query("SELECT * FROM arcade_round.league_published_standing($1::text, $2::text)", [game, deviceHash]);
@@ -28,7 +36,8 @@ async function standing(pool, { game, deviceHash }) {
   return { status: "ok", place: Number(row.place), totalPoints: row.total_points, playTimeMs: ms(row.play_time_ms), levelsPlayed: row.levels_played, movement: row.movement };
 }
 
-// This device's player's own card (migration 032), or null without a player.
+// This device's player's own card (migration 032), or null without a player. best: the best place on a game board
+// (migration 033); its level is the player's strongest in that game.
 async function playerSummary(pool, { deviceHash, now }) {
   const { rows: [row] } = await pool.query("SELECT * FROM arcade_round.league_player_summary($1::text, $2::timestamptz)", [deviceHash, new Date(now).toISOString()]);
   if (!row) return null;
@@ -122,4 +131,4 @@ async function audit(pool, { limit }) {
   return rows.map((row) => ({ at: row.at, adminRef: row.admin_ref, action: row.action, nickname: row.nickname, roundId: row.round_id, detail: row.detail }));
 }
 
-module.exports = { playerSummary, competitionWindow, latestPublication, publishedBoard, standing, publish, finalPodium, finalizationStatus, finalize, players, results, setHidden, rename, exclude, resetPlayer, reset, undoReset, resets, audit };
+module.exports = { playerSummary, competitionWindow, latestPublication, publishedBoard, publishedGameBoard, standing, publish, finalPodium, finalizationStatus, finalize, players, results, setHidden, rename, exclude, resetPlayer, reset, undoReset, resets, audit };

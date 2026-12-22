@@ -15,10 +15,17 @@ const { logServerError } = require("../middleware/errorHandler");
     GET  /status                              → 200 { levels: [{ game, level, attemptsLeft, best, openRound }] }
     GET  /board?game=&level=                  → 200 { game, level, publishedAt, windowState, publishTime, rows: [{ place, nickname, hidden, deleted,
                                                 points, playTimeMs, movement, you }], you }
-                                                one game at one of the five levels (required: there is no all-levels board), from the
+                                                one game at one of the five levels (required; the game's total is /game-board), from the
                                                 results as they are now (asOf), from the closing copy on from that copy (migration 031);
                                                 movement against the latest daily copy (publishedAt): places up to 10, all ties at 10th
                                                 included; public, nicknames only; `you` is this device's player's row even below
+    GET  /game-board?game=                    → 200 { game, asOf, publishedAt, windowState, publishTime, rows: [{ place, nickname, hidden, deleted,
+                                                points, playTimeMs, levelsPlayed, movement, you }], you }
+                                                the website's leaderboard (migration 033): one game ranked by its total, the sum of
+                                                each player's best result at each level (up to 5000), then total play time; places up
+                                                to 10, ties at 10th included; live until the closing copy, then that copy, and once
+                                                final the official copy with its frozen names: places 1–3 only (D45: places 4 and
+                                                below are not published) and the caller's own row (publishedAt: when it became official)
     GET  /standing?game=                      → 200 { game, publishedAt, publishTime, status: ok | no_player | not_published | no_result,
                                                 place, totalPoints, playTimeMs, levelsPlayed, movement }
                                                 this device's player's own overall place and game total, ranked the same way (OD-2);
@@ -75,6 +82,15 @@ function createLeagueRoutes({ pool, corsOrigins, identitySecret, roundKeys, pool
       const [latest, rows] = await Promise.all([boards.latestPublication(pool), boards.publishedBoard(pool, { game, level, deviceHash: device(request) })]);
       response.json({ game, level, asOf: new Date(), publishedAt: latest.publishedAt, windowState: latest.windowState, publishTime: latest.publishTime,
         ...resultsOf(latest), rows: rows.filter((row) => row.place <= 10), you: rows.find((row) => row.you) ?? null });
+    }));
+    // The website's leaderboard (migration 033): one game by its total. After finalisation it is the official copy,
+    // places 1–3 only (D45), with the caller's own row.
+    router.get("/game-board", handle(async (request, response) => {
+      const { game } = request.query;
+      if (!GAMES.includes(game)) throw leagueError("bad_request");
+      const [latest, rows] = await Promise.all([boards.latestPublication(pool), boards.publishedGameBoard(pool, { game, deviceHash: device(request) })]);
+      response.json({ game, asOf: new Date(), publishedAt: latest.results === "final" ? latest.finalizedAt : latest.publishedAt, windowState: latest.windowState,
+        publishTime: latest.publishTime, ...resultsOf(latest), rows: rows.filter((row) => row.place <= (latest.results === "final" ? 3 : 10)), you: rows.find((row) => row.you) ?? null });
     }));
     // The official results of one game (F-2a, migration 029; D45): its podium, places 1–3 with ties shared, frozen
     // names. Before finalisation: no podium (the closing copy is provisional and never shows one).

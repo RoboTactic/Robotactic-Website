@@ -143,14 +143,22 @@ Boards are generated offline, encrypted with the pool key, imported, and each is
 
 ## 5. Leaderboards
 
-**One leaderboard per game** (owner decisions OD-1 to OD-5):
-- `GET /api/arcade/league/board?game=&level=` needs one of the five levels; there is no all-levels board
-  (`level=all` answers 400).
-- It returns the chosen level's places up to 10 (every player tied at 10th included), ranked by points, then
-  play time in whole tenths of a second, with movement since the latest daily copy and the caller's own row. **Live** (migration 031):
-  a result counts as soon as its round ends, and open pages read the board again every minute (`asOf`: when it was read).
-- `GET /api/arcade/league/standing?game=` returns only the caller's own overall place and game total (the sum of
-  their five level bests). Game totals are never a public list; they decide the final standings (F-2).
+**One leaderboard per game, by the game total** (owner request of 2026-12-22, migration 033; it replaces the per-level
+public boards of OD-1 and the private game total of OD-2 on the website):
+- `GET /api/arcade/league/game-board?game=` is the website's leaderboard: each player's **best result at each of the five
+  levels, added up** (up to 5000), then total play time in whole tenths of a second. Places up to 10 (every player tied
+  at 10th included), each with the levels played, movement since the latest daily copy, and the caller's own row.
+  **Live** (as migration 031): a result counts as soon as its round ends, and open pages read the board again every
+  minute (`asOf`: when it was read). From the closing copy on it shows that copy (provisional: no gold, silver and
+  bronze, never a podium); once final, the official copy's places 1–3 with their frozen names (the podium; D45: places
+  4 and below are not published) and the caller's own row.
+- A player who has not played every level is ranked with the levels they have: playing more levels raises the total.
+- `GET /api/arcade/league/standing?game=` returns the caller's own place and game total, the same as their row on the board.
+- `GET /api/arcade/league/board?game=&level=` (one level's Top 10; `level=all` answers 400) still answers, unchanged, but
+  the website no longer shows it. The daily copies keep both rankings.
+- The player's card (`/me`) gives the best place on a game board; `best.level` is the player's strongest level in that game.
+- Rollback: `backend/database/rollback/033_league_game_boards.down.sql`, before the rollback of 032 (then deploy the
+  previous website, which reads the level boards).
 - Only results above 0 from completed, not excluded rounds count. Boards show nicknames only. A hidden player
   shows as "Hidden name", a deleted player as "Deleted player".
 
@@ -272,7 +280,7 @@ after verifying the request (step 1), then delete the player's row as in step 2.
   rounds. Badges come from these counts. Excluded rounds earn nothing. Points, places and tie rules do not change.
 - The daily challenge is one listed game a day, changing at 00:00 Riyadh (`frontend/src/arcade/league/playerCard.js`). It gives no points.
 - Prizes are the lines in `frontend/src/arcade/league/prizes.js`. While the list is empty the website says they are not announced.
-- Rollback: `backend/database/rollback/032_league_player_summary.down.sql`, before the rollbacks of 031 and 030.
+- Rollback: `backend/database/rollback/032_league_player_summary.down.sql`, after the rollback of 033 and before those of 031 and 030.
 
 ### Resets (Super Admin, migration 030)
 

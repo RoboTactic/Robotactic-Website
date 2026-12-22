@@ -431,6 +431,21 @@ test("League closing and official results: C14 grace, closing copy, review, fina
       assert.deepEqual(await copyDigest("final"), before);
       assert.deepEqual(await dailyDigest(), dailyBefore);
     });
+
+    await t.test("033 on a finalised competition: the game board is the official copy, its first three the podium, the 4th on it", async () => {
+      for (const name of migrations.filter((item) => item > MIGRATION)) await owner.query(`BEGIN; ${readSql(`migrations/${name}`)} COMMIT;`);
+      const before = await copyDigest("final");
+      const game = (await request("GET", "/arcade/league/game-board?game=robo-pairs", { origin: null, cookie: players.Jory.cookie })).body;
+      const official = (await podium("robo-pairs")).podium;
+      assert.deepEqual([game.results, game.publishedAt, game.you.place, game.you.points], ["final", game.finalizedAt, 4, 1300]);
+      assert.deepEqual(game.rows.filter((row) => row.place <= 3).map((row) => [row.place, row.nickname, row.hidden, row.deleted, row.points, row.playTimeMs]),
+        official.map((row) => [row.place, row.nickname, row.hidden, row.deleted, row.totalPoints, row.playTimeMs]));
+      const snake = (await request("GET", "/arcade/league/game-board?game=robo-snake", { origin: null })).body;
+      assert.deepEqual(snake.rows.slice(0, 3).map((row) => [row.place, row.nickname, row.deleted, row.points]), [[1, null, true, 1800], [2, "Dana", false, 1200], [3, "Ali", false, 1000]], "frozen names, as the podium");
+      assert.equal(snake.you, null);
+      assert.ok(game.rows.every((row) => row.place <= 3) && snake.rows.every((row) => row.place <= 3), "D45: places 4 and below are not published");
+      assert.deepEqual(await copyDigest("final"), before, "reading changes nothing");
+    });
   } finally {
     if (server) await new Promise((resolve) => server.close(resolve));
     if (pool) await pool.end().catch(() => {});

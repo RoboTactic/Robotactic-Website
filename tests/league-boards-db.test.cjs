@@ -144,6 +144,7 @@ test("League boards and admin tools: ranking, privacy, permissions, audit and co
     const nextDay = async () => { day += 1; return (await asOwner(`SELECT * FROM arcade_round.league_publish_at('midnight',
       ((arcade_round.pool_day(now()) + $1::integer)::timestamp AT TIME ZONE 'Asia/Riyadh'))`, [day])).rows[0]; };
     const board = (game, level, nickname) => request("GET", `/arcade/league/board?game=${game}&level=${level}`, { origin: null, cookie: nickname ? `rt_player=${players[nickname].device.cookie}` : undefined });
+    const gameBoard = (game, nickname) => request("GET", `/arcade/league/game-board?game=${game}`, { origin: null, cookie: nickname ? `rt_player=${players[nickname].device.cookie}` : undefined });
     const adminAs = (who, method, route, body) => request(method, `/admin/league${route}`, { cookie: cookies[who], body });
     const adminRefOf = async (login) => String((await owner.query("SELECT id FROM admin_users WHERE login_name = $1", [login])).rows[0].id);
 
@@ -190,11 +191,16 @@ test("League boards and admin tools: ranking, privacy, permissions, audit and co
       await asOwner("DELETE FROM arcade_round.players WHERE nickname = 'LateStar'");
     });
 
-    await t.test("032: the player's card: best place by the boards' rule, today's rounds, streak and perfect rounds; only their own", async () => {
+    await t.test("032, 033: the player's card: best place on a game board, today's rounds, streak and perfect rounds; only their own", async () => {
       const card = async (nickname) => (await request("GET", "/arcade/league/me", { origin: null, cookie: nickname ? `rt_player=${players[nickname].device.cookie}` : undefined }));
       assert.deepEqual([(await card()).status, (await card()).body], [200, { player: null }]);
-      for (const [nickname, level] of [["Charlie", "trainee"], ["Delta", "trainee"], ["Alpha", "trainee"]]) {
-        assert.equal((await card(nickname)).body.player.best.place, (await board("robo-pairs", level, nickname)).body.you.place, nickname);
+      // 033: the best place is a game board's; its level is one the player has played in that game.
+      for (const nickname of ["Charlie", "Delta", "Alpha"]) {
+        const best = (await card(nickname)).body.player.best;
+        const places = await Promise.all(["robo-factory", "robo-pairs", "face-lab", "circuit-rush", "robo-recall", "robo-snake"].map(async (game) => (await gameBoard(game, nickname)).body.you?.place ?? Infinity));
+        assert.equal(best.place, Math.min(...places), nickname);
+        assert.ok(typeof best.level === "string" && (await board(best.game, best.level, nickname)).body.you, nickname);
+        assert.equal((await gameBoard(best.game, nickname)).body.you.place, best.place, nickname);
       }
       await addPlayer("Streaky");
       assert.deepEqual((await card("Streaky")).body.player, { nickname: "Streaky", best: null, today: {}, streak: 0, bestStreak: 0, perfectRounds: 0 });
@@ -220,6 +226,32 @@ test("League boards and admin tools: ranking, privacy, permissions, audit and co
       assert.equal((await card("Alpha")).status, 503);
       await owner.query(`BEGIN; ${readSql("migrations/032_league_player_summary.sql")} COMMIT;`);
       assert.equal((await card("Alpha")).status, 200);
+    });
+
+    await t.test("033: one board per game by the game total, ranked as league_rank_games; the caller's own row; rollback and again", async () => {
+      await owner.query("CREATE TABLE IF NOT EXISTS public.schema_migrations (name TEXT PRIMARY KEY)");
+      // The 032 test above applied 032 again: put 033 back over it first.
+      await owner.query(readSql("rollback/033_league_game_boards.down.sql"));
+      assert.equal((await gameBoard("robo-pairs")).status, 503);
+      await owner.query(`BEGIN; ${readSql("migrations/033_league_game_boards.sql")} COMMIT;`);
+      for (const game of ["robo-pairs", "robo-snake"]) {
+        const { status, body } = await gameBoard(game, "Alpha");
+        const ranked = (await asOwner("SELECT r.place, r.total_points, r.play_time_ms, r.levels_played, r.player_id FROM arcade_round.league_rank_games() AS r WHERE r.game = $1 ORDER BY r.place", [game])).rows;
+        assert.deepEqual([status, body.game, body.results, body.windowState], [200, game, "live", "open"]);
+        const top = ranked.filter((row) => Number(row.place) <= 10);
+        assert.deepEqual(body.rows.map((row) => [row.place, row.points, row.playTimeMs, row.levelsPlayed]).sort(), top.map((row) => [Number(row.place), row.total_points, Number(row.play_time_ms), row.levels_played]).sort(), game);
+        assert.ok(body.rows.every((row) => row.points > 0 && row.points <= 5000 && row.levelsPlayed >= 1 && row.levelsPlayed <= 5));
+        const mine = ranked.find((row) => row.player_id === players.Alpha.id);
+        assert.equal(body.you?.place ?? null, mine ? Number(mine.place) : null, "the caller's own row, even below the Top 10");
+        const own = (await standing(game, "Alpha")).body;
+        if (mine) assert.deepEqual([own.place, own.totalPoints], [body.you.place, body.you.points], "the same place and total as the standing");
+        assert.equal((await gameBoard(game)).body.you, null, "no player without a device");
+      }
+      for (const route of ["", "?game=tetris", "?level=trainee"]) {
+        const result = await request("GET", `/arcade/league/game-board${route}`, { origin: null });
+        assert.deepEqual([result.status, result.body.code], [400, "bad_request"], route);
+      }
+      await assert.rejects(pool.query("SELECT 1 FROM arcade_round.league_bests"), { code: "42501" });
     });
 
     await t.test("031: its rollback puts back the readers of 029, and it applies again", async () => {

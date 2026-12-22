@@ -1,5 +1,12 @@
 # League F-2a: closing and official results — decision register
 
+> **Update, 2026-12-22 (migration 033):** the website's leaderboard is now one board per game by the game total
+> (`GET /api/arcade/league/game-board`). The closing copy shows it without gold, silver and bronze (no podium). After
+> finalisation the board is the official copy's places 1–3 (the podium; D45 unchanged) with the player's own row, so the
+> separate podium section and the level boards are no longer on the page. See
+> `docs/league-operations.md` §5.
+
+
 Owner approval: Layan, 14 December 2026, for local implementation only (no Staging, Production, push or deploy).
 This file is the repository's record of the F-2a decisions. It continues the numbering of the planning documents
 outside the repository (`robotactic-arcade-plan/DECISION-LOG.md`, last D40; `COMPETITIVE-LEAGUE-DESIGN.md`, last
