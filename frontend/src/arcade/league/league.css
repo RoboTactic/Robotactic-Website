@@ -508,10 +508,6 @@ html.rt-league-round .rf { block-size: calc(var(--rf-avail, 100dvh) - var(--lg-s
 }
 
 .lg-panel { inline-size: min(560px, 100% - 24px); }
-.lg-badges { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: var(--space-12); margin: 0; padding: 0; list-style: none; }
-.lg-badge { display: flex; align-items: center; gap: var(--space-12); font-size: 14px; }
-.lg-badge > span { display: grid; }
-.lg-badge__state { color: var(--arc-text-2); }
 .lg-badge__art { flex: none; inline-size: 44px; block-size: 52px; }
 .lg-badge__art text { fill: #3A2604; font-family: var(--font-latin); font-weight: 700; }
 .lg-badge__ribbon { fill: var(--arc-green); } .lg-badge__disc { fill: #F2C94C; } .lg-badge__ring { fill: none; stroke: #A8741A; stroke-width: 1.5; }

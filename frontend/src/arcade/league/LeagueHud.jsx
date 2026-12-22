@@ -7,25 +7,16 @@ import { ARCADE_GAMES } from '../data/games';
 import { useLanguage } from '../../services/api/publicContentLanguage';
 import { useFeatureVisibility } from '../../services/api/FeatureVisibility';
 import { leagueMe } from './leagueApi';
-import { BADGES, CHALLENGE_GOAL, challengeDone, challengeGame, earnedBadges, roundsLeft } from './playerCard';
+import { CHALLENGE_GOAL, challengeDone, challengeGame, earnedBadges, roundsLeft } from './playerCard';
+import PlayerStats from './PlayerStats';
 import { PRIZES } from './prizes';
 import { useLeague } from './useLeagueAvailable';
 
 /*
   The player's plate on the World Map (owner request of 2026-12-20): who plays here (nickname, best place, rounds left
-  today), today's challenge, and how scoring works. On the wide map it lies on the grass under the road; on portrait
+  today; it opens PlayerStats.jsx), today's challenge, and how scoring works. On the wide map it lies on the grass under the road; on portrait
   screens it sits between the heading and the map. Only listed games count for the challenge and the rounds left.
 */
-export function BadgeMark({ badge, earned = true }) {
-  return (
-    <svg className="lg-badge__art" data-earned={earned} viewBox="0 0 48 56" aria-hidden="true" focusable="false">
-      <path d="M14 32 9 54l15-7 15 7-5-22z" className="lg-badge__ribbon" />
-      <circle cx="24" cy="21" r="19" className="lg-badge__disc" /><circle cx="24" cy="21" r="14.5" className="lg-badge__ring" />
-      <text x="24" y="27" textAnchor="middle" fontSize={badge.mark.length > 1 ? 13 : 18}>{badge.mark}</text>
-    </svg>
-  );
-}
-
 function Panel({ open, onClose, title, children }) {
   const { t } = useLanguage();
   const closeRef = useRef(null);
@@ -35,35 +26,6 @@ function Panel({ open, onClose, title, children }) {
       {open && children}
       <div className="arc-dialog__actions"><ArcadeButton ref={closeRef} variant="secondary" onClick={onClose}>{t('إغلاق', 'Close')}</ArcadeButton></div>
     </ArcadeDialog>
-  );
-}
-
-function PlayerPanel({ me }) {
-  const { t } = useLanguage();
-  const earned = earnedBadges(me);
-  const nameOf = (list, id) => t(list.find((item) => item.id === id).name);
-  return (
-    <>
-      <dl className="lg-result__figures">
-        <div><dt>{t('أفضل مركز', 'Best place')}</dt><dd>{me.best ? <bdi dir="ltr">#{me.best.place}</bdi> : '—'}</dd></div>
-        <div><dt>{t('أيام متتالية', 'Days in a row')}</dt><dd><bdi>{me.streak}</bdi></dd></div>
-        <div><dt>{t('جولات كاملة', 'Perfect rounds')}</dt><dd><bdi>{me.perfectRounds}</bdi></dd></div>
-      </dl>
-      {me.best && <p className="arc-dialog__text">{t('أفضل مركز في', 'Best place in')}: {nameOf(ARCADE_GAMES, me.best.game)}</p>}
-      <h3 className="arc-dialog__subtitle">{t('الشارات', 'Badges')}</h3>
-      <ul className="lg-badges">
-        {BADGES.map((badge) => {
-          const has = earned.includes(badge);
-          return (
-            <li key={badge.id} className="lg-badge">
-              <BadgeMark badge={badge} earned={has} />
-              <span><strong>{t(badge.name)}</strong><span className="lg-badge__state">{has ? t('حصلت عليها', 'Earned') : <bdi dir="ltr">{badge.value(me)} / {badge.need}</bdi>}</span></span>
-            </li>
-          );
-        })}
-      </ul>
-      <p className="arc-dialog__text">{t('يوم اللعب هو يوم أنهيت فيه جولة محتسبة واحدة على الأقل.', 'A day counts when you finish at least one scored round.')}</p>
-    </>
   );
 }
 
@@ -144,9 +106,8 @@ export default function LeagueHud({ placement }) {
       <button type="button" className="lg-hud__part lg-hud__part--how" aria-haspopup="dialog" onClick={() => setPanel('scoring')}>
         <ArcadeIcon name="info" size={20} /><span>{t('النقاط والجوائز', 'Scoring and prizes')}</span>
       </button>
-      <Panel open={panel !== null} onClose={close} title={panel === 'player' ? me?.nickname : t('النقاط والجوائز', 'Scoring and prizes')}>
-        {panel === 'player' && me ? <PlayerPanel me={me} /> : <ScoringPanel games={games} />}
-      </Panel>
+      <PlayerStats me={me} open={panel === 'player' && Boolean(me)} onClose={close} />
+      <Panel open={panel === 'scoring'} onClose={close} title={t('النقاط والجوائز', 'Scoring and prizes')}><ScoringPanel games={games} /></Panel>
     </div>
   );
 }

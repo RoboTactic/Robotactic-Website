@@ -1,0 +1,107 @@
+/* The player's stats and badges (PlayerStats.jsx). Mobile first; sizes follow the dialog's own width. */
+.lg-stats { --gold: #F2C94C; --gold-rgb: 242 201 76; inline-size: min(720px, 100% - 24px); border-color: rgb(var(--gold-rgb) / .4); }
+.lg-stats .arc-dialog__panel { container-type: inline-size; gap: 0; padding: 0; }
+
+/* The head: the World Map's green ground, the mascot on it, the player's name. It stays while the rest scrolls, so Close is always at hand. */
+.lg-stats__head {
+  position: sticky; inset-block-start: 0; z-index: 2; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: var(--space-12);
+  min-block-size: 84px; padding: var(--space-8) var(--space-16) 0; border-block-end: 1px solid rgb(var(--gold-rgb) / .35);
+  background:
+    radial-gradient(rgb(255 255 255 / .035) 1.5px, transparent 2px) 0 0 / 26px 26px,
+    linear-gradient(180deg, #1E5A3C 0%, #143F2C 100%);
+}
+.lg-stats__robot { inline-size: 58px; align-self: end; margin-block-end: 3px; }
+.lg-stats__who { min-inline-size: 0; padding-block-end: var(--space-8); }
+.lg-stats__name { margin: 0; font: 700 clamp(17px, 6.2cqi, 24px)/1.35 'IBM Plex Sans', var(--font-arabic-base); overflow-wrap: anywhere; }
+.lg-stats__sub { margin: 0; color: #CFE6DA; font-size: 14px; line-height: 22px; }
+.lg-stats__head .lg-stats__close { align-self: start; margin-block-start: var(--space-4); border-color: rgb(255 255 255 / .28); background: rgb(7 17 27 / .55); }
+
+/* Three facts, each with its icon and its number close together. */
+.lg-stats__facts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-8); margin: 0; padding: var(--space-12) var(--space-16); }
+.lg-stats__item {
+  display: flex; flex-direction: column; align-items: center; padding: var(--space-8) 6px; text-align: center;
+  border: 1px solid var(--arc-border); border-radius: var(--arc-radius-chip); background: var(--arc-key-light), var(--arc-surface-chip); box-shadow: var(--arc-rim), var(--arc-shadow-1);
+}
+.lg-stats__item dt { order: 1; line-height: 18px; }
+.lg-stats__item dd { margin: 0; }
+.lg-stats__label { display: block; color: var(--arc-text-2); font-size: 13px; line-height: 18px; }
+.lg-stats__value { font: 700 clamp(17px, 6cqi, 24px)/30px var(--font-latin); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.lg-stats__where { order: 2; color: var(--arc-text-accent); font-size: 12px; font-weight: 600; line-height: 18px; }
+.lg-stats__icon { display: none; place-items: center; inline-size: 40px; block-size: 40px; color: var(--arc-lime); border: 1px solid var(--arc-border-brand); border-radius: 50%; background: rgb(22 166 106 / .14); }
+
+.lg-stats__goals { display: grid; gap: var(--space-8); padding: 0 var(--space-16) var(--space-16); }
+.lg-stats__title { display: flex; align-items: center; gap: var(--space-8); margin: 0; font: 700 17px/26px var(--font-arabic); }
+.arcade[lang='en'] .lg-stats__title { font-family: var(--font-latin); }
+.lg-stats__total { padding: 0 10px; color: var(--gold); font: 700 13px/22px var(--font-latin); border: 1px solid rgb(var(--gold-rgb) / .45); border-radius: var(--arc-radius-pill); }
+.lg-stats__note { margin: 0; color: var(--arc-text-2); font-size: 13px; line-height: 20px; }
+
+/* A badge: the medal beside its name, what it asks for, and how far along the player is. */
+.lg-goals { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-8); margin: 0; padding: 0; list-style: none; }
+.lg-goal {
+  position: relative; display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-areas: 'medal name' 'medal how' 'medal progress'; grid-template-rows: auto 1fr auto;
+  column-gap: var(--space-12); padding: 10px var(--space-12); border: 1px solid var(--arc-border); border-radius: var(--arc-radius-tile); background: var(--arc-surface-inset);
+}
+.lg-goal__medal { grid-area: medal; align-self: center; }
+.lg-goal__name { grid-area: name; font-size: 15px; line-height: 22px; }
+.lg-goal__how { grid-area: how; color: var(--arc-text-2); font-size: 13px; line-height: 20px; }
+.lg-goal__progress { grid-area: progress; display: flex; align-items: center; gap: var(--space-8); margin-block-start: 6px; }
+.lg-goal__bar { flex: 1 1 auto; block-size: 6px; overflow: hidden; border-radius: 6px; background: var(--arc-track); }
+.lg-goal__bar i { display: block; block-size: 100%; border-radius: inherit; background: #7FA3B8; }
+.lg-goal__count { display: inline-flex; align-items: center; gap: var(--space-8); color: var(--arc-text); font: 700 13px/20px var(--font-latin); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.lg-goal__state { display: inline-flex; align-items: center; gap: 4px; color: var(--arc-text-2); font: 600 12px/20px var(--font-arabic); }
+.arcade[lang='en'] .lg-goal__state { font-family: var(--font-latin); }
+/* Not yet: steel instead of gold, at full strength, so the medal and its number stay readable. */
+.lg-badge__art text { direction: ltr; } /* ★10 reads the same in both languages */
+.lg-stats .lg-badge__art { display: block; }
+.lg-stats .lg-badge__art[data-earned='false'] { opacity: 1; }
+.lg-stats .lg-badge__art[data-earned='false'] .lg-badge__disc { fill: #35506A; }
+.lg-stats .lg-badge__art[data-earned='false'] .lg-badge__ring { stroke: #8FA9BC; }
+.lg-stats .lg-badge__art[data-earned='false'] .lg-badge__ribbon { fill: #24483A; }
+.lg-stats .lg-badge__art[data-earned='false'] text { fill: #E6EFF4; }
+/* Earned: a green frame and a gold bar. */
+.lg-goal[data-earned='true'] .lg-goal__state { color: var(--arc-text-accent); }
+.lg-goal[data-earned='true'] { border-color: var(--arc-border-brand); background: linear-gradient(rgb(22 166 106 / .12), rgb(22 166 106 / .12)), var(--arc-surface-inset); }
+.lg-goal[data-earned='true'] .lg-goal__bar i { background: linear-gradient(90deg, #E9B43C, #FFE48F); }
+.lg-goal[data-earned='true'] .lg-badge__art { filter: drop-shadow(0 2px 5px rgb(var(--gold-rgb) / .35)); }
+/* The one that stands first: a gold frame, a larger medal. */
+.lg-goal[data-featured='true'] {
+  overflow: hidden; padding: var(--space-12) var(--space-16); border-color: rgb(var(--gold-rgb) / .75);
+  background: linear-gradient(rgb(var(--gold-rgb) / .11), rgb(var(--gold-rgb) / .03)), var(--arc-surface-inset); box-shadow: inset 0 0 0 1px rgb(var(--gold-rgb) / .2);
+}
+.lg-goal[data-featured='true'] .lg-goal__name { color: #FFE9A8; font-size: 17px; line-height: 26px; }
+.lg-goal[data-featured='true'] .lg-badge__art { inline-size: 58px; block-size: 68px; }
+
+@container (min-width: 640px) {
+  .lg-stats__head { min-block-size: 100px; padding-inline: var(--space-24); gap: var(--space-16); }
+  .lg-stats__robot { inline-size: 70px; }
+  .lg-stats__name { font-size: 28px; }
+  .lg-stats__head .lg-stats__close { margin-block-start: var(--space-8); }
+  .lg-stats__facts { gap: var(--space-12); padding: var(--space-16) var(--space-24); }
+  /* Room for the icon beside the number. */
+  .lg-stats__item { display: grid; grid-template-columns: auto auto minmax(0, 1fr); align-items: baseline; align-content: center; column-gap: var(--space-8); padding: var(--space-8) var(--space-12); text-align: start; }
+  .lg-stats__item dt { display: contents; }
+  .lg-stats__icon { display: grid; grid-column: 1; grid-row: 1 / 3; align-self: center; margin-inline-end: var(--space-4); }
+  .lg-stats__value { grid-column: 2; grid-row: 1; }
+  .lg-stats__where { grid-column: 3; grid-row: 1; }
+  .lg-stats__label { grid-column: 2 / -1; grid-row: 2; }
+  .lg-stats__goals { padding: 0 var(--space-24) var(--space-20); }
+  .lg-goals { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-12); }
+  /* One badge on its own line, the other three under it. */
+  .lg-goals[data-featured='true'] { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .lg-goal[data-featured='true'] { grid-column: 1 / -1; }
+  /* Three narrow cards: the progress takes the card's whole width, so its bar stays long enough to read. */
+  .lg-goals[data-featured='true'] .lg-goal:not([data-featured]) { grid-template-areas: 'medal name' 'medal how' 'progress progress'; }
+}
+
+/* The dialog itself comes in as every Arcade dialog does; then the medals settle and the bars fill, once. */
+@media (prefers-reduced-motion: no-preference) {
+  .arcade[data-motion='full'] .lg-goal[data-earned='true'] .lg-goal__medal { animation: lg-medal .42s .18s var(--arc-ease-out) both; }
+  .arcade[data-motion='full'] .lg-goal__bar i { animation: lg-bar .6s .22s var(--arc-ease-out) both; }
+  .arcade[data-motion='full'] .lg-goal[data-featured='true']::after {
+    content: ''; position: absolute; inset: 0; pointer-events: none; opacity: 0;
+    background: linear-gradient(105deg, transparent 42%, rgb(255 244 208 / .22) 50%, transparent 58%) 0 0 / 300% 100% no-repeat; animation: lg-sheen .9s .5s ease-out;
+  }
+}
+@keyframes lg-medal { from { opacity: 0; transform: scale(.8); } }
+@keyframes lg-bar { from { inline-size: 0; } }
+@keyframes lg-sheen { from { opacity: 1; background-position: 100% 0; } to { opacity: 1; background-position: 0 0; } }

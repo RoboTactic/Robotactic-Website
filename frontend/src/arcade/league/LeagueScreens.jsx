@@ -14,7 +14,7 @@ import { createLeagueRound } from './leagueRound';
 import { LEAGUE, PRACTICE, problemText, reasonText } from './leagueText';
 import { LeaguePlayerEntry, usePlayer } from './LeaguePlayer';
 import { GAME_ICONS } from './LeagueBoards';
-import { BadgeMark } from './LeagueHud';
+import { BadgeMark } from './PlayerStats';
 import { celebrationFor, newBadges } from './playerCard';
 import { shareResult } from './shareCard';
 import './league.css';
