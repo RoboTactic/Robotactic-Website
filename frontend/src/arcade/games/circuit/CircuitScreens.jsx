@@ -2,18 +2,20 @@ import { useCallback, useRef, useState } from 'react';
 import ArcadeButton from '../../components/ArcadeButton/ArcadeButton';
 import ArcadeDialog from '../../components/ArcadeDialog/ArcadeDialog';
 import ArcadeIcon from '../../components/ArcadeIcon/ArcadeIcon';
+import GameSheetHead from '../../components/GameSheetHead/GameSheetHead';
 import Stars from '../../components/Stars/Stars';
 import CircuitGame from './CircuitGame';
+import CircuitLobbyArt from './CircuitLobbyArt';
 import { CIRCUIT_LEVELS, CLEAR_POINTS, MOVE_PENALTY, MOVE_POINTS, STAR_SCORES, TIME_POINTS, TIME_TARGETS, nextBoardIndex } from './rules';
-import { ARCADE_LEVELS, findGame } from '../../data/games';
-import { MAX_STARS_PER_LEVEL, getGameStars, getLevelStates } from '../../domain/progress';
+import { findGame } from '../../data/games';
+import { MAX_STARS_PER_LEVEL, getLevelStates } from '../../domain/progress';
 import { SECONDS, plural } from '../../services/plural';
 import { formatDuration } from '../../services/stopwatch';
 import { createRng, randomSeed } from '../../services/rng';
 import { useArcade } from '../../state/useArcade';
 import { useArcadeTitle } from '../../hooks/useArcadeTitle';
 import { useLanguage } from '../../../services/api/publicContentLanguage';
-import { LeagueLevels, ModeSwitch, useArcadeMode } from '../../league/LeagueScreens';
+import { LeagueLevels, useArcadeMode } from '../../league/LeagueScreens';
 
 const GAME_ID = 'circuit-rush';
 const game = findGame(GAME_ID);
@@ -55,30 +57,14 @@ export function CircuitSheet() {
   const closeRef = useRef(null);
   useArcadeTitle([`${game.name[0]} — ألعاب روبوتاكتيك | RoboTactic`, `${game.name[1]} — RoboTactic Arcade | RoboTactic`]);
   const levels = getLevelStates(record, GAME_ID);
-  const stars = getGameStars(record, GAME_ID);
-  const total = ARCADE_LEVELS.length * MAX_STARS_PER_LEVEL;
   const next = levels.find((level) => level.unlocked && level.stars === 0) ?? [...levels].reverse().find((level) => level.unlocked);
   const seconds = (ms) => plural(language, ms / 1000, SECONDS);
 
   return (
-    <div className="container circuit-sheet">
-      <header className="circuit-sheet__head">
-        <ArcadeButton to="/arcade" variant="quiet" icon="back" iconClassName="arc-flip-rtl" label={t('العودة إلى الألعاب', 'Back to the Arcade')} />
-        <div className="circuit-sheet__intro">
-          <h1 className="circuit-sheet__title">{t(game.name)}</h1>
-          <p className="circuit-sheet__summary">{t(game.summary)}</p>
-        </div>
-        <p className="circuit-sheet__stars">
-          <Stars count={1} max={1} size={18} />
-          <span className="sr-only">{t('نجوم هذه اللعبة', 'Stars in this game')}</span>
-          <strong><bdi>{stars} / {total}</bdi></strong>
-        </p>
-        <ArcadeButton variant="quiet" icon="info" className="circuit-sheet__help" onClick={() => setHelp(true)}>{t('كيف ألعب؟', 'How to play')}</ArcadeButton>
-      </header>
+    <div className="container arc-sheet">
+      <GameSheetHead gameId={GAME_ID} summary={game.summary} onHelp={() => setHelp(true)} />
 
-      <ModeSwitch gameId={GAME_ID} />
-
-      {mode === 'league' ? <LeagueLevels gameId={GAME_ID} /> : (
+      {mode === 'league' ? <LeagueLevels gameId={GAME_ID} lobby={<CircuitLobbyArt />} /> : (
         <ul className="circuit-sheet__levels" aria-label={t('اختر مستوى', 'Choose a level')}>
           {levels.map((level) => {
             const name = t(level.name);

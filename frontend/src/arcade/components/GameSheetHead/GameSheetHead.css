@@ -1,0 +1,46 @@
+/* A game's sheet and its head, the same for every game (GameSheetHead.jsx). Mobile first. */
+.arc-sheet { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-16); padding-block-start: var(--space-16); }
+.arc-sheet__top { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-12); }
+.arc-sheet__head { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: var(--space-8) var(--space-12); }
+.arc-sheet__intro { display: grid; gap: 2px; min-inline-size: 0; }
+.arc-sheet__title { font: 700 26px/36px var(--font-arabic); }
+.arcade[lang='en'] .arc-sheet__title { font-family: var(--font-latin); }
+.arc-sheet__summary { color: var(--arc-text-2); font-size: 15px; line-height: 24px; }
+.arc-sheet__stars { display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border-radius: var(--arc-radius-pill); background: var(--arc-surface-inset); }
+.arc-sheet__stars strong { color: var(--arc-text-accent); font: 700 15px/22px var(--font-latin); }
+/* The mode switch and the help button share one row; the Practice note takes the line under them. */
+.arc-sheet__bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-8); }
+.arc-sheet__bar .lg-mode { margin: 0; }
+.arc-sheet__bar .lg-mode__note { order: 1; flex: 1 0 100%; margin: 0; }
+@media (max-width: 479.98px) {
+  /* The one line of what to do takes the whole width, under the name and the stars. */
+  .arc-sheet__intro { display: contents; }
+  .arc-sheet__stars { grid-row: 1; grid-column: 3; }
+  .arc-sheet__summary { grid-row: 2; grid-column: 1 / -1; }
+  .arc-sheet__bar .lg-mode__option { padding-inline: 11px; }
+  .arc-sheet__bar .arc-sheet__help { padding-inline: 14px; }
+}
+/* No room for the button's words beside the mode switch (English needs more): the icon stays, the name is still read out. */
+@media (max-width: 359.98px) {
+  .arc-sheet { padding-block-start: var(--space-12); }
+  .arc-sheet__head { gap: var(--space-8); }
+  .arc-sheet__title { font-size: 22px; line-height: 30px; }
+  .arc-sheet__summary { font-size: 14px; line-height: 21px; }
+  .arc-sheet__stars { padding: 6px 10px; }
+  .arc-sheet__bar .arc-sheet__help { inline-size: var(--arc-target); padding: 0; }
+  .arc-sheet__help > span { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+}
+@media (max-width: 419.98px) {
+  .arcade[lang='en'] .arc-sheet__bar .arc-sheet__help { inline-size: var(--arc-target); padding: 0; }
+  .arcade[lang='en'] .arc-sheet__help > span { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+}
+@media (min-width: 768px) {
+  .arc-sheet { gap: var(--space-20); padding-block-start: var(--space-24); }
+  .arc-sheet__head { gap: var(--space-16); }
+  .arc-sheet__title { font-size: 30px; line-height: 40px; }
+}
+@media (min-width: 1000px) {
+  .arc-sheet__top { grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: var(--space-16); }
+  .arc-sheet__bar { display: grid; grid-template-columns: auto auto; gap: var(--space-4) var(--space-16); }
+  .arc-sheet__bar .lg-mode__note { grid-column: 1 / -1; inline-size: 0; min-inline-size: 100%; }
+}

@@ -1,0 +1,23 @@
+/* The League lobby's picture (LobbyScene.jsx): the World Map's green ground, as on the leaderboard's road. A picture:
+   physical left and top, it never mirrors. Sizes follow the picture's own box (cqi, cqb). */
+.arc-lobby {
+  position: relative; container-type: size; overflow: hidden; block-size: 148px; direction: ltr; pointer-events: none; user-select: none;
+  border: 1px solid var(--arc-border); border-radius: var(--arc-radius-card);
+  background:
+    radial-gradient(rgb(255 255 255 / .035) 1.5px, transparent 2px) 0 0 / 26px 26px,
+    radial-gradient(60% 55% at 45% 40%, #2A7049 0, transparent 72%), #1E5A3C;
+  box-shadow: var(--arc-shadow-1), inset 0 -48px 64px -48px rgb(0 0 0 / .4);
+}
+.arc-lobby__prop { position: absolute; block-size: auto; }
+.arc-lobby__prop[data-at='tree'] { right: 3%; top: 5%; inline-size: min(15cqi, 24cqb); }
+.arc-lobby__prop[data-at='bush'] { left: 3%; bottom: 4%; inline-size: min(12cqi, 18cqb); }
+.arc-lobby .arc-lobby__mascot { position: absolute; right: 4%; bottom: 5%; inline-size: min(23cqi, 52cqb); }
+/* The game's board lying on the ground. On a phone's band a square board is closer, and the band shows its middle. */
+.arc-lobby__board { position: absolute; left: 41%; top: 50%; translate: -50% -50%; transform: perspective(1100px) rotateX(16deg) rotateZ(-5deg); }
+.arc-lobby__board--square { inline-size: 64cqi; }
+@media (min-width: 720px) {
+  .arc-lobby { block-size: auto; }
+  .arc-lobby .arc-lobby__mascot { inline-size: min(27cqi, 31cqb); }
+  .arc-lobby__board { left: 46%; top: 45%; }
+  .arc-lobby__board--square { left: 43%; inline-size: min(74cqi, 82cqb); }
+}

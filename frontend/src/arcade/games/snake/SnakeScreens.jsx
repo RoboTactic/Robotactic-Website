@@ -2,17 +2,19 @@ import { useCallback, useRef, useState } from 'react';
 import ArcadeButton from '../../components/ArcadeButton/ArcadeButton';
 import ArcadeDialog from '../../components/ArcadeDialog/ArcadeDialog';
 import ArcadeIcon from '../../components/ArcadeIcon/ArcadeIcon';
+import GameSheetHead from '../../components/GameSheetHead/GameSheetHead';
 import Stars from '../../components/Stars/Stars';
 import SnakeGame from './SnakeGame';
+import SnakeLobbyArt from './SnakeLobbyArt';
 import { COMPLETION_BONUS, ENERGY_POINTS, QUICK_BONUS, SNAKE_LEVELS, STAR_SHARES, maxScore } from './rules';
-import { ARCADE_LEVELS, findGame } from '../../data/games';
-import { MAX_STARS_PER_LEVEL, getGameStars, getLevelStates } from '../../domain/progress';
+import { findGame } from '../../data/games';
+import { MAX_STARS_PER_LEVEL, getLevelStates } from '../../domain/progress';
 import { formatDuration } from '../../services/stopwatch';
 import { randomSeed } from '../../services/rng';
 import { useArcade } from '../../state/useArcade';
 import { useArcadeTitle } from '../../hooks/useArcadeTitle';
 import { useLanguage } from '../../../services/api/publicContentLanguage';
-import { LeagueLevels, ModeSwitch, useArcadeMode } from '../../league/LeagueScreens';
+import { LeagueLevels, useArcadeMode } from '../../league/LeagueScreens';
 
 const GAME_ID = 'robo-snake';
 const game = findGame(GAME_ID);
@@ -58,29 +60,13 @@ export function SnakeSheet() {
   const closeRef = useRef(null);
   useArcadeTitle([`${game.name[0]} — ألعاب روبوتاكتيك | RoboTactic`, `${game.name[1]} — RoboTactic Arcade | RoboTactic`]);
   const levels = getLevelStates(record, GAME_ID);
-  const stars = getGameStars(record, GAME_ID);
-  const total = ARCADE_LEVELS.length * MAX_STARS_PER_LEVEL;
   const next = levels.find((level) => level.unlocked && level.stars === 0) ?? [...levels].reverse().find((level) => level.unlocked);
 
   return (
-    <div className="container snake-sheet">
-      <header className="snake-sheet__head">
-        <ArcadeButton to="/arcade" variant="quiet" icon="back" iconClassName="arc-flip-rtl" label={t('العودة إلى الألعاب', 'Back to the Arcade')} />
-        <div className="snake-sheet__intro">
-          <h1 className="snake-sheet__title">{t(game.name)}</h1>
-          <p className="snake-sheet__summary">{t(game.summary)}</p>
-        </div>
-        <p className="snake-sheet__stars">
-          <Stars count={1} max={1} size={18} />
-          <span className="sr-only">{t('نجوم هذه اللعبة', 'Stars in this game')}</span>
-          <strong><bdi>{stars} / {total}</bdi></strong>
-        </p>
-        <ArcadeButton variant="quiet" icon="info" className="snake-sheet__help" onClick={() => setHelp(true)}>{t('كيف ألعب؟', 'How to play')}</ArcadeButton>
-      </header>
+    <div className="container arc-sheet">
+      <GameSheetHead gameId={GAME_ID} summary={game.summary} onHelp={() => setHelp(true)} />
 
-      <ModeSwitch gameId={GAME_ID} />
-
-      {mode === 'league' ? <LeagueLevels gameId={GAME_ID} /> : (
+      {mode === 'league' ? <LeagueLevels gameId={GAME_ID} lobby={<SnakeLobbyArt />} /> : (
         <ul className="snake-sheet__levels" aria-label={t('اختر مستوى', 'Choose a level')}>
           {levels.map((level) => {
             const name = t(level.name);

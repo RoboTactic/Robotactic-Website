@@ -40,6 +40,7 @@
 }
 .lg-player__form input:focus-visible { outline: 2px solid var(--arc-lime); outline-offset: 2px; }
 .lg-player__form input[aria-invalid='true'] { border-color: var(--arc-danger-border); }
+.lg-player .lg-player__hint { font-size: 13px; line-height: 20px; }
 .lg-player__actions { display: flex; flex-wrap: wrap; gap: var(--space-8); margin-block-start: var(--space-4); }
 .lg-player .lg-player__code {
   padding: var(--space-12) var(--space-16); text-align: center; font: 700 22px/32px var(--font-latin); letter-spacing: .08em;
@@ -48,6 +49,33 @@
 }
 .lg-player__check { display: flex; align-items: center; gap: var(--space-8); min-block-size: 44px; color: var(--arc-text); }
 .lg-player__check input { inline-size: 22px; block-size: 22px; accent-color: var(--arc-green); }
+
+/* The lobby: the join form beside a picture of the game (LeagueLevels, lobby). The picture stands on the left and the
+   form on the right in both languages; on a phone the picture is a band above the form. */
+.lg-lobby { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-16); }
+.lg-lobby > :not(.lg-player) { order: -1; }
+.lg-lobby .lg-player { align-content: center; gap: var(--space-16); max-inline-size: none; margin: 0; box-shadow: var(--arc-rim), var(--arc-shadow-1); }
+@media (max-width: 719.98px) { .lg-lobby { gap: var(--space-12); } .lg-lobby .lg-player { gap: var(--space-12); padding: var(--space-16); } .lg-lobby .lg-player__title + p { margin-block-start: calc(var(--space-8) * -1); } }
+.lg-lobby .lg-player__title { font-size: 22px; line-height: 32px; }
+.lg-lobby .lg-player__title + p { margin-block-start: calc(var(--space-12) * -1); font-size: 15px; line-height: 26px; }
+.lg-lobby :is(.lg-player, .lg-player__form) { grid-template-columns: minmax(0, 1fr); }
+.lg-lobby .lg-player__form input { inline-size: 100%; min-block-size: 56px; padding-inline: var(--space-16); font-size: 18px; }
+.lg-lobby .lg-player__form :is(.lg-problem, label:not(:first-child)) { margin-block-start: var(--space-4); }
+/* One main way on, full width; the code is second to it, and playing without a name reads as a link. */
+.lg-lobby .lg-player__actions { display: grid; gap: var(--space-12); margin-block-start: var(--space-8); }
+.lg-lobby .lg-player__actions .arc-button--primary { min-block-size: 56px; font-size: 17px; }
+.lg-lobby .lg-player__guest { white-space: normal; background: none; border-color: transparent; color: var(--arc-text-2); text-decoration: underline; text-decoration-color: var(--arc-border-strong); text-underline-offset: 6px; }
+@media (hover: hover) and (pointer: fine) { .lg-lobby .lg-player__guest:not(:disabled):hover { color: var(--arc-text); border-color: transparent; text-decoration-color: var(--arc-lime); } }
+@media (min-width: 720px) {
+  .lg-lobby { grid-template-columns: minmax(0, 1fr) minmax(340px, 1fr); gap: var(--space-20); min-block-size: 440px; }
+  .lg-lobby:dir(rtl) { grid-template-columns: minmax(340px, 1fr) minmax(0, 1fr); }
+  .lg-lobby:dir(rtl) > .lg-player { order: -2; }
+}
+@media (min-width: 1000px) {
+  .lg-lobby { grid-template-columns: minmax(0, 1.4fr) minmax(400px, 1fr); gap: var(--space-24); min-block-size: 480px; }
+  .lg-lobby:dir(rtl) { grid-template-columns: minmax(400px, 1fr) minmax(0, 1.4fr); }
+  .lg-lobby .lg-player { padding: var(--space-32); }
+}
 
 /* League levels on the game sheet */
 .lg-levels { margin-block: var(--space-16); }

@@ -17,7 +17,7 @@ const SIDE_WORDS = { top: ['أعلى', 'top'], right: ['يمين', 'right'], bot
   States are drawn with shape as well as colour: a powered conductor is bright and carries moving
   pulses, an unpowered one is dim and hollow at the pad, a block shows a cracked chip with an ✕.
 */
-function TileArt({ shape, spin, powered, onPath, leaks }) {
+export function TileArt({ shape, spin, powered, onPath, leaks }) {
   if (shape === 'block') {
     return (
       <svg className="circuit-tile__art" viewBox="0 0 100 100" aria-hidden="true" focusable="false">
@@ -47,7 +47,7 @@ function TileArt({ shape, spin, powered, onPath, leaks }) {
 }
 
 /* The power source: a battery block with a bolt. The core: a glowing sphere in two rings. Pictures only. */
-function Port({ kind, side, index, size, powered, won }) {
+export function Port({ kind, side, index, size, powered, won }) {
   const row = side === 'top' ? 1 : side === 'bottom' ? size + 2 : index + 2;
   const column = side === 'left' ? 1 : side === 'right' ? size + 2 : index + 2;
   return (

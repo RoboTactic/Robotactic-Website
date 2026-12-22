@@ -83,15 +83,16 @@ export function LeaguePlayerEntry({ onReady, children }) {
   return (
     <section className="lg-player" aria-labelledby={`${id}-title`}>
       <h2 id={`${id}-title`} className="lg-player__title">
-        {mode === 'create' ? t('اختر اسمك لتُحتسب نتائجك', 'Choose a nickname so your scores count') : t('استعد لاعبك', 'Bring back your player')}
+        {mode === 'create' ? t('اختر اسمك لتُحسب نتائجك', 'Choose a nickname so your scores count') : t('استعد لاعبك', 'Bring back your player')}
       </h2>
       <p>{mode === 'create'
-        ? t('يظهر هذا الاسم في لوحة الصدارة. مرة واحدة فقط، ولا نطلب بريدًا ولا بيانات شخصية.', 'This name shows on the leaderboard. Just once, with no email or personal details.')
+        ? t('يظهر هذا الاسم في لوحة الصدارة، ونستخدمه لذلك فقط. لا نطلب بريدًا ولا بيانات شخصية.', 'This name shows on the leaderboard and is used only for that. No email or personal details.')
         : t('أدخل اسمك ورمز اللاعب الذي حفظته عند الانضمام.', 'Enter your nickname and the Player Code you saved when you joined.')}</p>
       <form className="lg-player__form" onSubmit={submit} noValidate>
         <label htmlFor={`${id}-nick`}>{t('الاسم', 'Nickname')}</label>
         <input id={`${id}-nick`} value={nickname} onChange={(event) => setNickname(event.target.value)} autoComplete="nickname"
-          maxLength={16} required aria-invalid={problem === 'nickname_invalid' || problem === 'nickname_taken' || undefined} aria-describedby={message ? `${id}-problem` : undefined} />
+          maxLength={16} required aria-invalid={problem === 'nickname_invalid' || problem === 'nickname_taken' || undefined} aria-describedby={message ? `${id}-problem` : mode === 'create' ? `${id}-hint` : undefined} />
+        {mode === 'create' && !message && <p id={`${id}-hint`} className="lg-player__hint">{t('من 3 إلى 16 حرفًا بلغة واحدة، ويمكن إضافة أرقام أو\u00a0_', '3 to 16 letters in one language; digits and\u00a0_\u00a0are fine')}</p>}
         {mode === 'restore' && (
           <>
             <label htmlFor={`${id}-code`}>{t('رمز اللاعب', 'Player Code')}</label>

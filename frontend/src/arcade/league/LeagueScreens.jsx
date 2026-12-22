@@ -93,8 +93,8 @@ function Problem({ code, onRetry }) {
   );
 }
 
-/* The game sheet's League mode: the player, then the five levels. */
-export function LeagueLevels({ gameId }) {
+/* The game sheet's League mode: the player, then the five levels. lobby: a picture of the game to stand beside the join form (a game without one shows the form alone). */
+export function LeagueLevels({ gameId, lobby }) {
   const { t } = useLanguage();
   const available = useLeagueAvailable();
   const player = usePlayer();
@@ -102,11 +102,12 @@ export function LeagueLevels({ gameId }) {
   if (available === null || player.status === 'loading') return <p className="lg-wait" role="status">{t('جارٍ التحميل…', 'Loading…')}</p>;
   if (player.status === 'error') return <Problem code={player.problem} onRetry={player.reload} />;
   if (player.status === 'none') {
-    return (
+    const entry = (
       <LeaguePlayerEntry onReady={player.setPlayer}>
-        <ArcadeButton to={`/arcade/${gameId}?mode=practice`} variant="quiet" icon="flask">{t('العب دون اسم (لا تُحتسب النتيجة)', 'Play without a nickname (scores don’t count)')}</ArcadeButton>
+        <ArcadeButton to={`/arcade/${gameId}?mode=practice`} variant="quiet" icon="flask" className="lg-player__guest">{t('العب دون اسم (لا تُحتسب النتيجة)', 'Play without a nickname (scores don’t count)')}</ArcadeButton>
       </LeaguePlayerEntry>
     );
+    return lobby ? <div className="lg-lobby">{entry}{lobby}</div> : entry;
   }
   return (
     <section className="lg-levels" aria-labelledby="lg-levels-title">

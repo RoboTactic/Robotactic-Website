@@ -2,18 +2,20 @@ import { useRef, useState } from 'react';
 import ArcadeButton from '../../components/ArcadeButton/ArcadeButton';
 import ArcadeDialog from '../../components/ArcadeDialog/ArcadeDialog';
 import ArcadeIcon from '../../components/ArcadeIcon/ArcadeIcon';
+import GameSheetHead from '../../components/GameSheetHead/GameSheetHead';
 import Stars from '../../components/Stars/Stars';
 import PairsGame from './PairsGame';
+import PairsLobbyArt from './PairsLobbyArt';
 import { PAIRS_LEVELS, starTargets } from './rules';
 import { TILES, TURNS } from './pairsText';
-import { ARCADE_LEVELS, findGame } from '../../data/games';
-import { MAX_STARS_PER_LEVEL, getGameStars, getLevelStates } from '../../domain/progress';
+import { findGame } from '../../data/games';
+import { MAX_STARS_PER_LEVEL, getLevelStates } from '../../domain/progress';
 import { plural } from '../../services/plural';
 import { formatDuration } from '../../services/stopwatch';
 import { useArcade } from '../../state/useArcade';
 import { useArcadeTitle } from '../../hooks/useArcadeTitle';
 import { useLanguage } from '../../../services/api/publicContentLanguage';
-import { LeagueLevels, ModeSwitch, useArcadeMode } from '../../league/LeagueScreens';
+import { LeagueLevels, useArcadeMode } from '../../league/LeagueScreens';
 
 const GAME_ID = 'robo-pairs';
 const game = findGame(GAME_ID);
@@ -52,31 +54,15 @@ export function PairsSheet() {
   const closeRef = useRef(null);
   useArcadeTitle([`${game.name[0]} — ألعاب روبوتاكتيك | RoboTactic`, `${game.name[1]} — RoboTactic Arcade | RoboTactic`]);
   const levels = getLevelStates(record, GAME_ID);
-  const stars = getGameStars(record, GAME_ID);
-  const total = ARCADE_LEVELS.length * MAX_STARS_PER_LEVEL;
   // The level to play next gets the one primary button: the first open level without stars, else the last open one.
   const next = levels.find((level) => level.unlocked && level.stars === 0) ?? [...levels].reverse().find((level) => level.unlocked);
   const turns = (count) => plural(language, count, TURNS);
 
   return (
-    <div className="container pairs-sheet">
-      <header className="pairs-sheet__head">
-        <ArcadeButton to="/arcade" variant="quiet" icon="back" iconClassName="arc-flip-rtl" label={t('العودة إلى الألعاب', 'Back to the Arcade')} />
-        <div className="pairs-sheet__intro">
-          <h1 className="pairs-sheet__title">{t(game.name)}</h1>
-          <p className="pairs-sheet__summary">{t('اقلب البطاقات وطابق القطع المتشابهة.', 'Turn the tiles and match the parts.')}</p>
-        </div>
-        <p className="pairs-sheet__stars">
-          <Stars count={1} max={1} size={18} />
-          <span className="sr-only">{t('نجوم هذه اللعبة', 'Stars in this game')}</span>
-          <strong><bdi>{stars} / {total}</bdi></strong>
-        </p>
-        <ArcadeButton variant="quiet" icon="info" className="pairs-sheet__help" onClick={() => setHelp(true)}>{t('كيف ألعب؟', 'How to play')}</ArcadeButton>
-      </header>
+    <div className="container arc-sheet">
+      <GameSheetHead gameId={GAME_ID} summary={['اقلب البطاقات وطابق القطع المتشابهة.', 'Turn the tiles and match the parts.']} onHelp={() => setHelp(true)} />
 
-      <ModeSwitch gameId={GAME_ID} />
-
-      {mode === 'league' ? <LeagueLevels gameId={GAME_ID} /> : (
+      {mode === 'league' ? <LeagueLevels gameId={GAME_ID} lobby={<PairsLobbyArt />} /> : (
         <ul className="pairs-sheet__levels" aria-label={t('اختر مستوى', 'Choose a level')}>
           {levels.map((level) => {
             const targets = starTargets(level.id);
