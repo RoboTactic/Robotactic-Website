@@ -11,7 +11,7 @@ const FIRST_LEVEL = ARCADE_LEVELS[0].name; // the untimed level that is always o
 
 /*
   Arcade settings in the shared modal dialog (focus stays inside, Escape closes it).
-  Sound (off by default), reduced motion, and resetting progress, which always asks first.
+  Sound (off by default), background music, reduced motion, and resetting progress, which always asks first.
   The confirmation is a second view of the same dialog, not a dialog on top of a dialog.
 */
 export default function SettingsDialog({ open, onClose }) {
@@ -62,6 +62,16 @@ export default function SettingsDialog({ open, onClose }) {
               description={t('مغلق افتراضيًا، ولن تسمع أي صوت حتى تفعّله.', 'Off by default. You hear nothing until you turn it on.')}
               checked={record.settings.sound}
               onChange={actions.setSound}
+              onText={t('مفعّل', 'On')} offText={t('مغلق', 'Off')}
+            />
+            <Switch
+              label={t('موسيقى الخلفية', 'Background music')}
+              description={record.settings.sound
+                ? t('موسيقى هادئة أثناء اللعب. أغلقها لتسمع مؤثرات اللعبة فقط.', 'Soft music while you play. Turn it off to hear only the game’s effects.')
+                : t('فعّل الصوت أولًا لتشغيل الموسيقى.', 'Turn sound on first to play music.')}
+              checked={record.settings.sound && record.settings.music}
+              disabled={!record.settings.sound}
+              onChange={actions.setMusic}
               onText={t('مفعّل', 'On')} offText={t('مغلق', 'Off')}
             />
             <Switch

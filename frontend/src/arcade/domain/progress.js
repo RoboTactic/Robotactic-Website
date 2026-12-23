@@ -5,7 +5,7 @@ import { ARCADE_GAMES, ARCADE_LEVELS } from '../data/games.js';
 
   One versioned record holds the visitor's settings and, per game and level, the best stars and
   the game's own best results (for Robo Pairs: fewest moves and fastest time):
-    { version: 1, settings: { sound, reducedMotion, slowBelt, oneRobot },
+    { version: 1, settings: { sound, music, reducedMotion, slowBelt, oneRobot },
       progress: { [gameId]: { [levelId]: { stars, best: { [key]: number }, legacyBest? } } },
       rules: { 'robo-pairs': 2 } }
   `best` was added in Phase 2 as an optional field, so Phase 1 records still read as they are.
@@ -24,10 +24,10 @@ export const MAX_TOTAL_STARS = ARCADE_GAMES.length * ARCADE_LEVELS.length * MAX_
 /* Upper bound for any best value (24 h in ms covers moves, times and scores). */
 export const MAX_BEST_VALUE = 86_400_000;
 
-/* Sound stays off until the visitor turns it on; reduced motion also follows the device setting;
+/* Sound stays off until the visitor turns it on; music plays only with sound on; reduced motion also follows the device setting;
    slowBelt (Phase 4) halves Robo Factory's belt speed on every level. A record saved before a
    setting existed simply gets its default: nothing else in the record changes. */
-export const DEFAULT_SETTINGS = Object.freeze({ sound: false, reducedMotion: false, slowBelt: false, oneRobot: false });
+export const DEFAULT_SETTINGS = Object.freeze({ sound: false, music: true, reducedMotion: false, slowBelt: false, oneRobot: false });
 /* oneRobot (A1): Robo Factory sends one robot at a time; noted on Classic results only (D4). */
 
 /* Classic rules versions whose change moves old bests aside (D14a). */

@@ -18,7 +18,7 @@ import { ARCADE_LEVELS } from '../../data/games';
 import { getLevelStates } from '../../domain/progress';
 import { createRng, randomSeed } from '../../services/rng';
 import { useArcade, useReducedMotion } from '../../state/useArcade';
-import { useArcadeShell, useArcadeSound, useDocumentHidden } from '../../hooks/useGameHooks';
+import { useArcadeMusic, useArcadeShell, useArcadeSound, useDocumentHidden } from '../../hooks/useGameHooks';
 import { setContentLanguage, useLanguage } from '../../../services/api/publicContentLanguage';
 import { brand } from '../../../data/site';
 
@@ -240,6 +240,7 @@ export default function FactoryGame({ levelId, onRestart, league = null }) {
   // (factory-nawaf.css), so a phone in either orientation plays directly. The other games keep D13.
   const durationMs = stepDuration(levelId, state.step, slowBelt, { oneRobot: state.oneRobot });
   const beltRunning = isBeltRunning({ belt: level.belt, started, finished, paused, settingsOpen, hidden });
+  useArcadeMusic(!finished && !paused && !settingsOpen && !hidden);
   const onElapse = useCallback(() => dispatch({ type: 'advance' }), [dispatch]);
   usePauseSignal(league, dispatch, paused || settingsOpen || hidden, started && !finished);
   const timer = useStepTimer({ durationMs, running: beltRunning, stepKey: state.step, onElapse });

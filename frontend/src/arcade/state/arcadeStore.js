@@ -3,6 +3,7 @@ import {
 } from '../domain/progress.js';
 import { createArcadeStorage } from '../services/arcadeStorage.js';
 import { clearFaceLabRounds } from '../services/faceLabSession.js';
+import { playCue } from '../services/sound.js';
 
 /*
   The Arcade's single source of state: the progress record plus two facts for the UI.
@@ -44,7 +45,12 @@ export function createArcadeStore(storage = createArcadeStorage()) {
       listeners.add(listener);
       return () => listeners.delete(listener);
     },
-    setSound: (on) => commit(updateSettings(snapshot.record, { sound: on })),
+    /* Turning sound on plays a short chime at once, so the visitor hears that it works. */
+    setSound(on) {
+      commit(updateSettings(snapshot.record, { sound: on }));
+      if (on) playCue('match');
+    },
+    setMusic: (on) => commit(updateSettings(snapshot.record, { music: on })),
     setReducedMotion: (on) => commit(updateSettings(snapshot.record, { reducedMotion: on })),
     setSlowBelt: (on) => commit(updateSettings(snapshot.record, { slowBelt: on })),
     setOneRobot: (on) => commit(updateSettings(snapshot.record, { oneRobot: on })),

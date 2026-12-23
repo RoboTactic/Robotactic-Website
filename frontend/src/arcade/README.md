@@ -54,9 +54,9 @@ and 5 (ids `expert` and `legend`), now shown as Professional and Engineer.
 data/games.js           catalogue: games, levels, which bests each game keeps
 domain/progress.js      progress rules: unlocking, stars, bests, validation (+ tests)
 games/pairs/rules.js    Robo Pairs rules: deck, reducer, star targets (+ tests, simulated players)
-services/               storage adapter, seeded rng, stopwatch, plurals, Web Audio cues (+ tests)
+services/               storage adapter, seeded rng, stopwatch, plurals, Web Audio cues and background music (+ tests)
 state/                  the single store (useSyncExternalStore) and its React hooks
-hooks/                  game-screen hooks: clock, sound, media queries, settings shell
+hooks/                  game-screen hooks: clock, sound, music, media queries, settings shell
 components/             visual system: buttons, badges, stars, levels, dialog, mascot, cards
 components/ArcadeWorld/ the Hub's World Map: geometry of the three compositions (+ tests), the fitted world, signs
 components/ArcadeWorld/WorldArt.jsx  the World Map art: rendered 3D pictures (assets/world3d) of the land, buildings and props, under an SVG sky (see the file header)
@@ -115,7 +115,7 @@ Progress, levels, routes and settings are read exactly as before.
 ## Saved progress
 
 One versioned record in `localStorage` (`robotactic-arcade`) holds the settings (sound off by
-default, reduced motion, slower belt off by default) and, per game and level, the best stars and
+default, background music on whenever sound is on, reduced motion, slower belt off by default) and, per game and level, the best stars and
 the game's own bests (Robo Pairs: fewest moves and fastest time; Face Lab: fewest checks and
 fastest time; Robo Factory: highest score; Circuit Rush, Robo Recall and Robo Snake: highest score and fastest time). A record saved before a setting existed gets that
 setting's default and keeps everything else. On every read the record is rebuilt field by field. Unknown

@@ -12,7 +12,7 @@ import { createRng, randomSeed } from '../../services/rng';
 import { MOVES, plural } from '../../services/plural';
 import { formatDuration } from '../../services/stopwatch';
 import { useArcade, useReducedMotion } from '../../state/useArcade';
-import { useArcadeShell, useArcadeSound, useDocumentHidden, useStopwatch } from '../../hooks/useGameHooks';
+import { useArcadeMusic, useArcadeShell, useArcadeSound, useDocumentHidden, useStopwatch } from '../../hooks/useGameHooks';
 import { useLanguage } from '../../../services/api/publicContentLanguage';
 import { useRoundState } from '../../league/useLeagueRound';
 
@@ -71,6 +71,7 @@ export default function CircuitGame({ levelId, boardIndex, onRestart, onNewBoard
   const paused = pauseMode !== null;
   const inProgress = state.phase === 'playing';
   const clock = useStopwatch(inProgress && !paused && !settingsOpen && !hidden);
+  useArcadeMusic(!finished && !paused && !settingsOpen && !hidden);
 
   // The round tells its board up (so Restart replays the same one).
   useEffect(() => { onNewBoard?.(state.boardIndex); }, [state.boardIndex, onNewBoard]);

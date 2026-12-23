@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { createStopwatch, readStopwatch, startStopwatch, stopStopwatch } from '../services/stopwatch';
-import { playCue } from '../services/sound';
+import { startMusic } from '../services/music';
+import { playCue, unlockSound } from '../services/sound';
 import { useArcade } from '../state/useArcade';
 
 /* Shared by the Arcade layout and game screens: the settings dialog (open state and opener). */
@@ -11,7 +12,23 @@ export const useArcadeShell = () => useContext(ArcadeShellContext);
 export function useArcadeSound() {
   const { record } = useArcade();
   const enabled = record.settings.sound;
+  useEffect(() => {
+    if (!enabled) return undefined;
+    const events = ['touchend', 'click', 'keydown'];
+    events.forEach((type) => document.addEventListener(type, unlockSound, true));
+    return () => events.forEach((type) => document.removeEventListener(type, unlockSound, true));
+  }, [enabled]);
   return useCallback((name) => { if (enabled) playCue(name); }, [enabled]);
+}
+
+/*
+  Background music while a round is being played: pass false when it is paused, finished or hidden.
+  Needs both settings, sound and music. calm leaves out the melody, for a game followed by ear.
+*/
+export function useArcadeMusic(playing, { calm = false } = {}) {
+  const { record } = useArcade();
+  const on = playing && record.settings.sound && record.settings.music;
+  useEffect(() => (on ? startMusic({ calm }) : undefined), [on, calm]);
 }
 
 /*

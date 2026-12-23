@@ -18,7 +18,7 @@ import { FaceLabApiError, checkRobot, createRound, resumeRound } from '../../ser
 import { clearFaceLabRound, readFaceLabRound, saveFaceLabRound } from '../../services/faceLabSession';
 import { formatDuration } from '../../services/stopwatch';
 import { useArcade, useReducedMotion } from '../../state/useArcade';
-import { useArcadeShell, useArcadeSound, useDocumentHidden, useStopwatch } from '../../hooks/useGameHooks';
+import { useArcadeMusic, useArcadeShell, useArcadeSound, useDocumentHidden, useStopwatch } from '../../hooks/useGameHooks';
 import { useOrientationGate } from '../../hooks/useOrientationGate';
 import OrientationGate from '../../components/OrientationGate/OrientationGate';
 import { useLanguage } from '../../../services/api/publicContentLanguage';
@@ -143,6 +143,7 @@ export default function FaceLabGame({ levelId, onRestart, league = null }) {
   // opens with Resume focused (D13b).
   const gate = useOrientationGate({ enabled: !ended, inProgress: ready && started && !ended, onReturn: () => setPauseMode('pause') });
   const clock = useStopwatch(ready && started && !ended && !paused && !settingsOpen && !hidden && !gate.active);
+  useArcadeMusic(ready && !ended && !paused && !settingsOpen && !hidden && !gate.active);
   const readClock = clock.read;
   const readTime = useCallback(() => offsetMs + readClock(), [offsetMs, readClock]);
 

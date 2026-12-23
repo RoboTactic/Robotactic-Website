@@ -10,7 +10,7 @@ const statuses = (record, gameId) => getLevelStates(record, gameId).map((level) 
 
 test('a new visitor starts with sound off, motion following the device, and only Trainee open in every game', () => {
   const record = createDefaultRecord();
-  assert.deepEqual(record.settings, { sound: false, reducedMotion: false, slowBelt: false, oneRobot: false });
+  assert.deepEqual(record.settings, { sound: false, music: true, reducedMotion: false, slowBelt: false, oneRobot: false });
   assert.equal(record.version, RECORD_VERSION);
   assert.equal(MAX_TOTAL_STARS, 90); // six games × five levels × three stars (C84)
   assert.equal(getTotalStars(record), 0);
@@ -60,14 +60,14 @@ test('reset clears every game but keeps the sound and motion settings', () => {
   for (const game of ARCADE_GAMES) record = recordLevelResult(record, game.id, 'trainee', { stars: 3 });
   record = resetProgress(record);
   assert.equal(getTotalStars(record), 0);
-  assert.deepEqual(record.settings, { sound: true, reducedMotion: true, slowBelt: true, oneRobot: false });
+  assert.deepEqual(record.settings, { sound: true, music: true, reducedMotion: true, slowBelt: true, oneRobot: false });
 });
 
 test('settings accept booleans for known keys only', () => {
   const record = createDefaultRecord();
   assert.equal(updateSettings(record, { sound: 'yes', volume: 9, reducedMotion: 1 }), record);
   assert.equal(updateSettings(record, null), record);
-  assert.deepEqual(updateSettings(record, { sound: true }).settings, { sound: true, reducedMotion: false, slowBelt: false, oneRobot: false });
+  assert.deepEqual(updateSettings(record, { sound: true }).settings, { sound: true, music: true, reducedMotion: false, slowBelt: false, oneRobot: false });
 });
 
 test('unreadable saved data falls back to a fresh record and is reported as recovered', () => {
@@ -92,7 +92,7 @@ test('saved data is rebuilt field by field: wrong types, unknown keys and markup
     },
   });
   assert.equal(recovered, false);
-  assert.deepEqual(record.settings, { sound: false, reducedMotion: true, slowBelt: false, oneRobot: false });
+  assert.deepEqual(record.settings, { sound: false, music: true, reducedMotion: true, slowBelt: false, oneRobot: false });
   assert.deepEqual(Object.keys(record.progress), ARCADE_GAMES.map((game) => game.id));
   const level = (stars) => ({ stars, best: {} });
   assert.deepEqual(record.progress['robo-factory'], { trainee: level(2), engineer: level(0), expert: level(0), master: level(0), legend: level(0) },
@@ -174,7 +174,7 @@ test('a record saved before the slower-belt setting existed keeps every game\'s 
   } };
   const { record, recovered } = normalizeRecord(saved);
   assert.equal(recovered, false);
-  assert.deepEqual(record.settings, { sound: true, reducedMotion: false, slowBelt: false, oneRobot: false });
+  assert.deepEqual(record.settings, { sound: true, music: true, reducedMotion: false, slowBelt: false, oneRobot: false });
   assert.deepEqual(record.progress['robo-pairs'].trainee, saved.progress['robo-pairs'].trainee);
   assert.deepEqual(record.progress['robo-pairs'].engineer, saved.progress['robo-pairs'].engineer);
   assert.deepEqual(record.progress['face-lab'].trainee, saved.progress['face-lab'].trainee);

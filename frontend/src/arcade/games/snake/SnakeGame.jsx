@@ -9,7 +9,7 @@ import { ARCADE_LEVELS } from '../../data/games';
 import { MAX_BEST_VALUE, getLevelStates } from '../../domain/progress';
 import { formatDuration } from '../../services/stopwatch';
 import { useArcade, useReducedMotion } from '../../state/useArcade';
-import { useArcadeShell, useArcadeSound, useDocumentHidden, useStopwatch } from '../../hooks/useGameHooks';
+import { useArcadeMusic, useArcadeShell, useArcadeSound, useDocumentHidden, useStopwatch } from '../../hooks/useGameHooks';
 import { useLanguage } from '../../../services/api/publicContentLanguage';
 import { usePauseSignal, useRoundState } from '../../league/useLeagueRound';
 
@@ -76,6 +76,7 @@ export default function SnakeGame({ levelId, seed, onRestart, onNew, league = nu
   const frozen = paused || settingsOpen || hidden;
   const running = state.phase === 'playing' && !frozen;
   const clock = useStopwatch(running);
+  useArcadeMusic(!finished && !frozen);
   const interval = stepMs(state);
   const quick = state.phase === 'playing' && quickOpen(state);
 

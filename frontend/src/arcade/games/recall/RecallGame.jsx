@@ -12,7 +12,7 @@ import { ARCADE_LEVELS } from '../../data/games';
 import { MAX_BEST_VALUE, getLevelStates } from '../../domain/progress';
 import { formatDuration } from '../../services/stopwatch';
 import { useArcade, useReducedMotion } from '../../state/useArcade';
-import { useArcadeShell, useArcadeSound, useDocumentHidden, useStopwatch } from '../../hooks/useGameHooks';
+import { useArcadeMusic, useArcadeShell, useArcadeSound, useDocumentHidden, useStopwatch } from '../../hooks/useGameHooks';
 import { useLanguage } from '../../../services/api/publicContentLanguage';
 import { useRoundState } from '../../league/useLeagueRound';
 
@@ -102,6 +102,8 @@ export default function RecallGame({ levelId, seed, onRestart, onNew, league = n
   const frozen = paused || settingsOpen || hidden;
   const running = !finished && !frozen;
   const clock = useStopwatch(running);
+  // No melody here: the player remembers the signals by their tones too.
+  useArcadeMusic(running, { calm: true });
   const now = () => clockBase + Math.round(clock.read());
 
   // During play the site footer is hidden; on short landscape screens recall.css also hides the header.

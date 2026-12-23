@@ -18,7 +18,7 @@ import { createRng, randomSeed } from '../../services/rng';
 import { PAIRS, plural } from '../../services/plural';
 import { formatDuration } from '../../services/stopwatch';
 import { useArcade, useReducedMotion } from '../../state/useArcade';
-import { useArcadeShell, useArcadeSound, useDocumentHidden, useStopwatch } from '../../hooks/useGameHooks';
+import { useArcadeMusic, useArcadeShell, useArcadeSound, useDocumentHidden, useStopwatch } from '../../hooks/useGameHooks';
 import { useOrientationGate } from '../../hooks/useOrientationGate';
 import OrientationGate from '../../components/OrientationGate/OrientationGate';
 import { useLanguage } from '../../../services/api/publicContentLanguage';
@@ -122,6 +122,7 @@ export default function PairsGame({ levelId, onRestart, league = null }) {
   const shuffleSeq = state.event?.shuffledSlots?.length ? state.event.seq : null;
   const shuffling = shuffleSeq !== null && shuffleShown !== shuffleSeq && !reduceMotion;
   const clock = useStopwatch(inProgress && !frozen && !revealing && !shuffling);
+  useArcadeMusic(!finished && !frozen);
   const missShowing = state.event?.type === 'miss' && state.faceUp.length === 2;
 
   // Load this level's tile faces before they are needed.
