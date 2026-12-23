@@ -66,7 +66,8 @@ export function SnakeSheet() {
     <div className="container arc-sheet">
       <GameSheetHead gameId={GAME_ID} summary={game.summary} onHelp={() => setHelp(true)} />
 
-      {mode === 'league' ? <LeagueLevels gameId={GAME_ID} lobby={<SnakeLobbyArt />} /> : (
+      {mode === 'league' ? <LeagueLevels gameId={GAME_ID} lobby={<SnakeLobbyArt />}
+        about={(id) => ({ picture: <MiniArena levelId={id} />, facts: t(SNAKE_LEVELS[id].challenge) })} /> : (
         <ul className="snake-sheet__levels" aria-label={t('اختر مستوى', 'Choose a level')}>
           {levels.map((level) => {
             const name = t(level.name);

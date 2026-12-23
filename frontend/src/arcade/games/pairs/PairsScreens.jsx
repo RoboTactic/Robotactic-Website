@@ -5,7 +5,7 @@ import ArcadeIcon from '../../components/ArcadeIcon/ArcadeIcon';
 import GameSheetHead from '../../components/GameSheetHead/GameSheetHead';
 import Stars from '../../components/Stars/Stars';
 import PairsGame from './PairsGame';
-import PairsLobbyArt from './PairsLobbyArt';
+import PairsLobbyArt, { PairsLevelArt } from './PairsLobbyArt';
 import { PAIRS_LEVELS, starTargets } from './rules';
 import { TILES, TURNS } from './pairsText';
 import { findGame } from '../../data/games';
@@ -62,7 +62,8 @@ export function PairsSheet() {
     <div className="container arc-sheet">
       <GameSheetHead gameId={GAME_ID} summary={['اقلب البطاقات وطابق القطع المتشابهة.', 'Turn the tiles and match the parts.']} onHelp={() => setHelp(true)} />
 
-      {mode === 'league' ? <LeagueLevels gameId={GAME_ID} lobby={<PairsLobbyArt />} /> : (
+      {mode === 'league' ? <LeagueLevels gameId={GAME_ID} lobby={<PairsLobbyArt />}
+        about={(id) => { const { columns, rows } = PAIRS_LEVELS[id]; return { picture: <PairsLevelArt columns={columns} rows={rows} />, facts: <>{plural(language, columns * rows, TILES)} · <bdi>{columns} × {rows}</bdi></> }; }} /> : (
         <ul className="pairs-sheet__levels" aria-label={t('اختر مستوى', 'Choose a level')}>
           {levels.map((level) => {
             const targets = starTargets(level.id);

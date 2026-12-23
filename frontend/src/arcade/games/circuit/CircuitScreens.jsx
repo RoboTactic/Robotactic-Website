@@ -64,7 +64,8 @@ export function CircuitSheet() {
     <div className="container arc-sheet">
       <GameSheetHead gameId={GAME_ID} summary={game.summary} onHelp={() => setHelp(true)} />
 
-      {mode === 'league' ? <LeagueLevels gameId={GAME_ID} lobby={<CircuitLobbyArt />} /> : (
+      {mode === 'league' ? <LeagueLevels gameId={GAME_ID} lobby={<CircuitLobbyArt />}
+        about={(id) => ({ picture: <MiniBoard levelId={id} />, facts: <>{t('لوحة', 'Board')} <bdi>{CIRCUIT_LEVELS[id].size} × {CIRCUIT_LEVELS[id].size}</bdi></> })} /> : (
         <ul className="circuit-sheet__levels" aria-label={t('اختر مستوى', 'Choose a level')}>
           {levels.map((level) => {
             const name = t(level.name);

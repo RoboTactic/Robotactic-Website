@@ -529,7 +529,7 @@ test("League boards and admin tools: ranking, privacy, permissions, audit and co
       assert.equal((await standing("robo-pairs", "Lima")).body.status, "no_result");
       const { rows: [again] } = await pool.query(`SELECT * FROM arcade_round.open_league_round($1, $2::uuid, 'robo-pairs', 'trainee', 1::smallint, $3, $4, '{}', NULL, now())`,
         [players.Lima.device.hash, randomUUID(), randomBytes(64), randomBytes(32)]);
-      assert.deepEqual([again.status, again.attempts_left], ["opened", 4], "today's attempts are back");
+      assert.deepEqual([again.status, again.attempts_left], ["opened", 4], "their rounds are back");
     });
 
     // Every League row as the owner sees it, ordered: what an undo must bring back exactly.
@@ -660,6 +660,100 @@ test("League boards and admin tools: ranking, privacy, permissions, audit and co
       for (const table of ["league_publications", "league_daily_level", "league_daily_game"]) await assert.rejects(asOwner(`DELETE FROM arcade_round.${table}`), /snapshot_immutable/);
       await assert.rejects(owner.query(readSql("rollback/030_league_resets.down.sql")), /must not be rolled back/);
       await owner.query("ROLLBACK");
+    });
+
+    // The weekly rule as a jar of rounds: five to start, one more each Sunday 00:00 in Riyadh, never above five.
+    const week = (day) => Math.floor((Date.parse(day) - Date.parse("2000-01-02")) / (7 * 864e5));
+    const jar = (days, today) => {
+      const used = days.map(week).sort((a, b) => a - b);
+      let left = 5;
+      for (let w = used[0] ?? week(today); w <= week(today); w += 1) {
+        left -= used.filter((item) => item === w).length;
+        if (w < week(today)) left = Math.min(5, left + 1);
+      }
+      return left;
+    };
+    const dayAfter = (day, days) => new Date(Date.parse(day) + days * 864e5).toISOString().slice(0, 10);
+    const roundOn = (id, game, level, day) => asOwner(`INSERT INTO arcade_round.league_rounds (round_id, player_id, game, level, competition_day, status, issued_at, reason)
+      VALUES ($1, $2, $3, $4, $5::date, 'no_result', ($5::date + time '12:00') AT TIME ZONE 'Asia/Riyadh', 'expired')`, [randomUUID(), id, game, level, day]);
+    const leftAt = async (id, game, level, at) => (await asOwner("SELECT arcade_round.league_rounds_left($1, $2, $3, $4::timestamptz) AS n", [id, game, level, at])).rows[0].n;
+
+    await t.test("034: rounds left are a jar of five that gains one every Sunday, for 30 random players' histories over 14 weeks", async () => {
+      await addPlayer("Weekly");
+      const id = players.Weekly.id;
+      const first = "2027-02-03"; // a Wednesday
+      assert.deepEqual([week("2027-02-06"), week("2027-02-07")], [week(first), week(first) + 1], "the week turns on a Sunday");
+      let seed = 7; const random = () => { seed = (seed * 1103515245 + 12345) % 2147483648; return seed / 2147483648; };
+      let checked = 0;
+      for (const game of ["robo-factory", "robo-pairs", "face-lab", "circuit-rush", "robo-recall", "robo-snake"]) {
+        for (const level of ["trainee", "engineer", "expert", "master", "legend"]) {
+          const days = []; const eager = random();
+          for (let d = 0; d < 98; d += 1) {
+            const day = dayAfter(first, d);
+            while (jar(days, day) > 0 && random() < eager * 0.5) { days.push(day); await roundOn(id, game, level, day); }
+            if (d % 9 === 0 || d === 97) { assert.equal(await leftAt(id, game, level, `${day}T09:00:00Z`), jar(days, day), `${game} ${level} ${day}: ${days}`); checked += 1; }
+          }
+        }
+      }
+      assert.ok(checked >= 300);
+    });
+
+    await t.test("034: opening a round takes one; none left is refused until Sunday 00:00 in Riyadh; two quiet weeks give two", async () => {
+      await addPlayer("Opener");
+      const { hash } = players.Opener.device;
+      await asOwner("SELECT arcade_round.set_league_window('2027-02-01T00:00:00+03', '2027-06-01T00:00:00+03')");
+      const open = async (at, level = "trainee") => { const { rows: [row] } = await pool.query("SELECT * FROM arcade_round.open_league_round($1, $2::uuid, 'robo-pairs', $5, 1::smallint, $3, $4, '{}', NULL, $6::timestamptz)", [hash, randomUUID(), randomBytes(64), randomBytes(32), level, at]); return [row.status, row.attempts_left]; };
+      const used = async (at) => (await pool.query("SELECT used FROM arcade_round.league_status($1, $2::timestamptz) WHERE game = 'robo-pairs' AND level = 'trainee'", [hash, at])).rows[0].used;
+      for (const left of [4, 3, 2, 1, 0]) assert.deepEqual(await open("2027-02-03T09:00:00Z"), ["opened", left]);
+      assert.equal(await used("2027-02-03T09:00:00Z"), 5);
+      assert.deepEqual(await open("2027-02-04T09:00:00Z"), ["attempts_exhausted", 0], "the next day brings nothing");
+      assert.deepEqual(await open("2027-02-04T09:00:00Z", "engineer"), ["opened", 4], "other levels are counted apart");
+      assert.deepEqual(await open("2027-02-06T20:59:59Z"), ["attempts_exhausted", 0], "Saturday 23:59:59 in Riyadh");
+      assert.deepEqual(await open("2027-02-06T21:00:00Z"), ["opened", 0], "Sunday 00:00 in Riyadh");
+      assert.equal(await used("2027-02-21T09:00:00Z"), 3, "two Sundays later: two rounds");
+      assert.equal(await used("2027-05-30T09:00:00Z"), 0, "never more than five");
+      // Eight opens at once, against a full jar: never more than five in all, one of them open.
+      await addPlayer("Racer");
+      const race = await Promise.allSettled(Array.from({ length: 8 }, () => pool.query("SELECT status FROM arcade_round.open_league_round($1, $2::uuid, 'robo-pairs', 'trainee', 1::smallint, $3, $4, '{}', NULL, '2027-02-03T09:00:00Z')", [players.Racer.device.hash, randomUUID(), randomBytes(64), randomBytes(32)])));
+      const outcomes = race.map((item) => (item.status === "fulfilled" ? item.value.rows[0].status : item.reason.message));
+      assert.ok(outcomes.every((item) => ["opened", "attempts_exhausted", "storage_busy"].includes(item)), JSON.stringify(outcomes));
+      const raced = (await asOwner("SELECT status FROM arcade_round.league_rounds WHERE player_id = $1", [players.Racer.id])).rows;
+      assert.equal(raced.length, outcomes.filter((item) => item === "opened").length);
+      assert.ok(raced.length >= 1 && raced.length <= 5 && raced.filter((row) => row.status === "open").length === 1);
+      const reserve = async (at) => (await pool.query("SELECT status FROM arcade_round.reserve_league_board($1, $2::uuid, 'master', 1, ARRAY['k1'], $3::timestamptz)", [hash, randomUUID(), at])).rows[0].status;
+      for (let i = 0; i < 5; i += 1) await roundOn(players.Opener.id, "circuit-rush", "master", "2027-02-03");
+      assert.equal(await reserve("2027-02-06T20:59:59Z"), "attempts_exhausted", "no board is reserved without a round left");
+      await assert.rejects(pool.query("SELECT arcade_round.league_rounds_left($1, 'robo-pairs', 'trainee', now())", [players.Opener.id]), /permission denied/);
+      await assert.rejects(pool.query("SELECT * FROM arcade_round.league_rounds_rule"), /permission denied/);
+    });
+
+    await t.test("034: its rollback brings back five a day; applied to a League with rounds, everyone starts with five", async () => {
+      await owner.query("CREATE TABLE IF NOT EXISTS public.schema_migrations (name TEXT PRIMARY KEY)");
+      const today = new Date().toISOString();
+      await addPlayer("Before");
+      const { id, device } = players.Before;
+      const riyadh = new Date(Date.now() + 3 * 36e5).toISOString().slice(0, 10);
+      for (let i = 0; i < 5; i += 1) await asOwner(`INSERT INTO arcade_round.league_rounds (round_id, player_id, game, level, competition_day, status, issued_at, reason)
+        VALUES ($1, $2, 'robo-pairs', 'trainee', $3, 'no_result', now() - interval '1 second', 'expired')`, [randomUUID(), id, riyadh]);
+      const used = async () => (await pool.query("SELECT used FROM arcade_round.league_status($1, $2::timestamptz) WHERE game = 'robo-pairs' AND level = 'trainee'", [device.hash, today])).rows[0].used;
+      const source = async () => (await owner.query("SELECT proname, prosrc FROM pg_proc WHERE pronamespace = 'arcade_round'::regnamespace AND proname IN ('open_league_round', 'reserve_league_board', 'league_status') ORDER BY proname")).rows;
+      const weekly = await source();
+      await owner.query(readSql("rollback/034_league_weekly_rounds.down.sql"));
+      assert.equal(await used(), 5, "five used today, by the daily rule");
+      assert.ok((await source()).every((row) => !/league_rounds_left/.test(row.prosrc)));
+      await owner.query(`BEGIN; ${readSql("migrations/034_league_weekly_rounds.sql")} COMMIT;`);
+      assert.deepEqual(await source(), weekly);
+      assert.equal(await used(), 0, "rounds of the daily rule are not counted");
+      await asOwner(`INSERT INTO arcade_round.league_rounds (round_id, player_id, game, level, competition_day, status, issued_at, reason)
+        VALUES ($1, $2, 'robo-pairs', 'trainee', $3, 'no_result', now(), 'expired')`, [randomUUID(), id, riyadh]);
+      assert.equal(await used(), 1, "a round opened since is");
+      // After "Reset the League" the table is empty, but an undo can bring the old rounds back: the rule still starts now.
+      const startsAt = async () => (await asOwner("SELECT starts_at = '-infinity' AS always FROM arcade_round.league_rounds_rule")).rows[0].always;
+      await owner.query(readSql("rollback/034_league_weekly_rounds.down.sql"));
+      assert.equal((await adminAs("super", "POST", "/reset", { confirm: "RESET" })).status, 200);
+      assert.equal((await asOwner("SELECT count(*)::int AS c FROM arcade_round.league_rounds")).rows[0].c, 0);
+      await owner.query(`BEGIN; ${readSql("migrations/034_league_weekly_rounds.sql")} COMMIT;`);
+      assert.equal(await startsAt(), false);
     });
   } finally {
     if (server) await new Promise((resolve) => server.close(resolve));

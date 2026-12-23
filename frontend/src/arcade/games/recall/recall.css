@@ -274,3 +274,7 @@
 @keyframes recall-lobby-light {
   40%, 60% { border-color: #FFFFFF; background-color: rgb(var(--signal-rgb) / .7); box-shadow: 0 0 0 3px rgb(var(--signal-rgb) / .45), 0 0 26px 2px rgb(var(--signal-rgb) / .5); }
 }
+
+/* The signals in the League's list of levels: they fit the plate. */
+.lg-level__art .recall-mini { grid-area: 1 / 1; margin: 0; grid-template-columns: repeat(2, 1fr); gap: 5px; inline-size: min(80cqi, 78cqb); padding: 6px; }
+.lg-level__art .recall-mini i { inline-size: auto; block-size: auto; aspect-ratio: 1; }

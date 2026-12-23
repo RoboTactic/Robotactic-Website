@@ -354,3 +354,8 @@ html.rt-arcade-playing .arcade { padding-block-end: 0; }
 .pairs-rank__label, .pairs-rank__total { color: var(--arc-text-2); font-size: 13px; line-height: 20px; }
 .pairs-rank__name { color: var(--arc-text); font: 700 18px/26px var(--font-arabic); }
 .arcade[lang='en'] .pairs-rank__name { font-family: var(--font-latin); }
+
+/* A level's board in the League's list (PairsLevelArt): it fits the plate by its longer side. */
+.pairs-level-art { display: grid; grid-template-columns: repeat(var(--columns), 1fr); gap: 3px; inline-size: min(80cqi, 84cqb * var(--columns) / var(--rows)); padding: 5px; border-radius: 10px; background: rgb(7 17 27 / .55); }
+.pairs-level-art img { display: block; min-inline-size: 0; inline-size: 100%; aspect-ratio: 1; border-radius: 15%; }
+.pairs-level-art img[data-up] { background: var(--arc-card-face); }

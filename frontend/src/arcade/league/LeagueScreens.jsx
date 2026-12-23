@@ -3,6 +3,7 @@ import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-do
 import ArcadeButton from '../components/ArcadeButton/ArcadeButton';
 import ArcadeDialog from '../components/ArcadeDialog/ArcadeDialog';
 import ArcadeIcon from '../components/ArcadeIcon/ArcadeIcon';
+import Mascot from '../components/Mascot/Mascot';
 import { ARCADE_LEVELS, findGame } from '../data/games';
 import { formatDuration } from '../services/stopwatch';
 import { useArcadeTitle } from '../hooks/useArcadeTitle';
@@ -23,7 +24,7 @@ import './league.css';
   The League inside the Arcade (RELEASE-PLAN.md stage E):
     /arcade/<game>                    the game sheet. While the competition runs it opens on the League side
                                       (?mode=practice for Practice): the player, and the five levels with
-                                      today's rounds left and the best result. Play starts the round at once
+                                      the rounds left and the best result. Play starts the round at once
     /arcade/<game>/<level>/league     a competitive round: a gate (rounds left, best, Start), then the
                                       game's own screen playing on the server, then the server's result
   A League round also earns the level's stars on this device. Practice keeps its own routes and screens. A round's points come only from the server.
@@ -39,6 +40,7 @@ export const useArcadeMode = () => {
   useEffect(() => { if (choice) chosen = choice; }, [choice]);
   return arcadeMode(choice ?? chosen, useLeague());
 };
+const ROUNDS = 5; // the most rounds a level holds (migration 034)
 const pointsText = (points) => `${points} / 1000`;
 /* A round's time left, h:mm:ss (rounds last up to two hours). */
 const clockText = (ms) => {
@@ -93,8 +95,9 @@ function Problem({ code, onRetry }) {
   );
 }
 
-/* The game sheet's League mode: the player, then the five levels. lobby: a picture of the game to stand beside the join form (a game without one shows the form alone). */
-export function LeagueLevels({ gameId, lobby }) {
+/* The game sheet's League mode: the player, then the five levels. lobby: a picture of the game to stand beside the join form (a game without one shows the form alone).
+   about(levelId): { picture, facts }, the level's own drawing and what makes it harder, from the game. */
+export function LeagueLevels({ gameId, lobby, about }) {
   const { t } = useLanguage();
   const available = useLeagueAvailable();
   const player = usePlayer();
@@ -109,40 +112,52 @@ export function LeagueLevels({ gameId, lobby }) {
     );
     return lobby ? <div className="lg-lobby">{entry}{lobby}</div> : entry;
   }
+  const rows = status.levels && ARCADE_LEVELS.map((level) => ({ ...status.levels.find((item) => item.game === gameId && item.level === level.id), level }));
+  // The level to play next is marked: the round left open, else the first level not tried yet.
+  const next = rows && (rows.find((row) => row.openRound) ?? rows.find((row) => !row.best && row.attemptsLeft > 0));
+  const left = rows && rows.reduce((sum, row) => sum + (row.attemptsLeft ?? 0), 0);
   return (
     <section className="lg-levels" aria-labelledby="lg-levels-title">
-      <header className="lg-levels__head">
-        <h2 id="lg-levels-title" className="lg-levels__title">{t('كل جولة تُحتسب', 'Every round counts')}</h2>
-        <p className="lg-levels__player"><ArcadeIcon name="check" size={16} /> <bdi>{player.player.nickname}</bdi></p>
-        <p className="lg-levels__note">{t('خمس جولات لكل مستوى في اليوم، وكل جولة تبدأها تُحسب منها. نتيجتك تظهر في لوحة الصدارة فور انتهاء الجولة.', 'Five rounds per level each day, and every round you start is one of them. Your result is on the leaderboard as soon as the round ends.')}</p>
+      <header className="lg-charge">
+        <Mascot glow={false} className="lg-charge__robot" />
+        <div className="lg-charge__who">
+          <h2 id="lg-levels-title" className="lg-charge__name"><bdi>{player.player.nickname}</bdi></h2>
+          {rows && <p>{t(`باقي لك ${left} من ${rows.length * ROUNDS} جولة في هذه اللعبة`, `${left} of ${rows.length * ROUNDS} rounds left in this game`)}</p>}
+        </div>
+        <p className="lg-charge__refill">{t('جولة جديدة لكل مستوى', 'A new round per level')} <strong>{t('كل يوم أحد', 'every Sunday')}</strong></p>
       </header>
       {status.problem && <Problem code={status.problem} onRetry={status.reload} />}
-      {!status.levels && !status.problem && <p className="lg-wait" role="status">{t('جارٍ التحميل…', 'Loading…')}</p>}
-      {status.levels && (
+      {!rows && !status.problem && <p className="lg-wait" role="status">{t('جارٍ التحميل…', 'Loading…')}</p>}
+      {rows && (
         <ul className="lg-levels__list">
-          {ARCADE_LEVELS.map((level) => {
-            const row = status.levels.find((item) => item.game === gameId && item.level === level.id);
+          {rows.map((row) => {
+            const { level, attemptsLeft = 0, best, openRound } = row;
             const name = t(level.name);
+            const { picture, facts } = about(level.id);
             return (
-              <li key={level.id} className="lg-level" data-open={row?.openRound ? 'true' : undefined}>
-                <h3 className="lg-level__name">{name}</h3>
-                <p className="lg-level__meta">
-                  <span>{t(`الجولات المتبقية اليوم: ${row?.attemptsLeft ?? 0} من 5`, `Rounds left today: ${row?.attemptsLeft ?? 0} of 5`)}</span>
-                  <span>{row?.best
-                    ? <>{t('الأفضل', 'Best')}: <bdi dir="ltr">{pointsText(row.best.points)}</bdi> · <bdi>{formatDuration(row.best.playTimeMs)}</bdi></>
-                    : t('لا نتيجة بعد', 'No result yet')}</span>
+              <li key={level.id} className="lg-level" data-next={row === next || undefined}>
+                <span className="lg-level__art" aria-hidden="true">{picture}</span>
+                <h3 className="lg-level__name">{name}{row === next && !openRound && <> <span className="lg-level__next">{t('التالي', 'Next')}</span></>}</h3>
+                <p className="lg-level__facts">{facts}</p>
+                <p className="lg-level__rounds">
+                  <span className="lg-battery" aria-hidden="true">{Array.from({ length: ROUNDS }, (_, i) => <i key={i} data-on={i < attemptsLeft || undefined} />)}</span>
+                  <span className="lg-level__left"><span className="sr-only">{t('الجولات المتبقية:', 'Rounds left:')} </span>{t(`${attemptsLeft} من ${ROUNDS}`, `${attemptsLeft} of ${ROUNDS}`)}</span>
                 </p>
-                {row?.openRound && <p className="lg-level__open"><ArcadeIcon name="pause" size={16} /> {t('لديك جولة مفتوحة هنا', 'You have an open round here')}</p>}
-                {row?.attemptsLeft || row?.openRound
-                  ? <ArcadeButton to={leagueHref(gameId, level.id)} state={{ play: true }} variant="primary" icon="play" label={t(`العب «${name}»`, `Play ${name}`)}>
-                    {row?.openRound && !STREAMED.includes(gameId) ? t('متابعة', 'Continue') : t('العب', 'Play')}
+                <p className="lg-level__best">{best
+                  ? <>{t('الأفضل', 'Best')}: <bdi dir="ltr">{best.points}<span className="lg-level__of"> / 1000</span></bdi> · <bdi>{formatDuration(best.playTimeMs)}</bdi></>
+                  : t('لا نتيجة بعد', 'No result yet')}</p>
+                {openRound && <p className="lg-level__open"><ArcadeIcon name="pause" size={16} /> {t('لديك جولة مفتوحة هنا', 'You have an open round here')}</p>}
+                {attemptsLeft || openRound
+                  ? <ArcadeButton to={leagueHref(gameId, level.id)} state={{ play: true }} variant="primary" icon="play" className="lg-level__play" label={t(`العب «${name}»`, `Play ${name}`)}>
+                    {openRound && !STREAMED.includes(gameId) ? t('متابعة', 'Continue') : t('العب', 'Play')}
                   </ArcadeButton>
-                  : <ArcadeButton to={`/arcade/${gameId}?mode=practice`} variant="secondary" icon="flask" label={t(`انتهت جولات اليوم في «${name}». تدرّب دون احتساب`, `Today’s rounds at ${name} are used. Practise, not scored`)}>{t('تدرّب حتى الغد', 'Practise until tomorrow')}</ArcadeButton>}
+                  : <ArcadeButton to={`/arcade/${gameId}?mode=practice`} variant="secondary" icon="flask" className="lg-level__play" label={t(`لم تبقَ لك جولات في «${name}». تدرّب دون احتساب`, `No rounds left at ${name}. Practise, not scored`)}>{t('تدرّب', 'Practise')}</ArcadeButton>}
               </li>
             );
           })}
         </ul>
       )}
+      <p className="lg-levels__note">{t('ما لا تلعبه يتجمّع حتى خمس جولات لكل مستوى، وكل جولة تبدأها تُحسب. نتيجتك تظهر في لوحة الصدارة فور انتهاء الجولة.', 'Unused rounds add up to five per level, and every round you start counts. Your result is on the leaderboard as soon as the round ends.')}</p>
     </section>
   );
 }
@@ -233,7 +248,7 @@ function LeagueResultDialog({ open, response, problem, attemptsLeft, gameId, lev
         </dl>
       )}
       {!problem && !completed && <p>{t(reasonText(league.reason))}</p>}
-      {attemptsLeft !== null && <p className="lg-result__left">{t(`الجولات المتبقية اليوم في هذا المستوى: ${attemptsLeft}`, `Rounds left today at this level: ${attemptsLeft}`)}</p>}
+      {attemptsLeft !== null && <p className="lg-result__left">{t(`الجولات المتبقية في هذا المستوى: ${attemptsLeft}`, `Rounds left at this level: ${attemptsLeft}`)}</p>}
       <div className="arc-dialog__actions">
         {attemptsLeft > 0 && <ArcadeButton ref={primary} variant="primary" icon="play" onClick={onAgain}>{t('جولة أخرى', 'Another round')}</ArcadeButton>}
         <ArcadeButton ref={attemptsLeft > 0 ? undefined : primary} variant="secondary" icon="back" iconClassName="arc-flip-rtl" onClick={onBack}>{t('المستويات', 'Levels')}</ArcadeButton>
@@ -292,7 +307,7 @@ export function LeagueLevelRoute({ gameId, levelId, Game }) {
     playNow.current = false;
     navigate(location.pathname, { replace: true, state: null });
     if (row.openRound && !streamed) resume(); else start();
-  }, [row]); // eslint-disable-line react-hooks/exhaustive-deps -- once, when today's rounds are known
+  }, [row]); // eslint-disable-line react-hooks/exhaustive-deps -- once, when the rounds left are known
 
   // The round is over when the server says so, or stops when it cannot go on.
   useEffect(() => {
@@ -311,7 +326,7 @@ export function LeagueLevelRoute({ gameId, levelId, Game }) {
     return () => { unsubscribe(); window.clearTimeout(timer); };
   }, [client]); // eslint-disable-line react-hooks/exhaustive-deps -- one subscription per round
 
-  // A round under way warns before the page is closed or reloaded (it would count as one of today's rounds).
+  // A round under way warns before the page is closed or reloaded (it would count as one of their rounds).
   useEffect(() => {
     if (phase !== 'playing') return undefined;
     const warn = (event) => { event.preventDefault(); event.returnValue = ''; };
@@ -351,11 +366,11 @@ export function LeagueLevelRoute({ gameId, levelId, Game }) {
           {row && (
             <>
               <dl className="lg-gate__figures">
-                <div><dt>{t('الجولات المتبقية اليوم', 'Rounds left today')}</dt><dd><bdi dir="ltr">{row.attemptsLeft} / 5</bdi></dd></div>
+                <div><dt>{t('الجولات المتبقية', 'Rounds left')}</dt><dd><bdi dir="ltr">{row.attemptsLeft} / 5</bdi></dd></div>
                 <div><dt>{t('أفضل نتيجة', 'Best result')}</dt><dd>{row.best ? <><bdi dir="ltr">{pointsText(row.best.points)}</bdi> · <bdi>{formatDuration(row.best.playTimeMs)}</bdi></> : t('لا نتيجة بعد', 'No result yet')}</dd></div>
               </dl>
               <ul className="lg-gate__rules">
-                <li>{t('كل جولة تبدأها تُحسب من جولات اليوم، حتى لو تركتها.', 'Every round you start counts as one of today’s rounds, even if you leave it.')}</li>
+                <li>{t('كل جولة تبدأها تُحسب من جولاتك، حتى لو تركتها. وتأتيك جولة جديدة كل يوم أحد.', 'Every round you start is one of your rounds, even if you leave it. A new one comes every Sunday.')}</li>
                 <li>{t('النقاط وزمن اللعب يحسبهما الخادم من حركاتك. الوضع الكلاسيكي دون مساعدات.', 'Points and play time are worked out by the server from your moves. Classic mode, no aids.')}</li>
                 {streamed && <li>{t('تبدأ اللعبة فور فتح الجولة. انقطاع الاتصال ينهي الجولة دون نتيجة.', 'The game starts as soon as the round opens. A lost connection ends the round without a result.')}</li>}
               </ul>

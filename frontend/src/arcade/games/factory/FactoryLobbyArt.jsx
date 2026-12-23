@@ -15,3 +15,15 @@ export default function FactoryLobbyArt() {
     </LobbyScene>
   );
 }
+
+/* A robot to build for each level of the League's list. The kit's gradients come once, with the first level. */
+const ROBOTS = {
+  trainee: { chassis: 'wheels', shell: 'green', antenna: 'ball', face: 'happy' },
+  engineer: { chassis: 'legs', shell: 'lime', antenna: 'twin', face: 'wow' },
+  expert: { chassis: 'tracks', shell: 'navy', antenna: 'dish', face: 'what' },
+  master: { chassis: 'hover', shell: 'silver', antenna: 'coil', face: 'love' },
+  legend: { chassis: 'tracks', shell: ['lime', 'navy'], antenna: 'dish', face: ['happy', 'wow'] },
+};
+export function FactoryLevelArt({ levelId }) {
+  return <>{levelId === 'trainee' && <KitDefinitions />}<FactoryRobot parts={ROBOTS[levelId]} className="rf-level-art" /></>;
+}

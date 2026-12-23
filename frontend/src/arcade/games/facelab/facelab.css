@@ -397,3 +397,6 @@
   .fl-lobby__robot { bottom: 14%; inline-size: 30cqi; }
   .fl-lobby__robot--right { left: 38%; bottom: 7%; }
 }
+
+/* A robot in the League's list of levels (FaceLabLevelArt). */
+.fl-level-art { inline-size: auto; block-size: 88cqb; }

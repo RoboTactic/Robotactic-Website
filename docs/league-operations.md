@@ -80,9 +80,16 @@ functions that need it refuse with `not_configured` (fail closed).
   5-minute grace period: its result counts only if it arrives before `ends_at + 5 minutes` (server clock); at or after
   that instant it gets no result (`after_close`), and the round is no longer valid (`round_expired`).
 
-**Daily rounds** (C59): five competitive rounds per player per game and level per **Asia/Riyadh calendar day**.
-The day turns over at 00:00 Riyadh time (21:00 UTC). Every opened round counts. Opening another round ends the
-open one (decision 9).
+**Weekly rounds** (owner request of 2026-12-23, migration 034; replaces C59's five a day): at each level of each game a
+player starts with **five** competitive rounds, and **one more comes every Sunday at 00:00 Riyadh time** (Saturday 21:00
+UTC). Unused rounds are kept, up to five at a time. Every opened round counts. Opening another round ends the open one
+(decision 9).
+- `league_rounds_left` works the balance out from the player's rounds; nothing is stored per player. Rounds opened before
+  migration 034 was applied are not counted (`league_rounds_rule.starts_at`): everyone starts with five.
+- Apply 034 before deploying the website. In between, the deployed website plays by the new rule and shows the right
+  number at each level; only the total on the map's player plate is off, so deploy soon after.
+- Rollback: `backend/database/rollback/034_league_weekly_rounds.down.sql` brings back five a day. Run it before the
+  rollback of 033.
 
 **Limits:** `SELECT arcade_round.set_limit('<name>', <value>);`. Approved values are from release decision 3.
 Values marked *owner* have no approved number yet and must be decided before activation.
@@ -286,7 +293,7 @@ after verifying the request (step 1), then delete the player's row as in step 2.
 
 Dashboard → League → Players. Both can be undone there until the closing copy (list "Resets").
 
-- **Reset scores** (one player): deletes their rounds, results and bests and gives back today's attempts. The player,
+- **Reset scores** (one player): deletes their rounds, results and bests and gives back their five rounds. The player,
   nickname and Player Code stay. They leave the boards at once; daily copies do not change.
 - **Reset the League**: the admin types `RESET`. It deletes every player, round, result and daily copy. The schedule,
   the limits, the Circuit boards (used ones stay used) and both audit logs stay. Everyone joins again. If today's copy

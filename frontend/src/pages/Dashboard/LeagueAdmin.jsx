@@ -126,8 +126,8 @@ function ResetDialog({ target, language, onDone, onCancel }) {
           <p>{all
             ? t(['يحذف كل اللاعبين ورموزهم وكل النتائج ولوحات الصدارة المنشورة. على كل لاعب التسجيل من جديد. يبقى موعد المسابقة كما هو. يمكنك التراجع عنه من هذه الصفحة حتى إغلاق النتائج.',
               'Removes every player and their code, every result and every published leaderboard. Everyone has to join again. The competition dates stay. You can undo it on this page until the results close.'], language)
-            : t([`يحذف كل نتائج «${target.nickname}» وجولاته ويعيد له محاولات اليوم. يبقى اسمه ورمزه. يختفي من اللوحات فورًا. يمكنك التراجع عنه من هذه الصفحة حتى إغلاق النتائج.`,
-              `Removes all of ${target.nickname}’s results and rounds, and gives back today’s attempts. Their nickname and code stay. They leave the boards at once. You can undo it on this page until the results close.`], language)}</p>
+            : t([`يحذف كل نتائج «${target.nickname}» وجولاته ويعيد له جولاته الخمس في كل مستوى. يبقى اسمه ورمزه. يختفي من اللوحات فورًا. يمكنك التراجع عنه من هذه الصفحة حتى إغلاق النتائج.`,
+              `Removes all of ${target.nickname}’s results and rounds, and gives back their five rounds at each level. Their nickname and code stay. They leave the boards at once. You can undo it on this page until the results close.`], language)}</p>
           {all && (
             <label className="la-field">
               <span>{t(['للتأكيد اكتب', 'To confirm, type'], language)} <bdi dir="ltr" lang="en">RESET</bdi></span>

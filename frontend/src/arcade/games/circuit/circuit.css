@@ -253,3 +253,7 @@
 .circuit-lobby .circuit-tile { cursor: default; }
 .circuit-lobby .circuit-board * { animation-iteration-count: 5 !important; }
 .circuit-lobby .circuit-core__ring { animation: none !important; }
+
+/* The board in the League's list of levels: it fits the plate. */
+.lg-level__art .circuit-mini { grid-area: 1 / 1; margin: 0; grid-template-columns: repeat(var(--size), 1fr); gap: 3px; inline-size: min(80cqi, 78cqb); padding: 6px; }
+.lg-level__art .circuit-mini i { inline-size: auto; block-size: auto; aspect-ratio: 1; }

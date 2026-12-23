@@ -5,7 +5,7 @@ const repository = require("../database/leagueRepository");
 /*
   Competitive League rounds (RELEASE-PLAN.md stage D). A League round is a server-held round
   (roundProtocolService, migration 018) stored through the League functions of migration 021, so that
-  it belongs to the player of the requesting device, counts as one of the day's five attempts at its
+  it belongs to the player of the requesting device, counts as one of the rounds left (weekly rule) at its
   level (C59), ends the player's other open round (decision 9), and is timed and scored by the server:
     - every action is replayed by the games' own rules (the round engine); the device never sends a
       score, a result or a time the server trusts;
@@ -110,7 +110,7 @@ function createLeagueService({ pool, keys, poolKeys = null, now = Date.now, rttC
   const readRtt = (value) => (value === undefined ? null : Number.isInteger(value) && value >= 0 && value <= 60_000 ? value : undefined);
 
   return {
-    /* body { game, level } → 201 the round's first view and roundId; league: { status, attemptsLeft today at this level, expiresAt }. */
+    /* body { game, level } → 201 the round's first view and roundId; league: { status, attemptsLeft at this level, expiresAt }. */
     async open(deviceHash, body) {
       if (!isPlainObject(body) || !hasOnly(body, ["game", "level"]) || !GAMES.includes(body.game) || !LEVELS.includes(body.level)) throw leagueError("bad_request");
       const ctx = context(deviceHash);
@@ -136,7 +136,7 @@ function createLeagueService({ pool, keys, poolKeys = null, now = Date.now, rttC
       return { ...viewed, league: { status, points, playTimeMs, reason, expiresAt: iso(expiresAt) } };
     },
 
-    /* Today's attempts left and the player's bests, per game and level; the open round if any. */
+    /* The rounds left (the weekly rule, migration 034: used is 5 minus them) and the player's bests, per game and level; the open round if any. */
     async status(deviceHash) {
       const ctx = context(deviceHash);
       const rows = await repository.leagueStatus(pool, { deviceHash, now: ctx.now });

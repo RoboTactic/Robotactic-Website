@@ -320,3 +320,6 @@
 /* The League lobby's picture (SnakeLobbyArt.jsx): the arena itself, still. The orb pulses a few times, then rests. */
 .snake-lobby .snake-arena { inline-size: 100%; }
 .snake-lobby .snake-arena * { animation-iteration-count: 3 !important; }
+
+/* The arena in the League's list of levels: it fits the plate. */
+.lg-level__art .snake-mini { grid-area: 1 / 1; margin: 0; inline-size: auto; block-size: min(84cqi, 84cqb); }

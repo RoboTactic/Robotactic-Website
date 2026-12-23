@@ -6,15 +6,15 @@ import ArcadeIcon from '../components/ArcadeIcon/ArcadeIcon';
 import { ARCADE_GAMES } from '../data/games';
 import { useLanguage } from '../../services/api/publicContentLanguage';
 import { useFeatureVisibility } from '../../services/api/FeatureVisibility';
-import { leagueMe } from './leagueApi';
+import { leagueMe, leagueStatus } from './leagueApi';
 import { CHALLENGE_GOAL, challengeDone, challengeGame, earnedBadges, roundsLeft } from './playerCard';
 import PlayerStats from './PlayerStats';
 import { PRIZES } from './prizes';
 import { useLeague } from './useLeagueAvailable';
 
 /*
-  The player's plate on the World Map (owner request of 2026-12-20): who plays here (nickname, best place, rounds left
-  today; it opens PlayerStats.jsx), today's challenge, and how scoring works. On the wide map it lies on the grass under the road; on portrait
+  The player's plate on the World Map (owner request of 2026-12-20): who plays here (nickname, best place, rounds
+  left; it opens PlayerStats.jsx), today's challenge, and how scoring works. On the wide map it lies on the grass under the road; on portrait
   screens it sits between the heading and the map. Only listed games count for the challenge and the rounds left.
 */
 function Panel({ open, onClose, title, children }) {
@@ -45,7 +45,7 @@ function ScoringPanel({ games }) {
     <div className="lg-how">
       <ul>
         <li>{t('كل جولة تمنحك حتى 1000 نقطة، وتُحتسب أفضل جولة لك في كل مستوى.', 'A round gives up to 1000 points. Your best round at each level counts.')}</li>
-        <li>{t('لديك 5 جولات لكل مستوى في اليوم. كل جولة تبدأها تُحسب منها.', 'You have 5 rounds per level each day. Every round you start is one of them.')}</li>
+        <li>{t('تبدأ بـ 5 جولات لكل مستوى، وتأتيك جولة جديدة كل يوم أحد. ما لا تلعبه يتجمّع حتى 5، وكل جولة تبدأها تُحسب.', 'You start with 5 rounds per level, and a new one comes every Sunday. Unused rounds add up to 5, and every round you start counts.')}</li>
         <li>{t('مجموع اللعبة هو مجموع أفضل نتائجك في مستوياتها الخمسة، حتى 5000 نقطة.', 'A game’s total adds your best result at its five levels, up to 5000 points.')}</li>
         <li>{t('عند تساوي النقاط يتقدّم الأقل زمن لعب.', 'On equal points, less play time comes first.')}</li>
       </ul>
@@ -65,11 +65,16 @@ export default function LeagueHud({ placement }) {
   const { open: running } = useLeague();
   const { isListed } = useFeatureVisibility();
   const [me, setMe] = useState(undefined); // undefined: not known (yet), null: no player on this device
+  const [levels, setLevels] = useState(null); // the rounds left at each level, from the server
   const [panel, setPanel] = useState(null); // 'player' | 'scoring'
   useEffect(() => {
     let active = true;
     // A card that cannot load is simply not shown: the map and the challenge stay usable.
-    leagueMe().then((player) => { if (active) setMe(player); }, () => {});
+    leagueMe().then((player) => {
+      if (!active) return undefined;
+      setMe(player);
+      return player ? leagueStatus().then((data) => { if (active) setLevels(data.levels); }) : undefined;
+    }).catch(() => {});
     return () => { active = false; };
   }, []);
   const games = ARCADE_GAMES.filter((game) => isListed(game.id));
@@ -85,8 +90,8 @@ export default function LeagueHud({ placement }) {
           <span className="lg-hud__name"><bdi>{me.nickname}</bdi>{earnedBadges(me).length > 0 && <span className="lg-hud__badges"><span aria-hidden="true">★</span> <bdi>{earnedBadges(me).length}</bdi><span className="sr-only"> {t('شارات', 'badges')}</span></span>}</span>
           <span className="lg-hud__line">
             {me.best && <span>{t('أفضل مركز', 'Best place')} <bdi dir="ltr">#{me.best.place}</bdi></span>}
-            {running && <span>{t('الجولات المتبقية اليوم', 'Rounds left today')} <bdi>{roundsLeft(me, ids)}</bdi></span>}
-            {!running && !me.best && <span>{t('بطاقتك', 'Your card')}</span>}
+            {running && levels && <span>{t('الجولات المتبقية', 'Rounds left')} <bdi>{roundsLeft(levels, ids)}</bdi></span>}
+            {!me.best && !(running && levels) && <span>{t('بطاقتك', 'Your card')}</span>}
           </span>
         </button>
       )}

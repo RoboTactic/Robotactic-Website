@@ -4,14 +4,14 @@
   `me` is GET /api/arcade/league/me's player: { nickname, best, today, streak, bestStreak, perfectRounds }.
 */
 export const CHALLENGE_GOAL = 700;
-const ROUNDS_PER_GAME = 25; // five levels, five rounds each, a day (C59)
 const DAY_MS = 864e5;
 const riyadhDay = (now) => Math.floor((now + 3 * 36e5) / DAY_MS); // UTC+3 all year
 
 // Today's featured game: the listed games take turns, a new one at 00:00 Riyadh, the same for everyone.
 export const challengeGame = (gameIds, now) => (gameIds.length ? gameIds[riyadhDay(now) % gameIds.length] : null);
 export const challengeDone = (me, gameId) => (me?.today?.[gameId]?.best ?? 0) >= CHALLENGE_GOAL;
-export const roundsLeft = (me, gameIds) => gameIds.reduce((sum, id) => sum + Math.max(0, ROUNDS_PER_GAME - (me?.today?.[id]?.used ?? 0)), 0);
+// Rounds left now over the listed games. levels: GET /league/status's rows (the server's weekly rule, migration 034).
+export const roundsLeft = (levels, gameIds) => levels.reduce((sum, row) => sum + (gameIds.includes(row.game) ? row.attemptsLeft : 0), 0);
 
 // Earned from finished rounds on the server, so a badge follows the player to another device.
 const badge = (id, mark, need, value, name) => Object.freeze({ id, mark, need, value, name: Object.freeze(name) });

@@ -5,7 +5,7 @@ import ArcadeIcon from '../../components/ArcadeIcon/ArcadeIcon';
 import GameSheetHead from '../../components/GameSheetHead/GameSheetHead';
 import Stars from '../../components/Stars/Stars';
 import FaceLabGame from './FaceLabGame';
-import FaceLabLobbyArt from './FaceLabLobbyArt';
+import FaceLabLobbyArt, { FaceLabLevelArt } from './FaceLabLobbyArt';
 import { CHECKS, PARTS_COUNT, plural } from './facelabText';
 import { FACELAB_LEVELS, starTargets } from './rules';
 import { findGame } from '../../data/games';
@@ -70,7 +70,8 @@ export function FaceLabSheet() {
     <div className="container arc-sheet">
       <GameSheetHead gameId={GAME_ID} summary={['اكتشف الروبوت المخفي من عدد الأجزاء المطابقة.', 'Find the hidden robot from how many parts match.']} onHelp={() => setHelp(true)} />
 
-      {mode === 'league' ? <LeagueLevels gameId={GAME_ID} lobby={<FaceLabLobbyArt />} /> : (
+      {mode === 'league' ? <LeagueLevels gameId={GAME_ID} lobby={<FaceLabLobbyArt />}
+        about={(id) => ({ picture: <FaceLabLevelArt levelId={id} />, facts: levelSize(id, t) })} /> : (
         <ul className="fl-sheet__levels" aria-label={t('اختر مستوى', 'Choose a level')}>
           {levels.map((level) => {
             const name = t(level.name);

@@ -5,7 +5,7 @@ import ArcadeIcon from '../../components/ArcadeIcon/ArcadeIcon';
 import GameSheetHead from '../../components/GameSheetHead/GameSheetHead';
 import Stars from '../../components/Stars/Stars';
 import FactoryGame from './FactoryGame';
-import FactoryLobbyArt from './FactoryLobbyArt';
+import FactoryLobbyArt, { FactoryLevelArt } from './FactoryLobbyArt';
 import { FACTORY_LEVELS, stepDuration, totalSteps } from './rules';
 import { ARCADE_LEVELS, findGame } from '../../data/games';
 import { MAX_STARS_PER_LEVEL, getLevelStates } from '../../domain/progress';
@@ -85,7 +85,8 @@ export function FactorySheet() {
     <div className="container arc-sheet">
       <GameSheetHead gameId={GAME_ID} summary={['ابنِ كل روبوت كما في طلبه قبل أن يغادر الخط.', 'Build each robot to its order before it leaves the line.']} onHelp={() => setHelp(true)} />
 
-      {mode === 'league' ? <LeagueLevels gameId={GAME_ID} lobby={<FactoryLobbyArt />} /> : (
+      {mode === 'league' ? <LeagueLevels gameId={GAME_ID} lobby={<FactoryLobbyArt />}
+        about={(id) => ({ picture: <FactoryLevelArt levelId={id} />, facts: levelSize(id, t) })} /> : (
         <ul className="rf-sheet__levels" aria-label={t('اختر مستوى', 'Choose a level')}>
           {levels.map((level) => {
             const name = t(level.name);

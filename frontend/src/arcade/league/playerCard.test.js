@@ -13,8 +13,10 @@ test('the daily challenge: one listed game a day, changing at midnight in Riyadh
   assert.equal(challengeGame([], midnight), null);
   const me = { today: { a: { used: 4, best: 699 }, b: { used: 1, best: 700 }, c: { used: 1, best: null } } };
   assert.deepEqual(games.map((id) => challengeDone(me, id)), [false, true, false]);
-  assert.equal(roundsLeft(me, games), 69);
-  assert.equal(roundsLeft(me, ['b']), 24, 'listed games only');
+  const levels = [{ game: 'a', attemptsLeft: 5 }, { game: 'a', attemptsLeft: 0 }, { game: 'b', attemptsLeft: 2 }, { game: 'hidden', attemptsLeft: 5 }];
+  assert.equal(roundsLeft(levels, games), 7, 'the server’s rounds left, listed games only');
+  assert.equal(roundsLeft(levels, ['b']), 2);
+  assert.equal(roundsLeft([], games), 0);
 });
 
 test('badges: earned from the server’s counts; only those new since the round began are announced', () => {

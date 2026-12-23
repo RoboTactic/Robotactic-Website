@@ -53,7 +53,8 @@ export function RecallSheet() {
     <div className="container arc-sheet">
       <GameSheetHead gameId={GAME_ID} summary={game.summary} onHelp={() => setHelp(true)} />
 
-      {mode === 'league' ? <LeagueLevels gameId={GAME_ID} lobby={<RecallLobbyArt />} /> : (
+      {mode === 'league' ? <LeagueLevels gameId={GAME_ID} lobby={<RecallLobbyArt />}
+        about={(id) => { const { lengths } = RECALL_LEVELS[id]; return { picture: <MiniArena levelId={id} />, facts: <>{t('الإشارات', 'Signals')}: <bdi>{lengths[0]}–{lengths.at(-1)}</bdi></> }; }} /> : (
         <ul className="recall-sheet__levels" aria-label={t('اختر مستوى', 'Choose a level')}>
           {levels.map((level) => {
             const name = t(level.name);

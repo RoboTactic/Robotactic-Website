@@ -8,7 +8,7 @@ export const PRACTICE = ['تدريب', 'Practice'];
 const PROBLEMS = {
   offline: ['تعذّر الوصول إلى الخادم. تحقّق من اتصالك وحاول مرة أخرى.', 'Couldn’t reach the server. Check your connection and try again.'],
   competition_closed: ['المسابقة غير مفتوحة الآن.', 'The competition isn’t open right now.'],
-  attempts_exhausted: ['استخدمت جولاتك الخمس في هذا المستوى اليوم. عد غدًا.', 'You’ve used your five rounds at this level today. Come back tomorrow.'],
+  attempts_exhausted: ['لم تبقَ لك جولات في هذا المستوى. تأتيك جولة جديدة كل يوم أحد.', 'You have no rounds left at this level. A new one comes every Sunday.'],
   rate_limited: ['طلبات كثيرة في وقت قصير. انتظر لحظة وحاول مرة أخرى.', 'Too many requests at once. Wait a moment and try again.'],
   round_expired: ['انتهت مدة هذه الجولة. يمكنك بدء جولة جديدة.', 'This round has expired. You can start a new one.'],
   round_not_found: ['لم نجد هذه الجولة على هذا الجهاز.', 'This round isn’t on this device.'],
@@ -16,7 +16,7 @@ const PROBLEMS = {
   player_not_found: ['لا يوجد لاعب على هذا الجهاز.', 'There’s no player on this device.'],
   content_unavailable: ['هذا المستوى غير متاح الآن. جرّب مستوى آخر أو عد لاحقًا.', 'This level isn’t available right now. Try another level or come back later.'],
   too_many_rounds: ['جولة أخرى قيد الفتح. انتظر لحظة وحاول مرة أخرى.', 'Another round is opening. Wait a moment and try again.'],
-  interrupted: ['انقطعت الجولة ولا يمكن متابعتها. تُحسب ضمن محاولات اليوم.', 'The round was interrupted and can’t continue. It counts as one of today’s rounds.'],
+  interrupted: ['انقطعت الجولة ولا يمكن متابعتها، وتُحسب من جولاتك.', 'The round was interrupted and can’t continue. It counts as one of your rounds.'],
   unavailable: ['الدوري غير متاح الآن. حاول بعد قليل.', 'The League isn’t available right now. Try again soon.'],
 };
 export const problemText = (code) => PROBLEMS[code] ?? PROBLEMS.unavailable;

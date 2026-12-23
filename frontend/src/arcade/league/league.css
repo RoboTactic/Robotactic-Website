@@ -78,22 +78,82 @@
 }
 
 /* League levels on the game sheet */
-.lg-levels { margin-block: var(--space-16); }
-.lg-levels__head { display: grid; gap: var(--space-4); margin-block-end: var(--space-12); }
-.lg-levels__title { margin: 0; font-size: 20px; line-height: 30px; }
-.lg-levels__player { display: inline-flex; align-items: center; gap: var(--space-8); margin: 0; color: var(--arc-text-accent); font-weight: 600; }
-.lg-levels__note { margin: 0; color: var(--arc-text-2); }
-.lg-levels__list { display: grid; gap: var(--space-12); grid-template-columns: 1fr; margin: 0; padding: 0; list-style: none; }
-.lg-level {
-  display: grid; gap: var(--space-8); align-content: start; padding: var(--space-16);
-  background: var(--arc-surface-card); border: 1px solid var(--arc-border); border-radius: var(--arc-radius-card);
+.lg-levels { display: grid; gap: var(--space-12); margin: 0; }
+/* Who plays, the rounds left in the game, and when new ones come: the World Map's ground, as in the lobby. */
+.lg-charge {
+  display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: var(--space-12); padding: var(--space-8) var(--space-12);
+  border: 1px solid var(--arc-border); border-radius: var(--arc-radius-tile); box-shadow: var(--arc-shadow-1);
+  background: radial-gradient(rgb(255 255 255 / .035) 1.5px, transparent 2px) 0 0 / 26px 26px, radial-gradient(60% 90% at 30% 40%, #2A7049 0, transparent 72%), #1E5A3C;
 }
-.lg-level[data-open='true'] { border-color: var(--arc-border-brand); }
-.lg-level__name { margin: 0; font-size: 18px; line-height: 28px; }
-.lg-level__meta { display: grid; gap: var(--space-4); margin: 0; color: var(--arc-text-2); }
+.lg-charge__robot { inline-size: 44px; }
+.lg-charge__name { margin: 0; font: 700 17px/26px 'IBM Plex Sans', var(--font-arabic-base); overflow-wrap: anywhere; }
+.lg-charge p { margin: 0; }
+.lg-charge__who p { color: #DDEFE5; font-size: 13px; line-height: 20px; }
+.lg-charge__refill { max-inline-size: 8.5rem; padding: 6px var(--space-12); font-size: 12px; line-height: 18px; text-align: center; color: #DDEFE5; background: rgb(7 17 27 / .6); border-radius: var(--arc-radius-chip); }
+.lg-charge__refill strong { display: block; color: var(--arc-lime); font-size: 14px; line-height: 20px; }
+.lg-levels__note { margin: 0; color: var(--arc-text-2); font-size: 14px; line-height: 24px; }
+.lg-levels__list { display: grid; gap: var(--space-8); grid-template-columns: minmax(0, 1fr); margin: 0; padding: 0; list-style: none; }
+/* A level: its picture, its battery of rounds, the best result and Play. Phones: one compact row each. */
+.lg-level {
+  display: grid; grid-template-columns: 76px minmax(0, 1fr) auto; align-items: center; column-gap: var(--space-12); padding: var(--space-12);
+  grid-template-areas: 'art name play' 'art facts play' 'art rounds play' 'art best play' 'open open open'; grid-template-rows: repeat(4, auto) auto;
+  background: var(--arc-key-light), var(--arc-surface-card); border: 1px solid var(--arc-border); border-radius: var(--arc-radius-tile); box-shadow: var(--arc-rim), var(--arc-shadow-1);
+}
+.lg-level[data-next='true'] { border-color: var(--arc-lime); box-shadow: var(--arc-rim), var(--arc-shadow-1), 0 0 0 1px rgb(182 242 58 / .35); }
+.lg-level :where(p) { margin: 0; }
+.lg-level__art { grid-area: art; container-type: size; display: grid; place-items: center; inline-size: 76px; block-size: 88px; overflow: hidden; border-radius: var(--arc-radius-chip); background: radial-gradient(65% 60% at 50% 42%, #2A7049, #1E5A3C); }
+.lg-level__art > * { grid-area: 1 / 1; margin: 0; } /* the pictures size themselves to this plate (cqi, cqb) */
+.lg-level__name { grid-area: name; margin: 0; font-size: 17px; line-height: 26px; }
+.lg-level__next { display: inline-block; margin-inline-start: var(--space-8); padding-inline: var(--space-8); border: 1px solid var(--arc-lime); border-radius: 999px; color: var(--arc-lime); font-size: 12px; line-height: 20px; vertical-align: middle; }
+.lg-level__facts { grid-area: facts; color: var(--arc-text-2); font-size: 13px; line-height: 20px; }
+.lg-level__rounds { grid-area: rounds; display: flex; align-items: center; gap: var(--space-8); margin-block: 4px; }
+.lg-level__left { color: var(--arc-text); font-size: 13px; font-weight: 700; line-height: 20px; white-space: nowrap; }
+.lg-level__best { grid-area: best; color: var(--arc-text-2); font-size: 13px; line-height: 20px; }
 .lg-level__open { display: flex; align-items: center; gap: var(--space-8); margin: 0; color: var(--arc-text); }
-@media (min-width: 640px) { .lg-levels__list { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-@media (min-width: 1024px) { .lg-levels__list { grid-template-columns: repeat(5, minmax(0, 1fr)); } }
+.lg-level .lg-level__open { grid-area: open; margin-block-start: var(--space-8); font-size: 13px; }
+.lg-level__play { grid-area: play; padding-inline: 16px; }
+/* Five cells: a full one is a round left. The number beside it says the same. */
+.lg-battery { position: relative; display: flex; flex: 0 1 108px; gap: 2px; min-inline-size: 60px; margin-inline-end: 4px; padding: 3px; border: 2px solid #5B7183; border-radius: 8px; }
+.lg-battery::after { content: ''; position: absolute; inset-block: 28%; inset-inline-end: -6px; inline-size: 4px; border-radius: 2px; background: #5B7183; }
+.lg-battery i { flex: 1; block-size: 12px; border-radius: 3px; background: #16283A; }
+.lg-battery i[data-on] { background: var(--arc-lime-gloss); }
+@media (max-width: 719.98px) { .lg-level__of { display: none; } }
+/* Phones: the battery and the best result take the whole width under the button, and the refill its own line. */
+@media (max-width: 419.98px) {
+  .lg-level { grid-template-areas: 'art name play' 'art facts play' 'art rounds rounds' 'art best best' 'open open open'; }
+  .lg-charge__refill { grid-column: 1 / -1; max-inline-size: none; }
+  .lg-charge__refill strong { display: inline; }
+}
+@media (max-width: 359.98px) {
+  .lg-level { grid-template-columns: 60px minmax(0, 1fr); grid-template-areas: 'art name' 'art facts' 'art rounds' 'art best' 'open open' 'play play'; grid-template-rows: none; }
+  .lg-level__art { inline-size: 60px; }
+  .lg-level__play { margin-block-start: var(--space-8); }
+}
+@media (min-width: 720px) {
+  .lg-levels { gap: var(--space-16); }
+  .lg-charge { padding: var(--space-12) var(--space-20); gap: var(--space-16); }
+  .lg-charge__robot { inline-size: 56px; }
+  .lg-charge__name { font-size: 20px; line-height: 30px; }
+  .lg-charge__who p { font-size: 14px; line-height: 22px; }
+  .lg-charge__refill { max-inline-size: none; font-size: 13px; }
+  /* A tablet: three cards, then two that fill the row. */
+  .lg-levels__list { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: var(--space-12); }
+  .lg-level { grid-column: span 2; }
+  .lg-level:nth-child(n + 4) { grid-column: span 3; }
+  .lg-level { display: flex; flex-direction: column; align-items: stretch; gap: 2px; padding: var(--space-12); border-radius: 20px; }
+  .lg-level__art { inline-size: auto; block-size: 150px; margin-block-end: var(--space-8); }
+  .lg-level__name { font-size: 18px; }
+  .lg-level__rounds { margin-block: var(--space-8) 4px; }
+  .lg-battery { flex: 1 1 auto; }
+  .lg-battery i { block-size: 16px; }
+  .lg-level .lg-level__open { margin-block-start: 4px; }
+  .lg-level__play { margin-block-start: auto; }
+  .lg-level__best, .lg-level .lg-level__open { margin-block-end: var(--space-8); }
+}
+@media (min-width: 1000px) {
+  .lg-levels__list { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+  .lg-level, .lg-level:nth-child(n + 4) { grid-column: auto; }
+}
 
 /* The gate before a round */
 .lg-gate { padding-block: var(--space-16) var(--space-40); }

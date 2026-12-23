@@ -24,3 +24,17 @@ export default function PairsLobbyArt() {
     </LobbyScene>
   );
 }
+
+/* A level's own board in the League's list: its real columns and rows, with three tiles turned up. A picture only. */
+const PARTS = Object.keys(PART_ART);
+export function PairsLevelArt({ columns, rows }) {
+  const count = columns * rows;
+  const every = Math.ceil(count / 3);
+  return (
+    <span className="pairs-level-art" style={{ '--columns': columns, '--rows': rows }}>
+      {Array.from({ length: count }, (_, i) => (i % every === 2
+        ? <img key={i} data-up src={PART_ART[PARTS[(i + columns) % PARTS.length]]} alt="" />
+        : <img key={i} src={CARD_BACK} alt="" />))}
+    </span>
+  );
+}
